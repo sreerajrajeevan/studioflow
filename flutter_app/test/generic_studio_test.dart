@@ -389,8 +389,14 @@ void main() {
         final db = await freshDb();
         await pumpScreen(tester, const DashboardScreen(), db: db, size: size);
         expect(tester.takeException(), isNull);
-        expect(find.text('No bills yet'), findsOneWidget);
         expect(find.text('Today’s revenue'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('No bills yet'),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('No bills yet'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       });
 
       testWidgets('reports render with no bills at $size', (tester) async {

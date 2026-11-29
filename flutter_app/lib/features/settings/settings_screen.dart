@@ -756,34 +756,67 @@ class _SaveBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final status = Text(
+      dirty ? 'You have unsaved changes' : 'All changes saved',
+      style: theme.textTheme.bodySmall,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    final save = FilledButton(
+      key: const ValueKey('apply_settings_button'),
+      onPressed: saving || !dirty ? null : onSave,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(saving ? 'Saving…' : 'Save changes'),
+      ),
+    );
+    final discard = TextButton(
+      onPressed: saving || !dirty ? null : onDiscard,
+      child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Discard')),
+    );
     return Container(
       decoration: BoxDecoration(
         color: scheme.surface,
         border: Border(top: BorderSide(color: scheme.outlineVariant)),
       ),
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              dirty ? 'You have unsaved changes' : 'All changes saved',
-              style: theme.textTheme.bodySmall,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          if (dirty)
-            TextButton(
-              onPressed: saving ? null : onDiscard,
-              child: const Text('Discard'),
-            ),
-          const SizedBox(width: 8),
-          FilledButton(
-            key: const ValueKey('apply_settings_button'),
-            onPressed: saving || !dirty ? null : onSave,
-            child: Text(saving ? 'Saving…' : 'Save changes'),
-          ),
-        ],
+      padding: EdgeInsets.fromLTRB(
+        20,
+        10,
+        20,
+        10 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Phones: the two actions share the row; the status line sits
+          // above them. Wider: status, then actions on the right.
+          if (constraints.maxWidth < 520) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                status,
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    if (dirty) ...[
+                      Expanded(child: discard),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(flex: 2, child: save),
+                  ],
+                ),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: status),
+              if (dirty) discard,
+              const SizedBox(width: 8),
+              save,
+            ],
+          );
+        },
       ),
     );
   }

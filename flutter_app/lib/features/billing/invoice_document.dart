@@ -88,7 +88,8 @@ class InvoiceDocument {
       PaymentStatus.verifiedProvider => 'provider verified',
     };
     return '${methodLabel(payment.method)} '
-        '${formatMoney(payment.amountPaise, pdfSafe: pdfSafe)} — $status';
+        '${formatMoney(payment.amountPaise, pdfSafe: pdfSafe)}'
+        '${pdfSafe ? ' - ' : ' — '}$status';
   }
 }
 
@@ -290,7 +291,7 @@ Future<Uint8List> buildInvoicePdf(InvoiceDocument doc) async {
             ],
             pw.SizedBox(height: 8),
             pw.Text(
-              'Local provisional reference — not an official invoice number.',
+              'Local provisional reference - not an official invoice number.',
               textAlign: pw.TextAlign.center,
               style: const pw.TextStyle(fontSize: 7),
             ),
