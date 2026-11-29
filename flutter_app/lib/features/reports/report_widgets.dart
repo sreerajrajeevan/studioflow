@@ -31,7 +31,7 @@ class StatGrid extends StatelessWidget {
             crossAxisCount: columns,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            mainAxisExtent: 140,
+            mainAxisExtent: 148,
           ),
           itemCount: children.length,
           itemBuilder: (context, i) => children[i],

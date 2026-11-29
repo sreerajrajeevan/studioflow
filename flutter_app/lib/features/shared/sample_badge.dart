@@ -127,11 +127,12 @@ class StatCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelLarge?.copyWith(
+                    style: theme.textTheme.labelMedium?.copyWith(
                       color: muted,
                       fontWeight: FontWeight.w600,
+                      height: 1.2,
                     ),
                   ),
                 ),

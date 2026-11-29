@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/state.dart';
 import '../../branding/studio_branding.dart';
+import '../../core/breakpoints.dart';
 import '../../core/format.dart';
 import '../../core/studio_time.dart';
 import '../../data/providers.dart';
@@ -56,12 +57,15 @@ class DashboardScreen extends ConsumerWidget {
           title: _greeting(now),
           subtitle: 'Here’s how ${branding.businessName} is doing today · '
               '${formatLongDate(now)}',
-          trailing: FilledButton.icon(
-            key: const ValueKey('dashboard_new_bill'),
-            onPressed: () => context.go('/billing'),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('New bill'),
-          ),
+          // Phones already have New Bill one tap away in the bottom bar.
+          trailing: context.isCompact
+              ? null
+              : FilledButton.icon(
+                  key: const ValueKey('dashboard_new_bill'),
+                  onPressed: () => context.go('/billing'),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('New bill'),
+                ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
