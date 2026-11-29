@@ -4,9 +4,11 @@ import 'package:go_router/go_router.dart';
 import '../../app/state.dart';
 import '../../branding/brand_logo.dart';
 import '../../core/breakpoints.dart';
+import '../../core/format.dart';
 import '../../core/motion.dart';
 import '../../domain/models.dart';
 import '../../data/providers.dart';
+import '../shared/sample_badge.dart';
 import 'bill_panel.dart';
 import 'drafts_sheet.dart';
 import 'cart.dart';
@@ -134,7 +136,7 @@ class _SessionHeader extends ConsumerWidget {
                 Text(
                   hasSession
                       ? (cart.customerName.isNotEmpty
-                          ? 'Billing · Customer: ${cart.customerName}'
+                          ? 'Billing · ${branding.terms.customer}: ${cart.customerName}'
                           : 'Billing')
                       : (branding.tagline ?? ''),
                   style: theme.textTheme.bodySmall,
@@ -147,7 +149,7 @@ class _SessionHeader extends ConsumerWidget {
           if (hasSession)
             IconButton(
               key: const ValueKey('edit_customer_button'),
-              tooltip: 'Edit customer details',
+              tooltip: 'Edit ${branding.terms.customerLower} details',
               icon: const Icon(Icons.edit_outlined),
               onPressed: () => context.go('/billing/customer'),
             ),
@@ -180,6 +182,9 @@ class _CatalogColumn extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final terms = ref.watch(termsProvider);
+    final role = ref.watch(roleProvider);
+    final catalogEmpty = categories.isEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -188,9 +193,9 @@ class _CatalogColumn extends ConsumerWidget {
           child: TextField(
             key: const ValueKey('service_search'),
             onChanged: onQuery,
-            decoration: const InputDecoration(
-              hintText: 'Search services',
-              prefixIcon: Icon(Icons.search),
+            decoration: InputDecoration(
+              hintText: 'Search ${terms.servicePluralLower}',
+              prefixIcon: const Icon(Icons.search),
               isDense: true,
             ),
           ),
@@ -217,7 +222,27 @@ class _CatalogColumn extends ConsumerWidget {
           ),
         ),
         Expanded(
-          child: services.isEmpty
+          child: catalogEmpty
+              ? SingleChildScrollView(
+                  child: EmptyState(
+                    icon: Icons.add_business_outlined,
+                    title: 'No ${terms.servicePluralLower} yet',
+                    message: role == AppRole.owner
+                        ? 'Add what you sell — or load a starter menu from '
+                            'Settings — and it appears here, ready to bill.'
+                        : 'Ask the owner to add ${terms.servicePluralLower} '
+                            'before billing.',
+                    action: role == AppRole.owner
+                        ? FilledButton.icon(
+                            key: const ValueKey('empty_catalog_add'),
+                            onPressed: () => context.go('/services'),
+                            icon: const Icon(Icons.add_rounded),
+                            label: Text('Add ${terms.servicePluralLower}'),
+                          )
+                        : null,
+                  ),
+                )
+              : services.isEmpty
               ? Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -229,7 +254,7 @@ class _CatalogColumn extends ConsumerWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'No services match your search.',
+                        'No ${terms.servicePluralLower} match your search.',
                         style: theme.textTheme.bodyMedium,
                       ),
                     ],
@@ -406,10 +431,9 @@ class ServiceTile extends ConsumerWidget {
     );
   }
 
-  String _priceLabel(int paise) {
-    final rupees = paise ~/ 100;
-    return '₹$rupees';
-  }
+  /// The full price — paise included (it used to drop them, so a
+  /// 299.50 service read as 299 on its tile).
+  String _priceLabel(int paise) => inr(paise);
 }
 
 /// Opens the saved-drafts sheet; badge shows how many unfinished bills

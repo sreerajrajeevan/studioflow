@@ -99,7 +99,7 @@ class _AdvancesScreenState extends ConsumerState<AdvancesScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                           decimal: true),
                       decoration: InputDecoration(
-                        labelText: 'Amount (₹)',
+                        labelText: 'Amount (${currencySymbol()})',
                         errorText: _error,
                       ),
                     ),

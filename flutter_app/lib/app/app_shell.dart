@@ -5,6 +5,7 @@ import '../branding/brand_logo.dart';
 import '../branding/studio_branding.dart';
 import '../core/breakpoints.dart';
 import '../core/motion.dart';
+import '../core/theme.dart';
 import 'app_scaffold.dart';
 import 'state.dart';
 
@@ -13,73 +14,98 @@ class NavDestinationDef {
     required this.location,
     required this.label,
     required this.icon,
+    required this.selectedIcon,
     this.inMoreMenu = false,
   });
 
   final String location;
   final String label;
   final IconData icon;
+  final IconData selectedIcon;
 
-  /// On the rail, secondary destinations live under "More" to keep the
-  /// counter workflow one tap away and the rail uncluttered.
+  /// Secondary destinations live under "More" to keep the counter
+  /// workflow one tap away and the navigation uncluttered.
   final bool inMoreMenu;
 }
 
-const allDestinations = <NavDestinationDef>[
-  NavDestinationDef(
-    location: '/billing',
-    label: 'New Bill',
-    icon: Icons.receipt_long_outlined,
-  ),
-  NavDestinationDef(
-    location: '/attendance',
-    label: 'Attendance',
-    icon: Icons.how_to_reg_outlined,
-  ),
-  NavDestinationDef(
-    location: '/history',
-    label: 'History',
-    icon: Icons.history_outlined,
-  ),
-  NavDestinationDef(
-    location: '/dashboard',
-    label: 'Dashboard',
-    icon: Icons.dashboard_outlined,
-  ),
-  NavDestinationDef(
-    location: '/services',
-    label: 'Services',
-    icon: Icons.content_cut_outlined,
-    inMoreMenu: true,
-  ),
-  NavDestinationDef(
-    location: '/employees',
-    label: 'Employees',
-    icon: Icons.groups_outlined,
-    inMoreMenu: true,
-  ),
-  NavDestinationDef(
-    location: '/salary',
-    label: 'Salary',
-    icon: Icons.account_balance_wallet_outlined,
-    inMoreMenu: true,
-  ),
-  NavDestinationDef(
-    location: '/reports',
-    label: 'Reports',
-    icon: Icons.assessment_outlined,
-    inMoreMenu: true,
-  ),
-  NavDestinationDef(
-    location: '/settings',
-    label: 'Settings',
-    icon: Icons.settings_outlined,
-    inMoreMenu: true,
-  ),
-];
+/// The app's destinations, labelled in the studio's own words (an owner
+/// who calls their people "Stylists" sees "Stylists", not "Employees").
+List<NavDestinationDef> destinationsFor(StudioBranding branding) {
+  final terms = branding.terms;
+  return [
+    const NavDestinationDef(
+      location: '/billing',
+      label: 'New Bill',
+      icon: Icons.add_card_outlined,
+      selectedIcon: Icons.add_card_rounded,
+    ),
+    const NavDestinationDef(
+      location: '/attendance',
+      label: 'Attendance',
+      icon: Icons.event_available_outlined,
+      selectedIcon: Icons.event_available_rounded,
+    ),
+    const NavDestinationDef(
+      location: '/history',
+      label: 'History',
+      icon: Icons.receipt_long_outlined,
+      selectedIcon: Icons.receipt_long_rounded,
+    ),
+    const NavDestinationDef(
+      location: '/dashboard',
+      label: 'Dashboard',
+      icon: Icons.space_dashboard_outlined,
+      selectedIcon: Icons.space_dashboard_rounded,
+    ),
+    NavDestinationDef(
+      location: '/services',
+      label: terms.servicePlural,
+      icon: branding.businessType.serviceIcon,
+      selectedIcon: branding.businessType.serviceIcon,
+      inMoreMenu: true,
+    ),
+    NavDestinationDef(
+      location: '/employees',
+      label: terms.staffPlural,
+      icon: Icons.groups_outlined,
+      selectedIcon: Icons.groups_rounded,
+      inMoreMenu: true,
+    ),
+    const NavDestinationDef(
+      location: '/salary',
+      label: 'Salary',
+      icon: Icons.account_balance_wallet_outlined,
+      selectedIcon: Icons.account_balance_wallet_rounded,
+      inMoreMenu: true,
+    ),
+    const NavDestinationDef(
+      location: '/reports',
+      label: 'Reports',
+      icon: Icons.insights_outlined,
+      selectedIcon: Icons.insights_rounded,
+      inMoreMenu: true,
+    ),
+    const NavDestinationDef(
+      location: '/settings',
+      label: 'Settings',
+      icon: Icons.tune_outlined,
+      selectedIcon: Icons.tune_rounded,
+      inMoreMenu: true,
+    ),
+  ];
+}
 
-List<NavDestinationDef> visibleDestinations(AppRole role) =>
-    allDestinations.where((d) => roleCanSee(role, d.location)).toList();
+List<NavDestinationDef> visibleDestinations(
+  AppRole role,
+  StudioBranding branding,
+) =>
+    destinationsFor(branding)
+        .where((d) => roleCanSee(role, d.location))
+        .toList();
+
+bool _matches(NavDestinationDef d, String location) =>
+    d.location == location ||
+    (d.location == '/billing' && location.startsWith('/billing/'));
 
 /// Typographic brand mark — used until a studio uploads a real logo.
 /// Never an invented pictorial logo.
@@ -92,23 +118,36 @@ class BrandMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final words = branding.businessName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    final initials = words.isEmpty
+        ? 'S'
+        : words.take(2).map((w) => w[0].toUpperCase()).join();
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: scheme.secondary,
-        borderRadius: BorderRadius.circular(size * 0.27),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            scheme.primary,
+            Color.lerp(scheme.primary, scheme.secondary, 0.55)!,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(size * 0.3),
       ),
       alignment: Alignment.center,
       child: Text(
-        branding.businessName.trim().isEmpty
-            ? 'S'
-            : branding.businessName.trim()[0].toUpperCase(),
+        initials,
         style: TextStyle(
-          fontFamily: 'serif',
-          fontSize: size * 0.5,
-          fontWeight: FontWeight.w700,
-          color: scheme.onSecondary,
+          fontSize: size * (initials.length > 1 ? 0.38 : 0.48),
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.5,
+          color: scheme.onPrimary,
         ),
       ),
     );
@@ -125,7 +164,7 @@ class AppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final branding = ref.watch(brandingProvider);
     final role = ref.watch(roleProvider);
-    final visible = visibleDestinations(role);
+    final visible = visibleDestinations(role, branding);
     final layout = context.layoutClass;
 
     if (layout == LayoutClass.compact) {
@@ -141,155 +180,124 @@ class AppShell extends ConsumerWidget {
 
     final railDests = visible.where((d) => !d.inMoreMenu).toList();
     final moreDests = visible.where((d) => d.inMoreMenu).toList();
-    // Flow sub-routes (/billing/customer, /billing/services) keep the
-    // New Bill rail destination selected.
-    bool matches(NavDestinationDef d) =>
-        d.location == location ||
-        (d.location == '/billing' && location.startsWith('/billing/'));
-    final selectedIndex = railDests.indexWhere(matches);
-    final moreSelected = moreDests.any(matches);
+    final moreSelected = moreDests.any((d) => _matches(d, location));
+    final extended = layout == LayoutClass.expanded;
 
     return Scaffold(
       body: ShellInsets(
         child: Row(
-        children: [
-          Container(
-            color: Theme.of(context).colorScheme.tertiaryContainer,
-            child: NavigationRail(
-              backgroundColor: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFF0B0B0B)
-                  : const Color(0xFF232323),
-              selectedIndex: selectedIndex < 0 ? null : selectedIndex,
-              onDestinationSelected: (i) => context.go(railDests[i].location),
-              labelType: NavigationRailLabelType.all,
-              leading: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 10, 0, 10),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    BrandLogo(branding: branding, size: 46),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: 72,
-                      child: Text(
-                        branding.businessName,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? Colors.white
-                              : const Color(0xFFFBF9F4),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              trailing: Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: 'More',
-                            onPressed: () =>
-                                _showMoreSheet(context, ref, visible),
-                            icon: Icon(
-                              Icons.more_horiz,
-                              color: moreSelected
-                                  ? const Color(0xFFFBF9F4)
-                                  : const Color(0xFFFBF9F4)
-                                      .withValues(alpha: 0.65),
-                            ),
-                          ),
-                          Text(
-                            'More',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: const Color(0xFFFBF9F4)
-                                  .withValues(alpha: moreSelected ? 1 : 0.65),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-              destinations: [
-                for (final d in railDests)
-                  NavigationRailDestination(
-                    icon: Icon(d.icon),
-                    selectedIcon: Icon(d.icon),
-                    label: Text(d.label),
-                  ),
-              ],
+          children: [
+            _SideNav(
+              branding: branding,
+              role: role,
+              destinations: railDests,
+              location: location,
+              moreSelected: moreSelected,
+              extended: extended,
+              onMore: () => _showMoreSheet(context, ref, visible),
             ),
-          ),
-          const VerticalDivider(width: 1, thickness: 1),
-          Expanded(child: child),
-        ],
+            Expanded(child: child),
+          ],
         ),
       ),
     );
   }
 
-  void _showMoreSheet(BuildContext context, WidgetRef ref, List<NavDestinationDef> visible) {
+  void _showMoreSheet(
+    BuildContext context,
+    WidgetRef ref,
+    List<NavDestinationDef> visible,
+  ) {
     final moreDests = visible.where((d) => d.inMoreMenu).toList();
     final role = ref.read(roleProvider);
     showModalBottomSheet<void>(
       context: context,
-      showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final scheme = theme.colorScheme;
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Text('More', style: theme.textTheme.titleLarge),
+                const SizedBox(height: 14),
                 if (moreDests.isNotEmpty) ...[
-                  for (final d in moreDests)
-                    ListTile(
-                      leading: Icon(d.icon),
-                      title: Text(d.label),
-                      selected: d.location == location ||
-                          (d.location == '/billing' &&
-                              location.startsWith('/billing/')),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        context.go(d.location);
-                      },
-                    ),
-                  const Divider(),
-                ],
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                  child: Text(
-                    'Role preview (UI only — not authentication)',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: SegmentedButton<AppRole>(
-                    segments: const [
-                      ButtonSegment(value: AppRole.owner, label: Text('Owner')),
-                      ButtonSegment(value: AppRole.staff, label: Text('Staff')),
-                    ],
-                    selected: {role},
-                    onSelectionChanged: (selection) {
-                      ref.read(roleProvider.notifier).state = selection.first;
-                      Navigator.of(sheetContext).pop();
-                      // If the current screen is now hidden, go to billing.
-                      if (!roleCanSee(selection.first, location)) {
-                        context.go('/billing');
-                      }
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final columns = constraints.maxWidth >= 520 ? 5 : 3;
+                      const spacing = 10.0;
+                      final width = (constraints.maxWidth -
+                              spacing * (columns - 1)) /
+                          columns;
+                      return Wrap(
+                        spacing: spacing,
+                        runSpacing: spacing,
+                        children: [
+                          for (final d in moreDests)
+                            SizedBox(
+                              width: width,
+                              child: _MoreTile(
+                                destination: d,
+                                selected: _matches(d, location),
+                                onTap: () {
+                                  Navigator.of(sheetContext).pop();
+                                  context.go(d.location);
+                                },
+                              ),
+                            ),
+                        ],
+                      );
                     },
+                  ),
+                  const SizedBox(height: 18),
+                ],
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainer,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Role preview (UI only — not authentication)',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<AppRole>(
+                          segments: const [
+                            ButtonSegment(
+                              value: AppRole.owner,
+                              label: Text('Owner'),
+                              icon: Icon(Icons.verified_user_outlined),
+                            ),
+                            ButtonSegment(
+                              value: AppRole.staff,
+                              label: Text('Staff'),
+                              icon: Icon(Icons.badge_outlined),
+                            ),
+                          ],
+                          selected: {role},
+                          onSelectionChanged: (selection) {
+                            ref.read(roleProvider.notifier).state =
+                                selection.first;
+                            Navigator.of(sheetContext).pop();
+                            // If the current screen is now hidden, go to
+                            // billing.
+                            if (!roleCanSee(selection.first, location)) {
+                              context.go('/billing');
+                            }
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -297,6 +305,294 @@ class AppShell extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _MoreTile extends StatelessWidget {
+  const _MoreTile({
+    required this.destination,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final NavDestinationDef destination;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          height: 92,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? scheme.primary : scheme.outlineVariant,
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                selected ? destination.selectedIcon : destination.icon,
+                color: selected ? scheme.primary : scheme.onSurface,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                destination.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tablet/desktop navigation: a compact icon rail on portrait tablets,
+/// a labelled sidebar on landscape tablets and desktops.
+class _SideNav extends StatelessWidget {
+  const _SideNav({
+    required this.branding,
+    required this.role,
+    required this.destinations,
+    required this.location,
+    required this.moreSelected,
+    required this.extended,
+    required this.onMore,
+  });
+
+  final StudioBranding branding;
+  final AppRole role;
+  final List<NavDestinationDef> destinations;
+  final String location;
+  final bool moreSelected;
+  final bool extended;
+  final VoidCallback onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final palette = AppPalette.of(context);
+    final width = extended ? 232.0 : 92.0;
+    return Container(
+      width: width,
+      decoration: BoxDecoration(
+        color: palette.navBackground,
+        border: Border(right: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              extended ? 18 : 10,
+              16,
+              extended ? 18 : 10,
+              18,
+            ),
+            child: extended
+                ? Row(
+                    children: [
+                      BrandLogo(branding: branding, size: 42),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              branding.businessName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              branding.tagline?.isNotEmpty == true
+                                  ? branding.tagline!
+                                  : branding.businessType.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    children: [
+                      BrandLogo(branding: branding, size: 44),
+                      const SizedBox(height: 8),
+                      Text(
+                        branding.businessName,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.symmetric(horizontal: extended ? 12 : 10),
+              children: [
+                for (final d in destinations)
+                  _SideNavItem(
+                    icon: _matches(d, location) ? d.selectedIcon : d.icon,
+                    label: d.label,
+                    selected: _matches(d, location),
+                    extended: extended,
+                    onTap: () => context.go(d.location),
+                  ),
+                _SideNavItem(
+                  icon: Icons.more_horiz,
+                  label: 'More',
+                  selected: moreSelected,
+                  extended: extended,
+                  onTap: onMore,
+                ),
+              ],
+            ),
+          ),
+          if (extended)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+              child: Row(
+                children: [
+                  Icon(
+                    role == AppRole.owner
+                        ? Icons.verified_user_outlined
+                        : Icons.badge_outlined,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    role == AppRole.owner ? 'Owner view' : 'Staff view',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SideNavItem extends StatelessWidget {
+  const _SideNavItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.extended,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final bool extended;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final duration = Motion.durationOf(context, Motion.fast);
+    final fg = selected ? scheme.primary : scheme.onSurfaceVariant;
+    final labelStyle = theme.textTheme.labelLarge?.copyWith(
+      color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: extended
+              ? AnimatedContainer(
+                  duration: duration,
+                  curve: Motion.curve,
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? scheme.primaryContainer
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(icon, size: 22, color: fg),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: labelStyle,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : SizedBox(
+                  height: 68,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      AnimatedContainer(
+                        duration: duration,
+                        curve: Motion.curve,
+                        width: 56,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? scheme.primaryContainer
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(icon, size: 22, color: fg),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: labelStyle?.copyWith(fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+      ),
     );
   }
 }
@@ -316,32 +612,28 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
+    final palette = AppPalette.of(context);
     final primary = visible.where((d) => !d.inMoreMenu).toList();
-    final selected = primary.indexWhere(
-      (d) =>
-          d.location == location ||
-          (d.location == '/billing' && location.startsWith('/billing/')),
-    );
+    final selected = primary.indexWhere((d) => _matches(d, location));
+    final moreSelected =
+        visible.where((d) => d.inMoreMenu).any((d) => _matches(d, location));
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    // Refined bar (Task 5.2): compact 58dp content row, a slim gold
-    // indicator that glides to the active destination, consistent 23dp
-    // icons and 11px labels. The bar's background paints through the
-    // gesture area; its CONTENT pads by the real bottom inset.
+    // The bar's background paints through the gesture area; its CONTENT
+    // pads by the real bottom inset.
     return Container(
       decoration: BoxDecoration(
-        color: dark ? const Color(0xFF0B0B0B) : const Color(0xFF232323),
-        border: Border(top: BorderSide(color: scheme.outline)),
+        color: palette.navBackground,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
       ),
       padding: EdgeInsets.only(bottom: bottomInset),
       child: SizedBox(
-        height: 58,
+        height: 66,
         child: Row(
           children: [
             for (var i = 0; i < primary.length; i++)
               _BarItem(
-                icon: primary[i].icon,
+                icon: i == selected ? primary[i].selectedIcon : primary[i].icon,
                 label: primary[i].label,
                 selected: i == selected,
                 onTap: () => context.go(primary[i].location),
@@ -349,7 +641,7 @@ class _BottomBar extends StatelessWidget {
             _BarItem(
               icon: Icons.more_horiz,
               label: 'More',
-              selected: false,
+              selected: moreSelected,
               onTap: onMore,
             ),
           ],
@@ -376,8 +668,6 @@ class _BarItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final accent = scheme.primary;
-    final idle = scheme.onSurfaceVariant;
     final duration = Motion.durationOf(context, Motion.standard);
     return Expanded(
       child: Semantics(
@@ -392,25 +682,33 @@ class _BarItem extends StatelessWidget {
               AnimatedContainer(
                 duration: duration,
                 curve: Motion.curve,
-                width: selected ? 20 : 0,
-                height: 3,
+                width: selected ? 54 : 40,
+                height: 30,
                 decoration: BoxDecoration(
-                  color: accent,
-                  borderRadius: BorderRadius.circular(2),
+                  color: selected
+                      ? scheme.primaryContainer
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(
+                  icon,
+                  size: 22,
+                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(height: 5),
-              Icon(icon, size: 23, color: selected ? accent : idle),
-              const SizedBox(height: 2),
+              const SizedBox(height: 4),
               AnimatedDefaultTextStyle(
                 duration: duration,
                 style: TextStyle(
-                  fontFamily: 'Roboto',
-                  fontSize: 11,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected ? accent : idle,
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
                 ),
-                child: Text(label, maxLines: 1),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),

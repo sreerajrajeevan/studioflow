@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/state.dart';
+import '../../branding/studio_branding.dart';
 import '../../core/phone_validation.dart';
 import 'cart.dart';
 
@@ -45,20 +47,32 @@ class _CustomerDetailsScreenState
   }
 
   void _continue() {
+    final branding = ref.read(brandingProvider);
+    final terms = branding.terms;
     final name = _name.text.trim();
-    final normalized = normalizeIndianMobile(_phone.text);
+    final rawPhone = _phone.text.trim();
+    final india = branding.phoneFormat == PhoneFormat.india;
+    final normalized = india
+        ? normalizeIndianMobile(rawPhone)
+        : normalizeInternationalPhone(rawPhone);
     setState(() {
-      _nameError = name.isEmpty ? 'Enter the customer name.' : null;
-      _phoneError = _phone.text.trim().isEmpty
-          ? 'Enter the mobile number.'
-          : (normalized == null
-              ? 'Enter a valid 10-digit mobile number.'
-              : null);
+      _nameError =
+          name.isEmpty ? 'Enter the ${terms.customerLower} name.' : null;
+      if (rawPhone.isEmpty) {
+        _phoneError =
+            branding.requireCustomerPhone ? 'Enter the mobile number.' : null;
+      } else if (normalized == null) {
+        _phoneError = india
+            ? 'Enter a valid 10-digit mobile number.'
+            : 'Enter a valid phone number (7–15 digits).';
+      } else {
+        _phoneError = null;
+      }
     });
     if (_nameError != null || _phoneError != null) return;
     ref.read(cartProvider.notifier).setCustomer(
           name: name,
-          phone: normalized!,
+          phone: normalized ?? '',
           notes: _notes.text,
         );
     context.go('/billing/services');
@@ -67,6 +81,8 @@ class _CustomerDetailsScreenState
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
+    final branding = ref.watch(brandingProvider);
+    final terms = branding.terms;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
@@ -98,7 +114,7 @@ class _CustomerDetailsScreenState
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    'Customer Details',
+                    '${terms.customer} Details',
                     style: theme.textTheme.headlineSmall,
                   ),
                 ),
@@ -108,7 +124,7 @@ class _CustomerDetailsScreenState
             Padding(
               padding: const EdgeInsets.only(left: 52),
               child: Text(
-                "Enter the customer's information.",
+                "Enter the ${terms.customerLower}'s information.",
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -120,7 +136,7 @@ class _CustomerDetailsScreenState
                 child: ListTile(
                   leading: Icon(Icons.badge_outlined, color: scheme.primary),
                   title: Text('Billing: ${cart.billingEmployeeName}'),
-                  subtitle: const Text('Employee handling this bill'),
+                  subtitle: Text('${terms.staff} handling this bill'),
                   trailing: TextButton(
                     key: const ValueKey('change_employee'),
                     onPressed: () => context.go('/billing'),
@@ -136,7 +152,7 @@ class _CustomerDetailsScreenState
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
-                labelText: 'Customer Name',
+                labelText: '${terms.customer} Name',
                 prefixIcon: const Icon(Icons.person_outline),
                 errorText: _nameError,
               ),
@@ -148,7 +164,9 @@ class _CustomerDetailsScreenState
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
-                labelText: 'Mobile Number',
+                labelText: branding.requireCustomerPhone
+                    ? 'Mobile Number'
+                    : 'Mobile Number (optional)',
                 prefixIcon: const Icon(Icons.phone_outlined),
                 errorText: _phoneError,
               ),

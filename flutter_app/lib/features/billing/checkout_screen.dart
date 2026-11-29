@@ -434,7 +434,9 @@ class _PaymentEntryCard extends StatelessWidget {
               enabled: !entry.confirmed,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Amount (₹)'),
+              decoration: InputDecoration(
+                labelText: 'Amount (${currencySymbol()})',
+              ),
               onChanged: (value) {
                 final paise = parseInrToPaise(value);
                 if (paise != null) entry.amountPaise = paise;

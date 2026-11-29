@@ -13,6 +13,7 @@ import '../features/payroll/salary_screen.dart';
 import '../features/reports/reports_screen.dart';
 import '../features/services/services_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/setup/setup_screen.dart';
 import 'app_shell.dart';
 import 'splash_screen.dart';
 import 'state.dart';
@@ -34,6 +35,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/splash',
         builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: '/setup',
+        builder: (context, state) => const SetupScreen(),
       ),
       ShellRoute(
         builder: (context, state, child) =>

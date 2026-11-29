@@ -1,8 +1,11 @@
-/// Studio-local dates (Task 4). The studio timezone is initially
-/// Asia/Kolkata — a FIXED UTC+05:30 offset (India has no daylight
-/// saving), so conversion is exact without a timezone database.
-/// Attendance and advance business dates are keyed by these local
-/// dates ('yyyy-MM-dd'), never by device-local or UTC dates.
+/// Studio-local dates (Task 4). Attendance and advance business dates
+/// are keyed by studio-local calendar dates ('yyyy-MM-dd'), never UTC.
+///
+/// The generic-studio release runs anywhere, so the app uses the
+/// DEVICE's time zone (DST-correct via [DateTime.toLocal]) once
+/// [useDeviceTimeZone] is switched on at startup. Until then — and in
+/// tests — the original fixed Asia/Kolkata offset (UTC+05:30, no DST)
+/// applies, which is exact without a timezone database.
 class StudioTime {
   StudioTime._();
 
@@ -13,8 +16,14 @@ class StudioTime {
 
   /// The studio-local calendar date containing [instant], as
   /// 'yyyy-MM-dd'.
+  /// Set by main(): follow the device's time zone instead of the fixed
+  /// Kolkata offset.
+  static bool useDeviceTimeZone = false;
+
   static String dateKeyOf(DateTime instant) {
-    final local = instant.toUtc().add(kolkataOffset);
+    final local = useDeviceTimeZone
+        ? instant.toLocal()
+        : instant.toUtc().add(kolkataOffset);
     return '${local.year}-${_two(local.month)}-${_two(local.day)}';
   }
 

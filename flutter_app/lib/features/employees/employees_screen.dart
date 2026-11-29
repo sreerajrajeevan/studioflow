@@ -42,7 +42,7 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
       padding: const EdgeInsets.only(bottom: 24),
       children: [
         ScreenHeader(
-          title: 'Employees',
+          title: termsOf(context).staffPlural,
           subtitle: isOwner
               ? 'Your studio team — stored on this device.'
               : 'Your studio team. Staff view: names and roles only '
@@ -57,14 +57,14 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
                 key: const ValueKey('add_employee_button'),
                 onPressed: () => _openEditor(context),
                 icon: const Icon(Icons.person_add_outlined),
-                label: const Text('Add employee'),
+                label: Text('Add ${termsOf(context).staffLower}'),
               ),
             ),
           ),
         if (employees.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(20),
-            child: Text('No employees yet.'),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Text('No ${termsOf(context).staffPluralLower} yet.'),
           ),
         for (final employee in active)
           _EmployeeTile(employee: employee, isOwner: isOwner, onEdit: _openEditor),
@@ -193,7 +193,9 @@ class _EmployeeEditorState extends State<_EmployeeEditor> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.existing == null ? 'Add employee' : 'Edit employee'),
+      title: Text(
+        '${widget.existing == null ? 'Add' : 'Edit'} ${termsOf(context).staffLower}',
+      ),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -246,8 +248,8 @@ class _EmployeeEditorState extends State<_EmployeeEditor> {
                     const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
                   labelText: _salaryType == SalaryType.monthly
-                      ? 'Base salary per month (₹)'
-                      : 'Wage per day (₹)',
+                      ? 'Base salary per month (${currencySymbol()})'
+                      : 'Wage per day (${currencySymbol()})',
                 ),
               ),
               const SizedBox(height: 10),
@@ -283,7 +285,7 @@ class _EmployeeEditorState extends State<_EmployeeEditor> {
         ),
         FilledButton(
           onPressed: _save,
-          child: const Text('Save employee'),
+          child: Text('Save ${termsOf(context).staffLower}'),
         ),
       ],
     );

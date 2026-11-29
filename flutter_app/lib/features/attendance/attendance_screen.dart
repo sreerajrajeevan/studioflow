@@ -46,7 +46,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
         const ScreenHeader(
           title: 'Attendance',
           subtitle:
-              'Studio-local dates (Asia/Kolkata). Tap a status to mark — '
+              'Tap a status to mark — '
               'it saves immediately. Unmarked staff are never auto-marked '
               'absent.',
         ),

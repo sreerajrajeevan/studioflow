@@ -1,37 +1,76 @@
-# StudioFlow — Salon & Grooming Studio Management Platform
+# StudioFlow — Studio Management for Any Studio
 
-White-label, offline-first studio management for Android tablets/phones
-now, desktop and web later. One codebase serves any studio — name, logo,
-colours, address, tax and UPI details are runtime configuration
-(`StudioBranding`/`StudioProfile`), never hardcoded. **D POISE Groom
-Studio** is the first customer and the demo preset.
+Offline-first billing (POS), team, attendance, payroll and reports for
+**any** appointment-and-walk-in business: hair salons, barbershops, spas,
+nail and makeup studios, tattoo parlours, gyms, yoga and dance studios,
+photo studios, pet groomers, clinics — or anything else. One codebase,
+Android phones and tablets now; desktop and web later.
 
-## Current state (Task 1.6)
+Nothing about a particular studio is hardcoded. Name, logo, colours,
+light/dark mode, currency, tax, wording ("Stylists" vs "Trainers",
+"Clients" vs "Members", "Services" vs "Classes"), phone rules and the
+starting menu are all configured by the owner — first in a short setup
+wizard, then any time in **Settings**. **D POISE Groom Studio** remains
+available as an optional demo preset.
 
-- **`flutter_app/` — the live product.** Flutter POS prototype: tablet
-  3-pane billing, adaptive phone layout, demo checkout with a labelled
-  DEMO QR placeholder, dashboard/attendance/employees/salary/history/
-  reports/settings prototypes, white-label theming, owner/staff role
-  preview. Billing core is financially correct by design: integer paise,
-  one money engine, price snapshots, idempotent checkout (see
-  `docs/BILLING_CORRECTNESS.md`).
-- **`legacy-android/` — preserved Kotlin app** (Tasks 1 + 1.5), kept as the
-  reference implementation. Do not build it; see
-  `legacy-android/README-LEGACY.md`.
-- **Docs:** `docs/MIGRATION_TO_FLUTTER.md` (decisions + what carries over),
-  `docs/BACKEND_API_REQUIREMENTS.md` (future Spring Boot API),
-  `docs/PERFORMANCE_REQUIREMENTS.md` (budgets + measurement protocol),
-  `docs/INVOICE_SNAPSHOT.md` (invoice immutability rules).
+## What's in the app (`flutter_app/`)
+
+- **First-run setup** — studio name & type → logo, accent colour,
+  light/dark/auto → contact, currency, tax and wording → how to start:
+  a ready-made **starter menu** for the chosen studio type, **demo
+  data** to explore, or an empty catalog. Demo data is never seeded
+  behind the owner's back.
+- **Billing** — who's billing → customer → tap-to-add catalog → bill
+  panel (quantities, discounts, tax) → checkout with split payments →
+  invoice (text + PDF share). Integer minor units, one money engine,
+  price snapshots, crash-safe drafts.
+- **Dashboard & Reports** — real figures from finalized bills: today's
+  revenue/bills/average, who's in, 7-day trend, recent bills; reports by
+  period with daily revenue, top services, team performance and payment
+  methods. Voided bills are excluded.
+- **Services, Team, Attendance, Advances, Salary** — owner-managed
+  catalog, team, daily attendance with audit, salary advances ledger,
+  monthly payroll runs.
+- **Settings** — identity, appearance (accent palette + presets +
+  theme mode, live preview), wording, currency (22 two-decimal
+  currencies), tax name/registration label/quick rates/default rate,
+  customer phone format (India 10-digit or international) and whether
+  it's required, UPI, invoice prefix/footer, role preview, starter menu
+  and demo-data actions, re-run setup.
+- **Modern design system** — neutral light and dark themes driven by the
+  studio's accent colour, with automatic contrast correction so any
+  colour stays readable. Phone bottom bar, tablet rail, desktop sidebar.
+
+## Verify
+
+```
+cd flutter_app
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --debug
+```
+
+GitHub Actions runs exactly this on every push (see
+`.github/workflows/flutter-ci.yml`) and uploads the debug APK.
 
 ## Not yet implemented
 
-Real persistence (Drift), the backend + sync, real payment collection,
-official invoice numbers (backend-assigned only), complete payroll.
-Nothing in the demo pretends otherwise — sample data is badged, the QR is
-a placeholder, and no bill is saved.
+The backend (Spring Boot API in `docs/BACKEND_API_REQUIREMENTS.md`),
+multi-device sync and backup, secure authentication (the Owner/Staff
+switch is a UI preview only), official invoice numbers (backend-assigned)
+and real payment collection (the UPI QR stays a labelled demo
+placeholder until a studio's merchant setup is verified).
 
 ## Money rule
 
-Money is **integer paise** everywhere, totals come only from the single
-money engine, and a bill line's price is a snapshot from the moment it was
-added. These are release-blocking rules, not conventions.
+Money is **integer minor units** everywhere (paise for INR), totals come
+only from the single money engine, and a bill line's price is a snapshot
+from the moment it was added. These are release-blocking rules.
+
+## Repository layout
+
+- `flutter_app/` — the product.
+- `legacy-android/` — the preserved Kotlin generation (reference only).
+- `docs/` — design records, including `GENERIC_STUDIO.md` for this
+  release's customisation model.

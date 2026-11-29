@@ -6,6 +6,8 @@ import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../billing/invoice_detail_screen.dart';
 import '../billing/invoice_document.dart';
+import '../reports/report_widgets.dart';
+import '../shared/sample_badge.dart';
 
 /// Billing history (Task 3): every finalized invoice on this device,
 /// searchable by provisional reference or customer, filterable by date
@@ -113,16 +115,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           child: !history.loaded
               ? const Center(child: CircularProgressIndicator())
               : history.bills.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'No invoices match. Finalized bills will appear '
-                        'here.',
+                  ? const SingleChildScrollView(
+                      child: EmptyState(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'No invoices match',
+                        message: 'Finalized bills will appear here.',
                       ),
                     )
                   : ListView.separated(
                       key: const ValueKey('history_list'),
                       itemCount: history.bills.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      separatorBuilder: (_, __) =>
+                          const Divider(indent: 20, endIndent: 20),
                       itemBuilder: (context, index) {
                         final bill = history.bills[index];
                         return _BillRow(bill: bill);
@@ -142,37 +146,60 @@ class _BillRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final voided = bill.status == FinalizedBillStatus.voided;
-    final statusLabel = voided
-        ? 'VOIDED'
-        : switch (bill.paymentStatus) {
-            PaymentStatus.pending => 'Payment pending',
-            PaymentStatus.confirmedManual => 'Paid (manual)',
-            PaymentStatus.verifiedProvider => 'Paid (verified)',
-          };
+    final name = bill.customerName.trim();
+    final initials = name
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .map((p) => p[0].toUpperCase())
+        .join();
     return ListTile(
       key: ValueKey('history_bill_${bill.id}'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      leading: CircleAvatar(
+        backgroundColor:
+            voided ? scheme.errorContainer : scheme.primaryContainer,
+        foregroundColor:
+            voided ? scheme.onErrorContainer : scheme.onPrimaryContainer,
+        child: initials.isEmpty
+            ? const Icon(Icons.receipt_long_outlined, size: 20)
+            : Text(
+                initials,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+      ),
       title: Text(
-        '${bill.provisionalRef}'
-        '${bill.customerName.isEmpty ? '' : ' · ${bill.customerName}'}',
-        style: voided
-            ? TextStyle(
-                color: theme.colorScheme.error,
-                decoration: TextDecoration.lineThrough,
-              )
-            : null,
+        name.isEmpty ? bill.provisionalRef : name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.titleSmall?.copyWith(
+          decoration: voided ? TextDecoration.lineThrough : null,
+        ),
       ),
       subtitle: Text(
+        '${name.isEmpty ? '' : '${bill.provisionalRef} · '}'
         '${formatInvoiceDateTime(bill.finalizedAt)} · '
-        '${bill.lines.length} item${bill.lines.length == 1 ? '' : 's'} · '
-        '$statusLabel',
+        '${bill.lines.length} item${bill.lines.length == 1 ? '' : 's'}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodySmall,
       ),
-      trailing: Text(
-        inr(bill.totalPaise),
-        style: theme.textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.w700,
-          color: theme.colorScheme.primary,
-        ),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            inr(bill.totalPaise),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: voided ? scheme.onSurfaceVariant : scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 3),
+          billStatusPill(context, bill),
+        ],
       ),
       onTap: () {
         Navigator.of(context).push(

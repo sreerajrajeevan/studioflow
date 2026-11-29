@@ -3,18 +3,24 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/router.dart';
 import 'app/state.dart';
+import 'branding/studio_branding.dart';
+import 'core/currency.dart';
+import 'core/studio_time.dart';
 import 'core/theme.dart';
 import 'data/providers.dart';
-import 'data/repositories_impl.dart';
 import 'features/billing/cart.dart';
 
 /// Startup sequence:
-/// 1. Open the database and seed the sample catalog on first run.
-/// 2. Load the saved studio profile (branding) if one exists.
+/// 1. Open the database.
+/// 2. Load the saved studio profile (branding). A brand-new installation
+///    has none — it opens the first-run setup instead, where the owner
+///    names the studio, picks its look and chooses whether to start with
+///    a starter menu, demo data or nothing at all. Demo data is never
+///    seeded behind the owner's back.
 /// 3. RECOVER the most recent unfinished draft into the cart — if the app
 ///    crashed or the tablet lost power mid-bill, the bill is simply there
 ///    again, with the same draft id, quantities and snapshot prices.
-/// Any storage failure still starts the app on in-memory demo state:
+/// Any storage failure still starts the app on in-memory state:
 /// a POS that won't open is worse than one that can't persist.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,14 +30,17 @@ Future<void> main() async {
   // ThemeConfig.overlayStyle); content insets are owned by
   // ShellInsets and the bottom bars, never by the window.
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  // Business dates follow the studio's own clock, wherever it is.
+  StudioTime.useDeviceTimeZone = true;
   final container = ProviderContainer();
+  var needsSetup = false;
   try {
-    final db = container.read(appDatabaseProvider);
-    await seedSampleDataIfEmpty(db);
     final profile =
         await container.read(studioConfigRepositoryProvider).load();
     if (profile != null) {
       container.read(brandingProvider.notifier).state = profile;
+    } else {
+      needsSetup = true;
     }
     final drafts = await container.read(draftStoreProvider).listDrafts();
     if (drafts.isNotEmpty) {
@@ -41,6 +50,7 @@ Future<void> main() async {
   } catch (_) {
     // Persistence unavailable — continue in-memory (see header comment).
   }
+  container.read(setupRequiredProvider.notifier).state = needsSetup;
   runApp(
     UncontrolledProviderScope(
       container: container,
@@ -49,9 +59,9 @@ Future<void> main() async {
   );
 }
 
-/// StudioFlow — white-label salon & studio management (Flutter).
-/// The active [brandingProvider] drives the entire theme; no widget or
-/// business rule hardcodes a studio.
+/// StudioFlow — white-label studio management (Flutter).
+/// The active [brandingProvider] drives the entire theme, currency and
+/// terminology; no widget or business rule hardcodes a studio.
 class StudioFlowApp extends ConsumerWidget {
   const StudioFlowApp({super.key});
 
@@ -60,17 +70,26 @@ class StudioFlowApp extends ConsumerWidget {
     ref.watch(persistenceBootstrapProvider);
     final branding = ref.watch(brandingProvider);
     final router = ref.watch(routerProvider);
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    // Pure formatting helpers (receipts, labels, reports) read the
+    // studio's currency from here.
+    ActiveCurrency.set(branding.currencyCode);
+    return MaterialApp.router(
+      title: branding.businessName,
+      debugShowCheckedModeBanner: false,
+      theme: ThemeConfig.buildLightTheme(branding),
+      darkTheme: ThemeConfig.buildDarkTheme(branding),
+      themeMode: switch (branding.themePreference) {
+        ThemePreference.system => ThemeMode.system,
+        ThemePreference.dark => ThemeMode.dark,
+        ThemePreference.light => ThemeMode.light,
+      },
+      routerConfig: router,
       // App-wide status/navigation bar contrast — shell screens have
-      // no AppBar to carry the style, so it is applied here, once.
-      value: ThemeConfig.overlayStyle(
-        branding.dark ? Brightness.dark : Brightness.light,
-      ),
-      child: MaterialApp.router(
-        title: 'StudioFlow',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeConfig.buildTheme(branding),
-        routerConfig: router,
+      // no AppBar to carry the style, so it is applied here, once, from
+      // the brightness actually in effect (system mode included).
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: ThemeConfig.overlayStyle(Theme.of(context).brightness),
+        child: child ?? const SizedBox.shrink(),
       ),
     );
   }

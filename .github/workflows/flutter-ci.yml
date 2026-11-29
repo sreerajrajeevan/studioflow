@@ -60,7 +60,7 @@ jobs:
           # python3 / curl / unzip, which every ubuntu runner has.
           python3 - <<'PYEOF'
           import struct, zlib, os
-          def png(size, rgb=(27, 58, 47)):
+          def png(size, rgb=(79, 70, 229)):
               row = bytes(rgb) * size
               raw = b''.join(b'\x00' + row for _ in range(size))
               def chunk(tag, data):

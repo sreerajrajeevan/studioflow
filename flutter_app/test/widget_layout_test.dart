@@ -150,10 +150,27 @@ void main() {
     final ocean = dpoiseDemoBranding.copyWith(
       primaryColor: const Color(0xFF14486B),
       secondaryColor: const Color(0xFF7FB3D5),
+      dark: false,
     );
     final theme = ThemeConfig.buildTheme(ocean);
     expect(theme.colorScheme.primary, const Color(0xFF14486B));
     expect(theme.colorScheme.secondary, const Color(0xFF7FB3D5));
+  });
+
+  test('dynamic theme: too-dark accents are brightened in dark mode', () {
+    final navy = dpoiseDemoBranding.copyWith(
+      primaryColor: const Color(0xFF14486B),
+      dark: true,
+    );
+    final theme = ThemeConfig.buildTheme(navy);
+    expect(theme.brightness, Brightness.dark);
+    expect(
+      ThemeConfig.contrastRatio(
+        theme.colorScheme.primary,
+        theme.colorScheme.surface,
+      ),
+      greaterThanOrEqualTo(3.0),
+    );
   });
 
   test('dynamic theme: too-light primaries are deepened for readability', () {

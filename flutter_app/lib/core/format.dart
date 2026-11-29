@@ -1,30 +1,34 @@
-/// Money formatting. All money in StudioFlow is integer paise — never double.
+/// Money formatting. All money in StudioFlow is integer minor units
+/// (paise for INR) — never double.
 library;
 
-/// Formats paise as INR with Indian digit grouping, e.g. 1245000 -> ₹12,450.
-/// Whole rupees show no decimals; paise remainder shows two decimals.
-String inr(int paise) {
-  final negative = paise < 0;
-  final absPaise = paise.abs();
-  final rupees = absPaise ~/ 100;
-  final remainder = absPaise % 100;
-  final grouped = _indianGrouping(rupees.toString());
-  final base = remainder == 0
-      ? grouped
-      : '$grouped.${remainder.toString().padLeft(2, '0')}';
-  return '${negative ? '-' : ''}₹$base';
-}
+import 'currency.dart';
 
-/// Indian grouping: last 3 digits, then pairs. 1234567 -> 12,34,567.
-String _indianGrouping(String digits) {
-  if (digits.length <= 3) return digits;
-  final head = digits.substring(0, digits.length - 3);
-  final tail = digits.substring(digits.length - 3);
-  final buffer = StringBuffer();
-  for (var i = 0; i < head.length; i++) {
-    buffer.write(head[i]);
-    final remaining = head.length - i - 1;
-    if (remaining > 0 && remaining % 2 == 0) buffer.write(',');
-  }
-  return '$buffer,$tail';
-}
+export 'currency.dart' show formatMoney, currencySymbol, ActiveCurrency;
+
+/// Formats minor units in the studio's ACTIVE currency (INR by default),
+/// e.g. 1245000 -> ₹12,450 for INR, $12,450 for USD.
+///
+/// The historical name is kept because it is used across the app; it is
+/// no longer INR-only — see [ActiveCurrency].
+String inr(int paise) => formatMoney(paise);
+
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// "Sun, 29 Nov 2026".
+String formatLongDate(DateTime d) =>
+    '${_weekdays[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]} ${d.year}';
+
+/// "29 Nov".
+String formatShortDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';
+
+/// "Mon".
+String formatWeekday(DateTime d) => _weekdays[d.weekday - 1];
+
+/// "14:05".
+String formatTime(DateTime d) =>
+    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
