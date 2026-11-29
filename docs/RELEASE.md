@@ -42,8 +42,8 @@ variables → Actions):
 | `STUDIOFLOW_KEY_PASSWORD` | key password |
 
 Every CI run then uploads a signed `app-release.aab` (for Play) and
-`app-release.apk` (for direct install) as the `studioflow-release`
-artifact. Without the secrets the release build is debug-signed and
+per-CPU APKs for direct installs (`app-arm64-v8a-release.apk` fits most
+phones) as the `studioflow-release` artifact. Without the secrets the release build is debug-signed and
 only good for testing.
 
 > Why this matters: APKs signed with CI's throwaway debug key cannot be
@@ -64,3 +64,9 @@ new app cannot read the old app's storage. From this release on, data
 moves with **Settings → Data → Back up now** (share the `.sfbackup`
 file) and **Restore** on the new device/app. The app also keeps a daily
 automatic backup on the device (7 days).
+
+## Pointing the app at your server
+
+Build with `--dart-define=STUDIOFLOW_API_URL=https://api.yourdomain.com`
+so Settings → Cloud account is pre-filled (owners can still type another
+address). Deploying the server: `docs/BACKEND.md`.

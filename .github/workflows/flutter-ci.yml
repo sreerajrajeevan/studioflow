@@ -132,7 +132,8 @@ jobs:
           STUDIOFLOW_KEY_PASSWORD: ${{ secrets.STUDIOFLOW_KEY_PASSWORD }}
         run: |
           flutter build appbundle --release
-          flutter build apk --release
+          # Per-CPU APKs for direct installs (arm64-v8a fits most phones).
+          flutter build apk --release --split-per-abi
 
       - name: Upload release builds
         uses: actions/upload-artifact@v4
@@ -140,4 +141,4 @@ jobs:
           name: studioflow-release
           path: |
             flutter_app/build/app/outputs/bundle/release/app-release.aab
-            flutter_app/build/app/outputs/flutter-apk/app-release.apk
+            flutter_app/build/app/outputs/flutter-apk/app-*-release.apk
