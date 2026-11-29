@@ -61,7 +61,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
   }
 
   String get _actor =>
-      ref.read(roleProvider) == AppRole.owner ? 'Owner' : 'Staff';
+      ref.read(actorProvider);
 
   @override
   Widget build(BuildContext context) {

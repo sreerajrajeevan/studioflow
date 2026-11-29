@@ -11,6 +11,7 @@ import '../setup/data_actions.dart';
 import '../shared/studio_pickers.dart';
 import '../billing/invoice_document.dart' show isValidUpiId;
 import 'backup_section.dart';
+import 'security_section.dart';
 
 /// Studio configuration. Every customisation the generic app offers lives
 /// here: identity, look, wording, money & tax, customer rules, payments,
@@ -239,7 +240,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     ref.watch(brandingProvider);
-    final role = ref.watch(roleProvider);
     final theme = Theme.of(context);
     final preview = _collect();
     final terms = preview.terms;
@@ -631,28 +631,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
         ),
       ),
-      _Section(
+      const _Section(
         icon: Icons.admin_panel_settings_outlined,
-        title: 'Role preview',
-        subtitle: 'Preview what staff see. UI preview only — not '
-            'authentication; the backend enforces real authorization later.',
-        child: SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<AppRole>(
-            segments: const [
-              ButtonSegment(value: AppRole.owner, label: Text('Owner')),
-              ButtonSegment(value: AppRole.staff, label: Text('Staff')),
-            ],
-            selected: {role},
-            onSelectionChanged: (s) {
-              ref.read(roleProvider.notifier).state = s.first;
-              if (s.first == AppRole.staff) {
-                // Settings itself is hidden for staff — leave the screen.
-                context.go('/billing');
-              }
-            },
-          ),
-        ),
+        title: 'Security',
+        child: SecuritySection(),
       ),
       _Section(
         icon: Icons.storage_outlined,

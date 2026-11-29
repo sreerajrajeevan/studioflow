@@ -47,6 +47,9 @@ Future<void> main() async {
     } else {
       needsSetup = true;
     }
+    if (await container.read(securityStoreProvider).isLockEnabled()) {
+      container.read(lockEnabledProvider.notifier).state = true;
+    }
     final drafts = await container.read(draftStoreProvider).listDrafts();
     if (drafts.isNotEmpty) {
       container.read(cartProvider.notifier).restore(drafts.first);

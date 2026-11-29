@@ -21,6 +21,7 @@ dependencies:
   pdf: ^3.13.1
   share_plus: ^13.3.1
   sqlite3: '>=2.4.0 <4.0.0'
+  crypto: ^3.0.3
   # 12.x API: static FilePicker.pickFile(); files may be content:// URIs.
   file_picker: '>=12.3.0 <13.0.0'
 

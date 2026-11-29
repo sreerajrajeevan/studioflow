@@ -14,6 +14,7 @@ import '../features/reports/reports_screen.dart';
 import '../features/services/services_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/setup/setup_screen.dart';
+import '../features/lock/lock_screen.dart';
 import 'app_shell.dart';
 import 'splash_screen.dart';
 import 'state.dart';
@@ -26,6 +27,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       // (UI-level only — the backend will enforce real authorization.)
       final role = ref.read(roleProvider);
       final location = state.matchedLocation;
+      // Device lock: nobody reaches the app until they unlock.
+      const lockFree = {'/splash', '/setup', '/lock'};
+      if (isLocked(ref) && !lockFree.contains(location)) return '/lock';
       if (!roleCanSee(role, location) && location != '/checkout') {
         return '/billing';
       }
@@ -39,6 +43,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/setup',
         builder: (context, state) => const SetupScreen(),
+      ),
+      GoRoute(
+        path: '/lock',
+        builder: (context, state) => const LockScreen(),
       ),
       ShellRoute(
         builder: (context, state, child) =>

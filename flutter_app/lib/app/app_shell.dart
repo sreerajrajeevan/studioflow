@@ -209,13 +209,11 @@ class AppShell extends ConsumerWidget {
     List<NavDestinationDef> visible,
   ) {
     final moreDests = visible.where((d) => d.inMoreMenu).toList();
-    final role = ref.read(roleProvider);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) {
         final theme = Theme.of(sheetContext);
-        final scheme = theme.colorScheme;
         return SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -255,56 +253,83 @@ class AppShell extends ConsumerWidget {
                   ),
                   const SizedBox(height: 18),
                 ],
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainer,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Role preview (UI only — not authentication)',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: SegmentedButton<AppRole>(
-                          segments: const [
-                            ButtonSegment(
-                              value: AppRole.owner,
-                              label: Text('Owner'),
-                              icon: Icon(Icons.verified_user_outlined),
-                            ),
-                            ButtonSegment(
-                              value: AppRole.staff,
-                              label: Text('Staff'),
-                              icon: Icon(Icons.badge_outlined),
-                            ),
-                          ],
-                          selected: {role},
-                          onSelectionChanged: (selection) {
-                            ref.read(roleProvider.notifier).state =
-                                selection.first;
-                            Navigator.of(sheetContext).pop();
-                            // If the current screen is now hidden, go to
-                            // billing.
-                            if (!roleCanSee(selection.first, location)) {
-                              context.go('/billing');
-                            }
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
+                _LockPanel(
+                  location: location,
+                  onDone: () => Navigator.of(sheetContext).pop(),
                 ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+/// Bottom of the More sheet: who is signed in, and Lock / switch user.
+class _LockPanel extends ConsumerWidget {
+  const _LockPanel({required this.location, required this.onDone});
+
+  final String location;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final lockEnabled = ref.watch(lockEnabledProvider);
+    final role = ref.watch(roleProvider);
+    final staff = ref.watch(activeStaffProvider);
+    final who = role == AppRole.owner ? 'Owner' : (staff?.name ?? 'Staff');
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 18,
+            backgroundColor: scheme.primaryContainer,
+            foregroundColor: scheme.onPrimaryContainer,
+            child: Icon(
+              role == AppRole.owner
+                  ? Icons.verified_user_outlined
+                  : Icons.badge_outlined,
+              size: 18,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(who, style: theme.textTheme.titleSmall),
+                Text(
+                  lockEnabled
+                      ? 'Lock the app when you step away'
+                      : 'Add PINs in Settings → Security to protect owner '
+                          'screens',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          if (lockEnabled)
+            FilledButton.tonalIcon(
+              key: const ValueKey('lock_now'),
+              onPressed: () {
+                ref.read(unlockedProvider.notifier).state = false;
+                ref.read(activeStaffProvider.notifier).state = null;
+                onDone();
+                context.go('/lock');
+              },
+              icon: const Icon(Icons.lock_outline_rounded),
+              label: const Text('Lock'),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -490,9 +515,20 @@ class _SideNav extends StatelessWidget {
                     color: scheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    role == AppRole.owner ? 'Owner view' : 'Staff view',
-                    style: theme.textTheme.bodySmall,
+                  Expanded(
+                    child: Consumer(
+                      builder: (context, ref, _) {
+                        final staff = ref.watch(activeStaffProvider);
+                        return Text(
+                          role == AppRole.owner
+                              ? 'Owner'
+                              : (staff?.name ?? 'Staff'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        );
+                      },
+                    ),
                   ),
                 ],
               ),

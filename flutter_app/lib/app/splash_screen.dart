@@ -24,9 +24,16 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.go(
-        ref.read(setupRequiredProvider) ? '/setup' : '/billing',
-      );
+      final String next;
+      if (ref.read(setupRequiredProvider)) {
+        next = '/setup';
+      } else if (ref.read(lockEnabledProvider) &&
+          !ref.read(unlockedProvider)) {
+        next = '/lock';
+      } else {
+        next = '/billing';
+      }
+      context.go(next);
     });
   }
 

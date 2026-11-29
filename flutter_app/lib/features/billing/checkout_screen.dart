@@ -54,7 +54,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   String? _error;
 
   String get _actor =>
-      ref.read(roleProvider) == AppRole.owner ? 'Owner' : 'Staff';
+      ref.read(actorProvider);
 
   @override
   Widget build(BuildContext context) {

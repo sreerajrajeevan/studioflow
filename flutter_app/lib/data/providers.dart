@@ -14,6 +14,7 @@ import 'people_repository.dart';
 import 'payroll_repository.dart';
 import '../core/money.dart' show newDraftId;
 import 'repositories_impl.dart';
+import 'security_store.dart';
 
 /// Riverpod wiring for the persistence layer. Feature code depends on the
 /// repository interfaces and the state providers below — never on Drift
@@ -24,6 +25,10 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   ref.onDispose(db.close);
   return db;
 });
+
+final securityStoreProvider = Provider<SecurityStore>(
+  (ref) => SecurityStore(ref.watch(appDatabaseProvider)),
+);
 
 final studioConfigRepositoryProvider = Provider<StudioConfigRepository>(
   (ref) => DriftStudioConfigRepository(ref.watch(appDatabaseProvider)),
