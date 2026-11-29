@@ -88,7 +88,7 @@ class EmployeeSelectScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Choose an employee to start.',
+                'Choose ${branding.terms.aStaff} to start.',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -237,9 +237,7 @@ class _EmployeeRow extends ConsumerWidget {
         key: ValueKey('employee_card_${employee.id}'),
         onTap: () {
           Motion.selectionHaptic();
-          ref
-              .read(cartProvider.notifier)
-              .setBillingEmployee(employee.id, employee.name);
+          startBillWith(ref, employee);
           context.go('/billing/customer');
         },
         child: Container(
@@ -330,9 +328,7 @@ class _EmployeeCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(14),
         onTap: () {
           Motion.selectionHaptic();
-          ref
-              .read(cartProvider.notifier)
-              .setBillingEmployee(employee.id, employee.name);
+          startBillWith(ref, employee);
           context.go('/billing/customer');
         },
         child: Container(
@@ -428,12 +424,14 @@ class _Avatar extends StatelessWidget {
   }
 }
 
-class _NoEmployees extends StatelessWidget {
+class _NoEmployees extends ConsumerWidget {
   const _NoEmployees();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final terms = ref.watch(termsProvider);
+    final isOwner = ref.watch(roleProvider) == AppRole.owner;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(22),
@@ -446,26 +444,38 @@ class _NoEmployees extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'No active employees yet',
+              'No active ${terms.staffPluralLower} yet',
               style: theme.textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
             Text(
-              'Add an employee first — every bill needs someone billing it.',
+              'Add ${terms.aStaff} first — every bill needs someone billing it.',
               style: theme.textTheme.bodySmall,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
-            FilledButton.icon(
-              key: const ValueKey('add_employees_button'),
-              onPressed: () => context.go('/employees'),
-              icon: const Icon(Icons.person_add_outlined),
-              label: const Text('Go to Employees'),
-            ),
+            if (isOwner)
+              FilledButton.icon(
+                key: const ValueKey('add_employees_button'),
+                onPressed: () => context.go('/employees'),
+                icon: const Icon(Icons.person_add_outlined),
+                label: Text('Add ${terms.staffPluralLower}'),
+              ),
           ],
         ),
       ),
     );
   }
+}
+
+/// Starts (or continues) the bill with [employee] as the biller. A brand
+/// new bill also picks up the studio's default tax rate.
+void startBillWith(WidgetRef ref, Employee employee) {
+  final cart = ref.read(cartProvider);
+  final notifier = ref.read(cartProvider.notifier);
+  final isNewBill = cart.draftId == null && cart.isEmpty;
+  notifier.setBillingEmployee(employee.id, employee.name);
+  final defaultTax = ref.read(brandingProvider).defaultTaxBp;
+  if (isNewBill && defaultTax > 0) notifier.setTaxBasisPoints(defaultTax);
 }

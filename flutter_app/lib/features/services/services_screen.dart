@@ -133,7 +133,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
             child: FloatingActionButton.extended(
               onPressed: () => _openEditor(context, admin),
               icon: const Icon(Icons.add),
-              label: const Text('Add service'),
+              label: Text('Add ${termsOf(context).serviceLower}'),
             ),
           ),
       ],
@@ -193,8 +193,8 @@ class _StaffNote extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              'Staff view (role preview): only the owner can edit the '
-              'catalog. This preview is not secure authentication.',
+              'Staff view: only the owner can change the catalog and '
+              'prices.',
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: theme.colorScheme.error),
             ),
@@ -235,7 +235,8 @@ class _Header extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('Services', style: theme.textTheme.headlineSmall),
+                child: Text(termsOf(context).servicePlural,
+                    style: theme.textTheme.headlineSmall),
               ),
               if (canReorder)
                 TextButton.icon(
@@ -247,7 +248,7 @@ class _Header extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onAdd,
                   icon: const Icon(Icons.add),
-                  label: const Text('Add service'),
+                  label: Text('Add ${termsOf(context).serviceLower}'),
                 ),
             ],
           ),
@@ -679,7 +680,9 @@ class _ServiceEditorDialogState extends State<_ServiceEditorDialog> {
   Widget build(BuildContext context) {
     final isNew = widget.existing == null;
     return AlertDialog(
-      title: Text(isNew ? 'Add service' : 'Edit service'),
+      title: Text(
+        '${isNew ? 'Add' : 'Edit'} ${termsOf(context).serviceLower}',
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -708,7 +711,7 @@ class _ServiceEditorDialogState extends State<_ServiceEditorDialog> {
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
-                labelText: 'Price (₹)',
+                labelText: 'Price (${currencySymbol()})',
                 hintText: 'e.g. 300 or 300.50',
                 errorText: _priceError,
               ),
@@ -762,7 +765,7 @@ class _ServiceEditorDialogState extends State<_ServiceEditorDialog> {
     }
     if (paise == null) {
       _priceError =
-          'Enter a valid amount — up to two decimals, max ₹${MoneyLimits.maxPricePaise ~/ 100}.';
+          'Enter a valid amount — up to two decimals, max ${inr(MoneyLimits.maxPricePaise)}.';
       valid = false;
     } else {
       _priceError = null;

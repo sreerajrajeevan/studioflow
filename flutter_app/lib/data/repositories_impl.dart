@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:flutter/material.dart' show Color;
 
@@ -36,17 +38,49 @@ class DriftStudioConfigRepository implements StudioConfigRepository {
         dark: row.dark,
       );
 
+  /// Key of the JSON document holding the customisation fields that are
+  /// not `studio_profiles` columns (business type, terminology, tax
+  /// naming/rates, phone rules, follow-system theme). Stored in the
+  /// key/value table so no schema migration is needed.
+  static const preferencesKey = 'studio_preferences';
+
+  Future<StudioBranding> _withPreferences(StudioBranding branding) async {
+    final meta = await (_db.select(_db.syncMetadata)
+          ..where((t) => t.key.equals(preferencesKey)))
+        .getSingleOrNull();
+    if (meta == null) return branding;
+    try {
+      final decoded = jsonDecode(meta.value);
+      if (decoded is Map<String, Object?>) {
+        return branding.withPreferencesJson(decoded);
+      }
+    } on FormatException {
+      // A corrupt preferences document must not stop the app opening —
+      // the profile columns alone are a complete, usable studio.
+    }
+    return branding;
+  }
+
   @override
   Future<StudioBranding?> load() async {
     final row = await (_db.select(_db.studioProfiles)
           ..where((t) => t.id.equals(1)))
         .getSingleOrNull();
-    return row == null ? null : _toBranding(row);
+    if (row == null) return null;
+    return _withPreferences(_toBranding(row));
   }
 
   @override
   Future<void> save(StudioBranding branding) async {
     final now = DateTime.now();
+    await _db.transaction(() async {
+    await _db.into(_db.syncMetadata).insertOnConflictUpdate(
+          SyncMetadataCompanion(
+            key: const Value(preferencesKey),
+            value: Value(jsonEncode(branding.preferencesToJson())),
+            updatedAt: Value(now),
+          ),
+        );
     await _db.into(_db.studioProfiles).insertOnConflictUpdate(
           StudioProfilesCompanion(
             id: const Value(1),
@@ -69,13 +103,15 @@ class DriftStudioConfigRepository implements StudioConfigRepository {
             updatedAt: Value(now),
           ),
         );
+    });
   }
 
   @override
   Stream<StudioBranding?> watch() {
     return (_db.select(_db.studioProfiles)..where((t) => t.id.equals(1)))
         .watchSingleOrNull()
-        .map((row) => row == null ? null : _toBranding(row));
+        .asyncMap((row) async =>
+            row == null ? null : await _withPreferences(_toBranding(row)));
   }
 }
 

@@ -19,3 +19,14 @@ String? normalizeIndianMobile(String raw) {
 }
 
 bool isValidIndianMobile(String raw) => normalizeIndianMobile(raw) != null;
+
+/// International numbers: 7–15 digits (E.164 length), an optional
+/// leading +, spaces/dashes/brackets ignored. Returns the normalized
+/// form (keeping a leading + when one was typed), or null when invalid.
+String? normalizeInternationalPhone(String raw) {
+  final trimmed = raw.trim();
+  final plus = trimmed.startsWith('+');
+  final digits = trimmed.replaceAll(RegExp(r'[\s\-().+]'), '');
+  if (!RegExp(r'^\d{7,15}$').hasMatch(digits)) return null;
+  return plus ? '+$digits' : digits;
+}

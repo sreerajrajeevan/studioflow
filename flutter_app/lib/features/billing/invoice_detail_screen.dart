@@ -61,7 +61,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
   }
 
   String get _actor =>
-      ref.read(roleProvider) == AppRole.owner ? 'Owner' : 'Staff';
+      ref.read(actorProvider);
 
   @override
   Widget build(BuildContext context) {
@@ -177,14 +177,20 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
   }
 
   Future<void> _shareText(FinalizedBill bill) async {
-    final doc = InvoiceDocument.fromBill(bill);
+    final doc = InvoiceDocument.fromBill(
+      bill,
+      taxIdLabel: ref.read(brandingProvider).taxIdLabel,
+    );
     await SharePlus.instance.share(
       ShareParams(text: formatTextReceipt(doc)),
     );
   }
 
   Future<void> _sharePdf(FinalizedBill bill) async {
-    final doc = InvoiceDocument.fromBill(bill);
+    final doc = InvoiceDocument.fromBill(
+      bill,
+      taxIdLabel: ref.read(brandingProvider).taxIdLabel,
+    );
     final bytes = await buildInvoicePdf(doc);
     final dir = await getTemporaryDirectory();
     final file = File(
@@ -247,15 +253,18 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
   }
 }
 
-class _ReceiptCard extends StatelessWidget {
+class _ReceiptCard extends ConsumerWidget {
   const _ReceiptCard({required this.bill});
 
   final FinalizedBill bill;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final doc = InvoiceDocument.fromBill(bill);
+    final doc = InvoiceDocument.fromBill(
+      bill,
+      taxIdLabel: ref.watch(brandingProvider).taxIdLabel,
+    );
     final accent = Color(bill.studioPrimaryColor);
     return Card(
       child: Padding(
@@ -288,11 +297,15 @@ class _ReceiptCard extends StatelessWidget {
                 style: theme.textTheme.bodySmall,
               ),
             if (doc.gstin != null && doc.gstin!.isNotEmpty)
-              Text('GSTIN: ${doc.gstin}',
+              Text('${doc.taxIdLabel}: ${doc.gstin}',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall),
             const Divider(height: 24),
-            _kv(context, 'Invoice (local ref)', doc.provisionalRef),
+            _kv(
+              context,
+              doc.isOfficialNumber ? 'Invoice no.' : 'Invoice (local ref)',
+              doc.provisionalRef,
+            ),
             _kv(context, 'Date', formatInvoiceDateTime(doc.issuedAt)),
             if (doc.customerName.isNotEmpty)
               _kv(context, 'Customer', doc.customerName),
@@ -357,13 +370,15 @@ class _ReceiptCard extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall),
             ],
-            const SizedBox(height: 6),
-            Text(
-              'Local provisional reference — not an official invoice '
-              'number.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall,
-            ),
+            if (!doc.isOfficialNumber) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Local provisional reference — not an official invoice '
+                'number yet. It is replaced when the bill syncs.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
           ],
         ),
       ),

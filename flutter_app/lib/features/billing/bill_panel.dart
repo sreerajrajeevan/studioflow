@@ -577,8 +577,7 @@ Future<void> _openDiscountTax(
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                      'Discounts need the owner (role preview — not secure '
-                      'authentication).',
+                      'Discounts need the owner — unlock with the owner PIN.',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
@@ -588,6 +587,7 @@ Future<void> _openDiscountTax(
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
+                  runSpacing: 8,
                   children: [
                     for (final pct in [0, 5, 10, 15, 20, 25])
                       ChoiceChip(
@@ -610,8 +610,8 @@ Future<void> _openDiscountTax(
                   enabled: isOwner,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Flat discount (₹)',
+                  decoration: InputDecoration(
+                    labelText: 'Flat discount (${currencySymbol()})',
                     hintText: 'Optional',
                   ),
                   onSubmitted: (value) {
@@ -621,21 +621,28 @@ Future<void> _openDiscountTax(
                   },
                 ),
                 const SizedBox(height: 12),
-                Text('Tax (GST) %',
+                Text('${ref.read(brandingProvider).taxName} %',
                     style: Theme.of(context).textTheme.labelLarge),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    for (final pct in [0, 5, 12, 18, 28])
+                    for (final bp in {
+                      ...ref.read(brandingProvider).taxRatesBp,
+                      if (current.taxBasisPoints != 0) current.taxBasisPoints,
+                    }.toList()
+                      ..sort())
                       ChoiceChip(
-                        label: Text('$pct%'),
-                        selected: current.taxBasisPoints == pct * 100,
+                        label: Text(
+                          '${bp % 100 == 0 ? bp ~/ 100 : (bp / 100).toStringAsFixed(2)}%',
+                        ),
+                        selected: current.taxBasisPoints == bp,
                         onSelected: isOwner
                             ? (_) {
                                 ref
                                     .read(cartProvider.notifier)
-                                    .setTaxBasisPoints(pct * 100);
+                                    .setTaxBasisPoints(bp);
                                 setSheetState(() {});
                               }
                             : null,

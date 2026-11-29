@@ -1,3 +1,4 @@
+import 'currency.dart';
 import 'money.dart';
 
 /// Parses a user-typed INR amount into integer paise — WITHOUT ever
@@ -6,7 +7,10 @@ import 'money.dart';
 /// places, negatives, and amounts above the money engine's price cap.
 /// Returns null when the input is invalid; the editor shows the error.
 int? parseInrToPaise(String input) {
-  var s = input.trim().replaceAll('₹', '').replaceAll(',', '').trim();
+  var s = input.trim().replaceAll('₹', '');
+  final symbol = currencySymbol();
+  if (symbol.isNotEmpty) s = s.replaceAll(symbol, '');
+  s = s.replaceAll(',', '').trim();
   if (s.isEmpty) return null;
   if (s.startsWith('-') || s.startsWith('+')) return null;
   final parts = s.split('.');

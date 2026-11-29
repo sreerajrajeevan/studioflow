@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- StudioFlow mark: a flowing "S" with a spark, white on the brand
+     indigo. Vector so it stays crisp at every density and lives in git
+     as text. Drawn inside the 66dp adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M65,38.5C60,33.5 46.5,33 43.5,41.5C40.5,50 66.5,50.5 66.5,62.5C66.5,74 50,76.5 42.5,69.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M70.5,30.5m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0"
+        android:fillColor="#C7D2FE" />
+</vector>

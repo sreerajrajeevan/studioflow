@@ -1,127 +1,215 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../app/state.dart';
+import '../../branding/studio_branding.dart';
+import '../../core/breakpoints.dart';
 import '../../core/format.dart';
+import '../../core/studio_time.dart';
+import '../../data/providers.dart';
+import '../../domain/models.dart';
+import '../reports/report_data.dart';
+import '../reports/report_widgets.dart';
 import '../shared/sample_badge.dart';
 
-/// Dashboard prototype — SAMPLE figures, clearly badged.
+/// Studio overview from REAL data: today's takings and bills, who is in,
+/// the last seven days, and the latest bills.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
-  static const _recentBills = <(String, String, int, String)>[
-    ('Aarav S.', 'Haircut, Beard Trim', 45000, 'UPI'),
-    ('Imran K.', 'Gold Facial', 120000, 'Card'),
-    ('Nikhil R.', 'Hair Spa', 90000, 'Cash'),
-    ('Vishnu P.', 'Haircut', 30000, 'UPI'),
-    ('Kiran D.', 'Facial, Hair Wash', 80000, 'UPI'),
-  ];
+  static String _greeting(DateTime now) {
+    final h = now.hour;
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final branding = ref.watch(brandingProvider);
+    final terms = branding.terms;
+    final role = ref.watch(roleProvider);
+    final today = ref.watch(salesSummaryProvider(ReportPeriod.today));
+    final week = ref.watch(salesSummaryProvider(ReportPeriod.last7Days));
+    final attendance = ref.watch(attendanceProvider);
+    final team = ref.watch(employeesAdminProvider);
     final theme = Theme.of(context);
+    final now = DateTime.now();
+
+    final activeTeam = team.where((e) => e.isActive).toList();
+    final present = attendance.dateKey == StudioTime.todayKey()
+        ? attendance.records.values
+            .where((r) =>
+                r.status == AttendanceStatus.present ||
+                r.status == AttendanceStatus.halfDay)
+            .where((r) => activeTeam.any((e) => e.id == r.employeeId))
+            .length
+        : null;
+
+    final t = today.valueOrNull;
+    final w = week.valueOrNull;
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 28),
       children: [
         ScreenHeader(
-          title: 'Good evening, ${branding.businessName}',
-          subtitle: 'Studio overview for today — sample figures for design review.',
+          title: _greeting(now),
+          subtitle: 'Here’s how ${branding.businessName} is doing today · '
+              '${formatLongDate(now)}',
+          // Phones already have New Bill one tap away in the bottom bar.
+          trailing: context.isCompact
+              ? null
+              : FilledButton.icon(
+                  key: const ValueKey('dashboard_new_bill'),
+                  onPressed: () => context.go('/billing'),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('New bill'),
+                ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          child: StatGrid(
+            children: [
+              StatCard(
+                label: 'Today’s revenue',
+                value: t == null ? '—' : inr(t.revenuePaise),
+                icon: Icons.payments_outlined,
+                caption: t == null || t.pendingPaise == 0
+                    ? 'All payments confirmed'
+                    : '${inr(t.pendingPaise)} awaiting confirmation',
+                highlight: true,
+              ),
+              StatCard(
+                label: 'Bills today',
+                value: t == null ? '—' : '${t.billCount}',
+                icon: Icons.receipt_long_outlined,
+                caption: t == null || t.voidedCount == 0
+                    ? '${t?.uniqueCustomers ?? 0} ${terms.customerLower}s'
+                    : '${t.voidedCount} voided',
+              ),
+              StatCard(
+                label: 'Average bill',
+                value: t == null ? '—' : inr(t.averagePaise),
+                icon: Icons.trending_up_rounded,
+                caption: w == null
+                    ? null
+                    : '7-day avg ${inr(w.averagePaise)}',
+              ),
+              StatCard(
+                label: '${terms.staffPlural} in today',
+                value: present == null
+                    ? '—'
+                    : '$present of ${activeTeam.length}',
+                icon: Icons.groups_outlined,
+                caption: present == null ? 'Open Attendance' : 'Marked present',
+              ),
+            ],
+          ),
+        ),
+        SectionTitle(
+          'Last 7 days',
+          action: TextButton(
+            onPressed: role == AppRole.owner
+                ? () => context.go('/reports')
+                : null,
+            child: const Text('Reports'),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+              child: w == null
+                  ? const SizedBox(
+                      height: 180,
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          inr(w.revenuePaise),
+                          style: theme.textTheme.headlineSmall,
+                        ),
+                        Text(
+                          '${w.billCount} bills · ${w.uniqueCustomers} '
+                          '${terms.customerLower}s',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 16),
+                        RevenueBars(days: w.daily, height: 150),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+        const SectionTitle('Quick actions'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final columns = constraints.maxWidth >= 900
-                  ? 4
-                  : constraints.maxWidth >= 560
-                      ? 2
-                      : 1;
-              const stats = <(String, String, IconData)>[
-                ('Today\'s revenue', '₹12,450', Icons.currency_rupee),
-                ('Bills today', '18', Icons.receipt_long_outlined),
-                ('Employees present', '4 of 5', Icons.groups_outlined),
-                ('Pending salary', '₹86,000', Icons.account_balance_wallet_outlined),
+              final columns = constraints.maxWidth >= 700 ? 4 : 2;
+              const spacing = 12.0;
+              final width =
+                  (constraints.maxWidth - spacing * (columns - 1)) / columns;
+              final actions = <(IconData, String, String)>[
+                (Icons.add_card_outlined, 'New bill', '/billing'),
+                (Icons.event_available_outlined, 'Mark attendance',
+                    '/attendance'),
+                (Icons.receipt_long_outlined, 'Billing history', '/history'),
+                if (role == AppRole.owner)
+                  (branding.businessType.serviceIcon,
+                      'Edit ${terms.servicePluralLower}', '/services'),
               ];
-              return GridView.count(
-                crossAxisCount: columns,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 14,
-                mainAxisSpacing: 14,
-                childAspectRatio: 2.1,
+              return Wrap(
+                spacing: spacing,
+                runSpacing: spacing,
                 children: [
-                  for (final (label, value, icon) in stats)
-                    StatCard(label: label, value: value, icon: icon),
+                  for (final (icon, label, path) in actions)
+                    SizedBox(
+                      width: width,
+                      child: _QuickAction(
+                        icon: icon,
+                        label: label,
+                        onTap: () => context.go(path),
+                      ),
+                    ),
                 ],
               );
             },
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
-          child: Text('Quick actions', style: theme.textTheme.titleLarge),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              _QuickAction(
-                icon: Icons.receipt_long_outlined,
-                label: 'New Bill',
-                onTap: () => context.go('/billing'),
-              ),
-              _QuickAction(
-                icon: Icons.how_to_reg_outlined,
-                label: 'Mark Attendance',
-                onTap: () => context.go('/attendance'),
-              ),
-              _QuickAction(
-                icon: Icons.history_outlined,
-                label: 'Billing History',
-                onTap: () => context.go('/history'),
-              ),
-              _QuickAction(
-                icon: Icons.account_balance_wallet_outlined,
-                label: 'Salary Management',
-                onTap: () => context.go('/salary'),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
-          child: Text('Recent bills', style: theme.textTheme.titleLarge),
-        ),
+        const SectionTitle('Recent bills'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Card(
-            child: Column(
-              children: [
-                for (var i = 0; i < _recentBills.length; i++) ...[
-                  if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
-                  ListTile(
-                    title: Text(_recentBills[i].$1),
-                    subtitle: Text(_recentBills[i].$2),
-                    trailing: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          inr(_recentBills[i].$3),
-                          style: theme.textTheme.titleMedium,
+            child: w == null
+                ? const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                : w.recent.isEmpty
+                    ? EmptyState(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'No bills yet',
+                        message: 'Bills you complete will show up here.',
+                        action: FilledButton.icon(
+                          onPressed: () => context.go('/billing'),
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('Create the first bill'),
                         ),
-                        Text(_recentBills[i].$4,
-                            style: theme.textTheme.bodySmall),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
+                      )
+                    : Column(
+                        children: [
+                          for (var i = 0; i < w.recent.length; i++) ...[
+                            if (i > 0)
+                              const Divider(indent: 16, endIndent: 16),
+                            RecentBillTile(bill: w.recent[i]),
+                          ],
+                        ],
+                      ),
           ),
         ),
       ],
@@ -142,24 +230,34 @@ class _QuickAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: 168,
-      child: Card(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, color: scheme.primary, size: 24),
-                const SizedBox(height: 10),
-                Text(label,
-                    style: Theme.of(context).textTheme.titleMedium),
-              ],
-            ),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, color: scheme.primary, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge,
+                ),
+              ),
+            ],
           ),
         ),
       ),

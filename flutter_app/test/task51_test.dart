@@ -156,16 +156,18 @@ void main() {
   });
 
   group('black & gold theme', () {
-    test('the D POISE preset builds the dark scheme from the brief', () {
+    test('the D POISE preset builds the dark scheme (gold accent)', () {
+      // Generic-studio redesign: the dark neutrals are the shared modern
+      // system; D POISE keeps its gold accent unchanged on top of it.
       final theme = ThemeConfig.buildTheme(dpoiseDemoBranding);
       expect(theme.brightness, Brightness.dark);
-      expect(theme.scaffoldBackgroundColor, const Color(0xFF050505));
+      expect(theme.scaffoldBackgroundColor, ThemeConfig.darkBackground);
       expect(theme.colorScheme.primary, const Color(0xFFF5D442));
-      expect(theme.colorScheme.surface, const Color(0xFF171717));
-      expect(theme.cardTheme.color, const Color(0xFF222222));
-      expect(theme.colorScheme.outline, const Color(0xFF363636));
-      expect(theme.colorScheme.onSurface, const Color(0xFFFFFFFF));
-      expect(theme.colorScheme.onSurfaceVariant, const Color(0xFFA9A9A9));
+      expect(theme.colorScheme.surface, ThemeConfig.darkSurface);
+      expect(theme.cardTheme.color, ThemeConfig.darkSurface);
+      expect(theme.colorScheme.outline, ThemeConfig.darkBorder);
+      expect(theme.colorScheme.onSurface, ThemeConfig.darkText);
+      expect(theme.colorScheme.onSurfaceVariant, ThemeConfig.darkMutedText);
       // The old green must not appear anywhere in the D POISE scheme.
       expect(theme.colorScheme.primary, isNot(const Color(0xFF1B3A2F)));
       expect(theme.scaffoldBackgroundColor, isNot(const Color(0xFF1B3A2F)));

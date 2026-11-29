@@ -1,0 +1,237 @@
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:studioflow/app/state.dart';
+import 'package:studioflow/branding/studio_branding.dart';
+import 'package:studioflow/data/billing_repository.dart';
+import 'package:studioflow/data/database.dart';
+import 'package:studioflow/data/providers.dart';
+import 'package:studioflow/data/repositories_impl.dart';
+import 'package:studioflow/domain/models.dart';
+import 'package:studioflow/domain/repositories.dart';
+import 'package:studioflow/features/billing/cart.dart';
+import 'package:studioflow/main.dart';
+
+/// Design-review renders (not part of the test suite). Run with:
+///   flutter test --update-goldens tool/preview_shots_test.dart
+/// Output: tool/shots/*.png, rendered from the real widgets.
+void main() {
+  setUpAll(() async {
+    final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+    if (flutterRoot == null) return;
+    final fontsDir = '$flutterRoot/bin/cache/artifacts/material_fonts';
+    Future<void> load(String family, String file) async {
+      final f = File('$fontsDir/$file');
+      if (await f.exists()) {
+        final loader = FontLoader(family)
+          ..addFont(Future.value(ByteData.view((await f.readAsBytes()).buffer)));
+        await loader.load();
+      }
+    }
+
+    await load('Roboto', 'Roboto-Regular.ttf');
+    await load('Roboto', 'Roboto-Medium.ttf');
+    await load('Roboto', 'Roboto-Bold.ttf');
+    await load('MaterialIcons', 'MaterialIcons-Regular.otf');
+  });
+
+  final salon = genericStudioBranding.copyWith(
+    businessName: 'Urban Edge Salon',
+    tagline: 'Hair · Beauty · Spa',
+    businessType: BusinessType.salon,
+    staffTerm: 'Stylist',
+    customerTerm: 'Client',
+  );
+
+  Future<AppDatabase> seeded({bool bills = true}) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedSampleDataIfEmpty(db);
+    if (bills) {
+      final repo = DriftBillingRepository(db);
+      final services = await DriftServiceRepository(db).listActive();
+      final people = ['Ananya R', 'Kiran M', 'Rahul S', 'Meera P', 'Joel T'];
+      for (var i = 0; i < 5; i++) {
+        final a = services[i % services.length];
+        final b = services[(i * 3 + 1) % services.length];
+        final cart = CartState(
+          draftId: 'draft-preview-$i',
+          customerName: people[i],
+          customerPhone: '98765432${10 + i}',
+          billingEmployeeId: 'emp_${i % 3 + 1}',
+          billingEmployeeName: ['Arun Kumar', 'Vijay Menon', 'Rahul Nair'][i % 3],
+          lines: [
+            CartLine(
+              serviceId: a.id,
+              serviceName: a.name,
+              pricePaise: a.pricePaise,
+              durationMinutes: a.durationMinutes,
+              quantity: 1 + i % 2,
+            ),
+            CartLine(
+              serviceId: b.id,
+              serviceName: b.name,
+              pricePaise: b.pricePaise,
+              durationMinutes: b.durationMinutes,
+              quantity: 1,
+            ),
+          ],
+        );
+        await repo.finalizeDraft(
+          cart: cart,
+          studio: const StudioSnapshot(businessName: 'Urban Edge Salon'),
+          studioPrimaryColor: 0xFF4F46E5,
+          payments: [
+            PaymentDraft(
+              id: 'pay-$i',
+              method: PaymentMethod.values[i % 3],
+              amountPaise: cart.totals.totalPaise,
+              status: i == 2 ? PaymentStatus.pending : PaymentStatus.confirmedManual,
+            ),
+          ],
+          actor: 'Owner',
+          customerName: people[i],
+        );
+      }
+    }
+    return db;
+  }
+
+  Future<void> pumpApp(
+    WidgetTester tester,
+    AppDatabase db,
+    StudioBranding branding,
+    Size size, {
+    bool setup = false,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          brandingProvider.overrideWith((ref) => branding),
+          setupRequiredProvider.overrideWith((ref) => setup),
+        ],
+        child: const StudioFlowApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> shot(WidgetTester tester, String name) async {
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('shots/$name.png'),
+    );
+  }
+
+  Future<void> toServices(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('employee_card_emp_1')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('customer_name_field')), 'Ajay Kumar');
+    await tester.enterText(
+        find.byKey(const ValueKey('customer_phone_field')), '98765 43210');
+    await tester.tap(find.byKey(const ValueKey('continue_to_billing')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('service_tile_svc_haircut')));
+    await tester.tap(find.byKey(const ValueKey('service_tile_svc_beard_trim')));
+    await tester.pumpAndSettle();
+  }
+
+  const phone = Size(390, 844);
+  const tablet = Size(1280, 800);
+
+  testWidgets('01 setup — studio', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await pumpApp(tester, db, genericStudioBranding, phone, setup: true);
+    await tester.enterText(
+        find.byKey(const ValueKey('setup_name_field')), 'Urban Edge Salon');
+    await tester.tap(find.byKey(const ValueKey('business_type_salon')));
+    await shot(tester, '01_setup_studio');
+    await tester.tap(find.byKey(const ValueKey('setup_next')));
+    await shot(tester, '02_setup_look');
+    await tester.tap(find.byKey(const ValueKey('setup_next')));
+    await shot(tester, '03_setup_details');
+    await tester.tap(find.byKey(const ValueKey('setup_next')));
+    await shot(tester, '04_setup_start');
+  });
+
+  testWidgets('05 setup tablet', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await pumpApp(tester, db, genericStudioBranding, tablet, setup: true);
+    await tester.enterText(
+        find.byKey(const ValueKey('setup_name_field')), 'Iron Temple Gym');
+    await tester.tap(find.byKey(const ValueKey('business_type_fitness')));
+    await tester.tap(find.byKey(const ValueKey('setup_next')));
+    await shot(tester, '05_setup_tablet_look');
+  });
+
+  testWidgets('06 who is billing', (tester) async {
+    await pumpApp(tester, await seeded(), salon, phone);
+    await shot(tester, '06_phone_who_bills');
+  });
+
+  testWidgets('07 phone billing', (tester) async {
+    await pumpApp(tester, await seeded(), salon, phone);
+    await toServices(tester);
+    await shot(tester, '07_phone_billing');
+  });
+
+  testWidgets('08 tablet billing', (tester) async {
+    await pumpApp(tester, await seeded(), salon, tablet);
+    await toServices(tester);
+    await shot(tester, '08_tablet_billing');
+  });
+
+  testWidgets('09 tablet dashboard', (tester) async {
+    await pumpApp(tester, await seeded(), salon, tablet);
+    await tester.tap(find.text('Dashboard').first);
+    await shot(tester, '09_tablet_dashboard');
+  });
+
+  testWidgets('10 phone dashboard dark', (tester) async {
+    await pumpApp(tester, await seeded(), dpoiseDemoBranding, phone);
+    await tester.tap(find.text('Dashboard').first);
+    await shot(tester, '10_phone_dashboard_dark');
+  });
+
+  testWidgets('11 phone reports', (tester) async {
+    await pumpApp(tester, await seeded(), salon, phone);
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    await shot(tester, '11_phone_more');
+    await tester.tap(find.text('Reports'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('report_period_today')));
+    await shot(tester, '12_phone_reports');
+  });
+
+  testWidgets('13 tablet settings', (tester) async {
+    await pumpApp(tester, await seeded(bills: false), salon, tablet);
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await shot(tester, '13_tablet_settings');
+    await tester.drag(find.byType(ListView).first, const Offset(0, -900));
+    await shot(tester, '14_tablet_settings_appearance');
+  });
+
+  testWidgets('15 tablet dark billing', (tester) async {
+    await pumpApp(tester, await seeded(), dpoiseDemoBranding, tablet);
+    await toServices(tester);
+    await shot(tester, '15_tablet_billing_dark');
+  });
+
+  testWidgets('16 tablet history', (tester) async {
+    await pumpApp(tester, await seeded(), salon, tablet);
+    await tester.tap(find.text('History').first);
+    await shot(tester, '16_tablet_history');
+  });
+}

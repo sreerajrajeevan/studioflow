@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Task 5.1: the native launch splash is the brand's near-black
-     (#050505). The original logo appears in the Flutter branded splash
-     view drawn on the first frame - no bitmap is duplicated here. -->
+<!-- Generic-studio release: a neutral launch colour matching the app's
+     light background (#F4F5F7); drawable-night* holds the dark one. The
+     studio's own logo and colours appear on the first Flutter frame -
+     the native splash never carries one studio's branding. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
-        <color android:color="#050505" />
+        <color android:color="#F4F5F7" />
     </item>
 </layer-list>

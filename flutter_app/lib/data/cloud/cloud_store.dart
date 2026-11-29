@@ -1,0 +1,140 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+
+import '../database.dart';
+
+/// The server this build talks to. Set at build time with
+/// `--dart-define=STUDIOFLOW_API_URL=https://api.example.com`; the owner
+/// can override it in Settings → Cloud (self-hosted servers).
+const defaultServerUrl = String.fromEnvironment('STUDIOFLOW_API_URL');
+
+/// The studio's cloud account on this device (no secrets — the refresh
+/// token lives in the platform's secure storage, see TokenStore).
+class CloudAccount {
+  const CloudAccount({
+    required this.serverUrl,
+    required this.email,
+    required this.studioId,
+    required this.studioName,
+    required this.ownerName,
+  });
+
+  final String serverUrl;
+  final String email;
+  final String studioId;
+  final String studioName;
+  final String ownerName;
+
+  Map<String, Object?> toJson() => {
+        'serverUrl': serverUrl,
+        'email': email,
+        'studioId': studioId,
+        'studioName': studioName,
+        'ownerName': ownerName,
+      };
+
+  static CloudAccount? fromJson(Object? json) {
+    if (json is! Map) return null;
+    String s(String k) => json[k] is String ? json[k] as String : '';
+    if (s('serverUrl').isEmpty || s('studioId').isEmpty) return null;
+    return CloudAccount(
+      serverUrl: s('serverUrl'),
+      email: s('email'),
+      studioId: s('studioId'),
+      studioName: s('studioName'),
+      ownerName: s('ownerName'),
+    );
+  }
+}
+
+/// Sync bookkeeping in the local key/value table: account, pull cursor,
+/// hashes of what was last pushed, and bills already on the server.
+class CloudStore {
+  CloudStore(this._db);
+
+  final AppDatabase _db;
+
+  static const _accountKey = 'cloud.account';
+  static const _cursorKey = 'cloud.cursor';
+  static const _hashesKey = 'cloud.pushed';
+  static const _lastSyncKey = 'cloud.lastSync';
+  static const _billPrefix = 'cloud.bill.';
+
+  Future<String?> _get(String key) async => (await (_db.select(_db.syncMetadata)
+            ..where((t) => t.key.equals(key)))
+          .getSingleOrNull())
+      ?.value;
+
+  Future<void> _put(String key, String value) =>
+      _db.into(_db.syncMetadata).insertOnConflictUpdate(
+            SyncMetadataCompanion(
+              key: Value(key),
+              value: Value(value),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+
+  Future<CloudAccount?> account() async {
+    final raw = await _get(_accountKey);
+    if (raw == null) return null;
+    try {
+      return CloudAccount.fromJson(jsonDecode(raw));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<void> saveAccount(CloudAccount account) =>
+      _put(_accountKey, jsonEncode(account.toJson()));
+
+  /// Forgets the account and all sync bookkeeping (local data stays).
+  Future<void> clear() => (_db.delete(_db.syncMetadata)
+        ..where((t) => t.key.like('cloud.%')))
+      .go();
+
+  Future<int> cursor() async => int.tryParse(await _get(_cursorKey) ?? '') ?? 0;
+
+  Future<void> setCursor(int value) => _put(_cursorKey, '$value');
+
+  Future<Map<String, String>> pushedHashes() async {
+    final raw = await _get(_hashesKey);
+    if (raw == null) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return {
+          for (final e in decoded.entries)
+            if (e.value is String) '${e.key}': e.value as String,
+        };
+      }
+    } on FormatException {
+      // Fall through: re-push everything (idempotent).
+    }
+    return {};
+  }
+
+  Future<void> savePushedHashes(Map<String, String> hashes) =>
+      _put(_hashesKey, jsonEncode(hashes));
+
+  Future<DateTime?> lastSync() async {
+    final raw = await _get(_lastSyncKey);
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  Future<void> setLastSync(DateTime at) =>
+      _put(_lastSyncKey, at.toUtc().toIso8601String());
+
+  /// Bill id → server state hash ("<invoice>|<status>|<payments>").
+  Future<Map<String, String>> uploadedBills() async {
+    final rows = await (_db.select(_db.syncMetadata)
+          ..where((t) => t.key.like('$_billPrefix%')))
+        .get();
+    return {
+      for (final r in rows) r.key.substring(_billPrefix.length): r.value,
+    };
+  }
+
+  Future<void> markBillUploaded(String billId, String state) =>
+      _put('$_billPrefix$billId', state);
+}

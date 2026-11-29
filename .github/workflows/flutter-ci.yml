@@ -60,7 +60,7 @@ jobs:
           # python3 / curl / unzip, which every ubuntu runner has.
           python3 - <<'PYEOF'
           import struct, zlib, os
-          def png(size, rgb=(27, 58, 47)):
+          def png(size, rgb=(79, 70, 229)):
               row = bytes(rgb) * size
               raw = b''.join(b'\x00' + row for _ in range(size))
               def chunk(tag, data):
@@ -107,3 +107,38 @@ jobs:
         with:
           name: studioflow-debug-apk
           path: flutter_app/build/app/outputs/flutter-apk/app-debug.apk
+
+      # --- Release builds -------------------------------------------------
+      # Signed with the upload key when the repository secrets exist:
+      #   STUDIOFLOW_KEYSTORE_BASE64 (base64 of the .jks), STUDIOFLOW_KEYSTORE_PASSWORD,
+      #   STUDIOFLOW_KEY_ALIAS, STUDIOFLOW_KEY_PASSWORD.
+      # Without them the release build is debug-signed (testing only).
+      - name: Prepare release signing (when configured)
+        env:
+          KEYSTORE_B64: ${{ secrets.STUDIOFLOW_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+            echo "STUDIOFLOW_KEYSTORE_PATH=$RUNNER_TEMP/upload-keystore.jks" >> "$GITHUB_ENV"
+            echo "Release signing: upload key"
+          else
+            echo "::warning::No signing secrets — release builds are debug-signed (testing only)."
+          fi
+
+      - name: Build release app bundle and APK
+        env:
+          STUDIOFLOW_KEYSTORE_PASSWORD: ${{ secrets.STUDIOFLOW_KEYSTORE_PASSWORD }}
+          STUDIOFLOW_KEY_ALIAS: ${{ secrets.STUDIOFLOW_KEY_ALIAS }}
+          STUDIOFLOW_KEY_PASSWORD: ${{ secrets.STUDIOFLOW_KEY_PASSWORD }}
+        run: |
+          flutter build appbundle --release
+          # Per-CPU APKs for direct installs (arm64-v8a fits most phones).
+          flutter build apk --release --split-per-abi
+
+      - name: Upload release builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: studioflow-release
+          path: |
+            flutter_app/build/app/outputs/bundle/release/app-release.aab
+            flutter_app/build/app/outputs/flutter-apk/app-*-release.apk

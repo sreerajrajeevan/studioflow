@@ -1,0 +1,35 @@
+# Local / single-server deployment: PostgreSQL + the API.
+#   cp .env.example .env   (then set real secrets)
+#   docker compose up -d --build
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: studioflow
+      POSTGRES_USER: studioflow
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U studioflow -d studioflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/studioflow
+      DATABASE_USERNAME: studioflow
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      STUDIOFLOW_JWT_SECRET: ${STUDIOFLOW_JWT_SECRET:?set STUDIOFLOW_JWT_SECRET in .env}
+    ports:
+      - "8080:8080"
+
+volumes:
+  db-data:

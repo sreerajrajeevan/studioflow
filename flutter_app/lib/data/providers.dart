@@ -8,13 +8,14 @@ import '../domain/models.dart';
 import '../domain/repositories.dart';
 import '../core/studio_time.dart';
 import '../features/billing/cart.dart';
-import '../features/services/sample_catalog.dart';
 import 'database.dart';
 import 'billing_repository.dart';
 import 'people_repository.dart';
 import 'payroll_repository.dart';
 import '../core/money.dart' show newDraftId;
 import 'repositories_impl.dart';
+import 'security_store.dart';
+import 'cloud/sync_controller.dart';
 
 /// Riverpod wiring for the persistence layer. Feature code depends on the
 /// repository interfaces and the state providers below — never on Drift
@@ -25,6 +26,10 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   ref.onDispose(db.close);
   return db;
 });
+
+final securityStoreProvider = Provider<SecurityStore>(
+  (ref) => SecurityStore(ref.watch(appDatabaseProvider)),
+);
 
 final studioConfigRepositoryProvider = Provider<StudioConfigRepository>(
   (ref) => DriftStudioConfigRepository(ref.watch(appDatabaseProvider)),
@@ -42,19 +47,27 @@ final draftStoreProvider = Provider<DraftStore>(
   (ref) => DriftDraftStore(ref.watch(appDatabaseProvider)),
 );
 
-/// The service catalog the billing screen renders. Starts with the sample
-/// catalog so the first frame is instant, then replaces itself with the
-/// database contents (the catalog is cached locally — service selection
-/// never waits on storage or network).
+/// The service catalog the billing screen renders, cached in memory
+/// after the first load (service selection never waits on storage or
+/// network).
+///
+/// It starts EMPTY and mirrors the database exactly — including an empty
+/// catalog. (It used to start with, and fall back to, the sample catalog,
+/// which made a studio that had not added services yet — or had
+/// deactivated them all — bill demo services that do not exist.)
 class CatalogNotifier extends StateNotifier<List<ServiceItem>> {
-  CatalogNotifier(this._repository) : super(SampleCatalog.services);
+  CatalogNotifier(this._repository) : super(const []);
 
   final ServiceRepository _repository;
+
+  /// True once the catalog has been read from storage at least once.
+  bool loaded = false;
 
   Future<void> refreshFromRepository() async {
     try {
       final services = await _repository.listActive();
-      if (services.isNotEmpty) state = services;
+      loaded = true;
+      if (mounted) state = services;
     } catch (_) {
       // Keep the in-memory catalog: billing must never block on storage.
     }
@@ -239,6 +252,17 @@ final persistenceBootstrapProvider = Provider<void>((ref) {
     cartProvider,
     (previous, next) => saver.onCartChanged(previous, next),
   );
+
+  // Cloud sync: resume the account (if any) and sync soon after any
+  // change to the data the server keeps.
+  final cloud = ref.read(cloudProvider.notifier);
+  unawaited(cloud.load().catchError((_) {}));
+  void changed() => cloud.syncSoon();
+  ref.listen(brandingProvider, (_, __) => changed());
+  ref.listen(catalogAdminProvider, (_, __) => changed());
+  ref.listen(employeesAdminProvider, (_, __) => changed());
+  ref.listen(attendanceProvider, (_, __) => changed());
+  ref.listen(billingHistoryProvider, (_, __) => changed());
 });
 
 /// Everything the Services management screen needs: all categories and

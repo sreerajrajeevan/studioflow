@@ -754,8 +754,8 @@ class _LineDetailSheetState extends ConsumerState<_LineDetailSheet> {
                         controller: _adjustmentAmount,
                         keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
-                        decoration: const InputDecoration(
-                          labelText: '₹',
+                        decoration: InputDecoration(
+                          labelText: currencySymbol(),
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -812,8 +812,8 @@ class _LineDetailSheetState extends ConsumerState<_LineDetailSheet> {
                         controller: _paymentAmount,
                         keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
-                        decoration: const InputDecoration(
-                          labelText: 'Amount ₹',
+                        decoration: InputDecoration(
+                          labelText: 'Amount ${currencySymbol()}',
                           border: OutlineInputBorder(),
                         ),
                       ),

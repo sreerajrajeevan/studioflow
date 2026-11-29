@@ -1,0 +1,178 @@
+import 'package:dio/dio.dart';
+
+import 'token_store.dart';
+
+/// A server error with a message that is safe to show.
+class CloudApiException implements Exception {
+  CloudApiException(this.message, {this.status});
+
+  final String message;
+  final int? status;
+
+  /// No connection / timeout — retry later, nothing is wrong with the data.
+  bool get isOffline => status == null;
+  bool get isAuth => status == 401;
+
+  @override
+  String toString() => message;
+}
+
+/// Thin client for the StudioFlow API (backend/). Keeps the short-lived
+/// access token in memory and refreshes it once on a 401 using the
+/// refresh token from [TokenStore].
+class CloudApi {
+  CloudApi({
+    required String baseUrl,
+    required TokenStore tokens,
+    Dio? dio,
+  })  : _tokens = tokens,
+        _dio = dio ?? Dio() {
+    _dio.options
+      ..baseUrl = _normalize(baseUrl)
+      ..connectTimeout = const Duration(seconds: 10)
+      ..receiveTimeout = const Duration(seconds: 30)
+      ..sendTimeout = const Duration(seconds: 30)
+      ..contentType = 'application/json'
+      ..validateStatus = (_) => true;
+  }
+
+  final Dio _dio;
+  final TokenStore _tokens;
+  String? _accessToken;
+  Future<void>? _refreshing;
+
+  static String _normalize(String url) {
+    var u = url.trim();
+    while (u.endsWith('/')) {
+      u = u.substring(0, u.length - 1);
+    }
+    return '$u/api/v1';
+  }
+
+  // --- Auth ---
+
+  Future<Map<String, dynamic>> register({
+    required String studioName,
+    required String ownerName,
+    required String email,
+    required String password,
+    Map<String, Object?>? profile,
+  }) async {
+    final body = await _send('POST', '/auth/register', auth: false, body: {
+      'studioName': studioName,
+      'ownerName': ownerName,
+      'email': email,
+      'password': password,
+      if (profile != null) 'profile': profile,
+    });
+    return _session(body);
+  }
+
+  Future<Map<String, dynamic>> login({
+    required String email,
+    required String password,
+  }) async {
+    final body = await _send('POST', '/auth/login',
+        auth: false, body: {'email': email, 'password': password});
+    return _session(body);
+  }
+
+  Future<void> logout() async {
+    final refresh = await _tokens.readRefreshToken();
+    _accessToken = null;
+    await _tokens.writeRefreshToken(null);
+    if (refresh != null) {
+      try {
+        await _send('POST', '/auth/logout',
+            auth: false, body: {'refreshToken': refresh});
+      } on CloudApiException {
+        // Signing out locally always succeeds.
+      }
+    }
+  }
+
+  Future<bool> hasSession() async => await _tokens.readRefreshToken() != null;
+
+  Future<Map<String, dynamic>> _session(dynamic body) async {
+    final map = body as Map<String, dynamic>;
+    _accessToken = map['accessToken'] as String?;
+    final refresh = map['refreshToken'] as String?;
+    if (refresh != null) await _tokens.writeRefreshToken(refresh);
+    return (map['user'] as Map).cast<String, dynamic>();
+  }
+
+  Future<void> _refresh() {
+    return _refreshing ??= () async {
+      try {
+        final refresh = await _tokens.readRefreshToken();
+        if (refresh == null) {
+          throw CloudApiException('Signed out. Sign in again.', status: 401);
+        }
+        final body = await _send('POST', '/auth/refresh',
+            auth: false, body: {'refreshToken': refresh});
+        await _session(body);
+      } on CloudApiException catch (e) {
+        if (e.isAuth) await _tokens.writeRefreshToken(null);
+        rethrow;
+      } finally {
+        _refreshing = null;
+      }
+    }();
+  }
+
+  // --- Requests ---
+
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) =>
+      _send('GET', path, query: query);
+
+  Future<dynamic> put(String path, Object body) =>
+      _send('PUT', path, body: body);
+
+  Future<dynamic> post(String path, [Object? body]) =>
+      _send('POST', path, body: body);
+
+  Future<dynamic> _send(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, dynamic>? query,
+    bool auth = true,
+    bool retried = false,
+  }) async {
+    if (auth && _accessToken == null) await _refresh();
+    Response<dynamic> response;
+    try {
+      response = await _dio.request<dynamic>(
+        path,
+        data: body,
+        queryParameters: query,
+        options: Options(
+          method: method,
+          headers: {
+            if (auth && _accessToken != null)
+              'Authorization': 'Bearer $_accessToken',
+          },
+        ),
+      );
+    } on DioException catch (e) {
+      throw CloudApiException(
+        e.type == DioExceptionType.badResponse
+            ? 'The server returned an error.'
+            : 'Can’t reach the server. Check the internet connection.',
+      );
+    }
+    final status = response.statusCode ?? 0;
+    if (status == 401 && auth && !retried) {
+      _accessToken = null;
+      await _refresh();
+      return _send(method, path,
+          body: body, query: query, auth: auth, retried: true);
+    }
+    if (status >= 200 && status < 300) return response.data;
+    final data = response.data;
+    final detail = data is Map && data['detail'] is String
+        ? data['detail'] as String
+        : 'Request failed ($status).';
+    throw CloudApiException(detail, status: status);
+  }
+}
