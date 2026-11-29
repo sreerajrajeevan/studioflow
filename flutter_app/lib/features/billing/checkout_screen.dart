@@ -105,8 +105,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           style: theme.textTheme.titleLarge,
                         ),
                         Text(
-                          'Invoice will be saved on this device with a '
-                          'local provisional reference.',
+                          'Saved on this device right away; the official '
+                          'invoice number is issued when it syncs.',
                           style: theme.textTheme.bodySmall,
                         ),
                       ],

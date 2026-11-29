@@ -11,6 +11,7 @@ import '../setup/data_actions.dart';
 import '../shared/studio_pickers.dart';
 import '../billing/invoice_document.dart' show isValidUpiId;
 import 'backup_section.dart';
+import 'cloud_section.dart';
 import 'security_section.dart';
 
 /// Studio configuration. Every customisation the generic app offers lives
@@ -630,6 +631,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ],
         ),
+      ),
+      const _Section(
+        icon: Icons.cloud_outlined,
+        title: 'Cloud account',
+        child: CloudSection(),
       ),
       const _Section(
         icon: Icons.admin_panel_settings_outlined,
