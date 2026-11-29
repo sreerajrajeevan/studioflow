@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/error_reporting.dart';
@@ -152,13 +153,9 @@ class _BackupActionsState extends ConsumerState<BackupActions> {
                     'A .$backupFileExtension file you exported or received',
                   ),
                   onTap: () async {
-                    final result = await FilePicker.platform.pickFiles(
-                      type: FileType.any,
-                    );
-                    final path = result?.files.single.path;
+                    final file = await _pickBackupFile();
                     if (!sheetContext.mounted) return;
-                    Navigator.of(sheetContext)
-                        .pop(path == null ? null : File(path));
+                    Navigator.of(sheetContext).pop(file);
                   },
                 ),
                 if (autos.isNotEmpty) ...[
@@ -181,6 +178,19 @@ class _BackupActionsState extends ConsumerState<BackupActions> {
         );
       },
     );
+  }
+
+  /// Picks a file. Android often hands back a content:// URI with no
+  /// file path, so the bytes are copied into a temporary file first.
+  Future<File?> _pickBackupFile() async {
+    final picked = await FilePicker.pickFile(type: FileType.any);
+    if (picked == null) return null;
+    final path = picked.path;
+    if (path != null) return File(path);
+    final dir = await getTemporaryDirectory();
+    final copy = File('${dir.path}/restore-${picked.name}');
+    await copy.writeAsBytes(await picked.readAsBytes(), flush: true);
+    return copy;
   }
 
   String _autoLabel(File file) {
