@@ -323,6 +323,18 @@ String? buildUpiPayload({
       '&tn=${Uri.encodeComponent(note)}';
 }
 
+/// Short transaction note shown in the payer's UPI app ("Bill at Glow
+/// Studio"), kept within the length every UPI app displays.
+String upiNoteFor(String studioName) {
+  final note = 'Bill at ${studioName.trim()}';
+  return note.length <= 40 ? note : note.substring(0, 40);
+}
+
+/// A plausible UPI ID (VPA): handle@provider.
+bool isValidUpiId(String value) => RegExp(
+      r'^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9.\-]{1,64}$',
+    ).hasMatch(value.trim());
+
 /// The standard PDF fonts cannot draw ₹ and several other currency
 /// symbols (they would print as blank boxes), so PDF amounts use a safe
 /// symbol such as "Rs. ".

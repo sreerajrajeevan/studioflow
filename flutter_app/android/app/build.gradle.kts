@@ -1,11 +1,32 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Release signing. The upload keystore NEVER lives in git. It is read from
+// (1) android/key.properties (local builds, git-ignored) or
+// (2) environment variables set by CI from repository secrets:
+//     STUDIOFLOW_KEYSTORE_PATH, STUDIOFLOW_KEYSTORE_PASSWORD,
+//     STUDIOFLOW_KEY_ALIAS, STUDIOFLOW_KEY_PASSWORD.
+// Without either, release builds fall back to the debug key so they still
+// build — such APKs are for testing only and cannot update a Play install.
+val keyProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) FileInputStream(file).use { load(it) }
+}
+
+fun signingValue(property: String, env: String): String? =
+    (keyProperties.getProperty(property) ?: System.getenv(env))?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = signingValue("storeFile", "STUDIOFLOW_KEYSTORE_PATH")
+val hasReleaseKey = releaseStoreFile != null && file(releaseStoreFile).exists()
+
 android {
-    namespace = "com.dpoise.studioflow"
+    namespace = "com.studioflow.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,25 +36,37 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.dpoise.studioflow"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // Neutral, studio-independent identity (the D POISE-era id was
+        // com.dpoise.studioflow). Changing this id makes a separate app.
+        applicationId = "com.studioflow.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = signingValue("storePassword", "STUDIOFLOW_KEYSTORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "STUDIOFLOW_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "STUDIOFLOW_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKey) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+            // Code shrinking stays off until it has been verified on a
+            // device with every plugin (sqlite3, pdf, image_picker, share).
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

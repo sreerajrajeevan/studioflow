@@ -9,6 +9,8 @@ import '../../core/breakpoints.dart';
 import '../../data/providers.dart';
 import '../setup/data_actions.dart';
 import '../shared/studio_pickers.dart';
+import '../billing/invoice_document.dart' show isValidUpiId;
+import 'backup_section.dart';
 
 /// Studio configuration. Every customisation the generic app offers lives
 /// here: identity, look, wording, money & tax, customer rules, payments,
@@ -159,6 +161,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (_name.text.trim().isEmpty) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Enter a studio name.')),
+      );
+      return;
+    }
+    if (_upiId.text.trim().isNotEmpty && !isValidUpiId(_upiId.text)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Check the UPI ID (name@bank).')),
       );
       return;
     }
@@ -562,9 +570,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               wide: wide,
               left: TextField(
                 controller: _upiId,
-                decoration: const InputDecoration(
+                keyboardType: TextInputType.emailAddress,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
                   labelText: 'Studio UPI ID',
                   hintText: 'yourstudio@okbank',
+                  errorText: _upiId.text.trim().isEmpty ||
+                          isValidUpiId(_upiId.text)
+                      ? null
+                      : 'Looks wrong — expected name@bank',
                 ),
               ),
               right: TextField(
@@ -574,10 +588,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const SizedBox(height: 10),
             Text(
-              'Payments always go to the studio\'s own merchant account. '
-              'The QR stays a demo placeholder until the studio\'s '
-              'soundbox/UPI provider is verified — never guess a merchant '
-              'setup. Studios outside India can leave these empty.',
+              'With a UPI ID set, checkout shows a real UPI QR for the '
+              'exact amount, paid straight into the studio\'s own account. '
+              'Staff confirm each payment once the money arrives (a QR is '
+              'never proof of payment). The payee name defaults to the '
+              'studio name. Studios outside India can leave these empty.',
               style: theme.textTheme.bodySmall,
             ),
           ],
@@ -642,9 +657,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _Section(
         icon: Icons.storage_outlined,
         title: 'Data',
-        subtitle: 'Business records are stored on this device. Backup, '
-            'restore and multi-device sync arrive with the backend.',
-        child: Wrap(
+        subtitle: 'Business records are stored on this device, with an '
+            'automatic daily backup kept on the device. Use "Back up now" '
+            'to save a copy somewhere safe (Drive, email) — that is what '
+            'protects you if the device is lost.',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const BackupActions(),
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 12),
+            Wrap(
           spacing: 10,
           runSpacing: 10,
           children: [
@@ -682,6 +706,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               icon: const Icon(Icons.restart_alt_rounded),
               label: const Text('Run setup again'),
             ),
+          ],
+        ),
           ],
         ),
       ),

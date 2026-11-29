@@ -162,12 +162,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 _PaymentEntryCard(
                   entry: _payments[i],
                   canRemove: _payments.length > 1,
-                  upiPayload: _payments[i].method == PaymentMethod.upi
+                  upiPayload: _payments[i].method == PaymentMethod.upi &&
+                          branding.currencyCode == 'INR'
                       ? buildUpiPayload(
                           upiId: branding.upiId,
-                          payeeName: branding.upiPayeeName,
+                          payeeName: (branding.upiPayeeName?.trim() ?? '')
+                                  .isNotEmpty
+                              ? branding.upiPayeeName
+                              : branding.businessName,
                           amountPaise: _payments[i].amountPaise,
-                          note: 'Bill ${cart.draftId ?? ''}',
+                          note: upiNoteFor(branding.businessName),
                         )
                       : null,
                   onChanged: () => setState(() {}),
