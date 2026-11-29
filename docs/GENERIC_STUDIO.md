@@ -85,3 +85,10 @@ install a separate app and strand existing data on the D POISE tablet).
 Bills do not snapshot their currency — changing currency later re-labels
 old bills. Secure roles, backend sync and real payments remain future
 work (see README).
+
+## Design-review renders
+
+`flutter test --update-goldens tool/preview_shots_test.dart` renders 16
+screens (setup, billing, dashboard, reports, settings, history — light
+and dark, phone and tablet) from the real widgets into `tool/shots/`.
+It is not part of the test suite.
