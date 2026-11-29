@@ -69,6 +69,10 @@ class InvoiceDocument {
   final List<BillPayment> payments;
   final PaymentStatus paymentStatus;
 
+  /// True once the server has issued the official invoice number (cloud
+  /// sync); local references are provisional.
+  bool get isOfficialNumber => isOfficialInvoiceNumber(provisionalRef);
+
   String get paymentStatusLabel => switch (paymentStatus) {
         PaymentStatus.pending => 'PAYMENT PENDING',
         PaymentStatus.confirmedManual => 'PAID (manually confirmed)',
@@ -179,8 +183,10 @@ String formatTextReceipt(InvoiceDocument doc, {int width = 40}) {
     out.writeln('-' * width);
     out.writeln(center(doc.footer!));
   }
-  out.writeln(center('Local provisional reference —'));
-  out.writeln(center('not an official invoice number.'));
+  if (!doc.isOfficialNumber) {
+    out.writeln(center('Local provisional reference —'));
+    out.writeln(center('not an official invoice number.'));
+  }
   return out.toString();
 }
 
@@ -290,10 +296,11 @@ Future<Uint8List> buildInvoicePdf(InvoiceDocument doc) async {
                   style: const pw.TextStyle(fontSize: 8)),
             ],
             pw.SizedBox(height: 8),
-            pw.Text(
-              'Local provisional reference - not an official invoice number.',
-              textAlign: pw.TextAlign.center,
-              style: const pw.TextStyle(fontSize: 7),
+            if (!doc.isOfficialNumber)
+              pw.Text(
+                'Local provisional reference - not an official invoice number.',
+                textAlign: pw.TextAlign.center,
+                style: const pw.TextStyle(fontSize: 7),
             ),
           ],
         );
@@ -322,6 +329,22 @@ String? buildUpiPayload({
       '&am=$amount&cu=INR'
       '&tn=${Uri.encodeComponent(note)}';
 }
+
+/// Server-issued numbers end in six digits (PREFIX-2026-000042); local
+/// provisional references in four (PREFIX-2026-0042).
+bool isOfficialInvoiceNumber(String ref) => RegExp(r'-\d{6}$').hasMatch(ref);
+
+/// Short transaction note shown in the payer's UPI app ("Bill at Glow
+/// Studio"), kept within the length every UPI app displays.
+String upiNoteFor(String studioName) {
+  final note = 'Bill at ${studioName.trim()}';
+  return note.length <= 40 ? note : note.substring(0, 40);
+}
+
+/// A plausible UPI ID (VPA): handle@provider.
+bool isValidUpiId(String value) => RegExp(
+      r'^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9.\-]{1,64}$',
+    ).hasMatch(value.trim());
 
 /// The standard PDF fonts cannot draw ₹ and several other currency
 /// symbols (they would print as blank boxes), so PDF amounts use a safe

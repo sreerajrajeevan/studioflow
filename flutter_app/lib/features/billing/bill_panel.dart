@@ -577,8 +577,7 @@ Future<void> _openDiscountTax(
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                      'Discounts need the owner (role preview — not secure '
-                      'authentication).',
+                      'Discounts need the owner — unlock with the owner PIN.',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),

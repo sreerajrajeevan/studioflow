@@ -273,6 +273,64 @@ class StudioBranding {
   }
 }
 
+/// The whole studio profile as the JSON document the server stores
+/// (`studios.profile`), so every device of the studio shows the same
+/// identity, look and rules.
+extension StudioBrandingCloud on StudioBranding {
+  Map<String, Object?> toCloudJson() => {
+        ...preferencesToJson(),
+        'businessName': businessName,
+        'tagline': tagline,
+        'logo': logoAssetPath,
+        'primaryColor': primaryColor.toARGB32(),
+        'secondaryColor': secondaryColor.toARGB32(),
+        'address': address,
+        'phone': phone,
+        'email': email,
+        'gstin': gstin,
+        'upiId': upiId,
+        'upiPayeeName': upiPayeeName,
+        'currencyCode': currencyCode,
+        'invoicePrefix': invoicePrefix,
+        'invoiceFooter': invoiceFooter,
+        'dark': dark,
+      };
+
+  /// Applies a server profile on top of this branding. Unknown or invalid
+  /// values keep the current value.
+  StudioBranding withCloudJson(Map<String, Object?> json) {
+    String? str(String k) => json[k] is String ? json[k] as String : null;
+    String? optional(String k) {
+      final v = str(k)?.trim();
+      return v == null || v.isEmpty ? null : v;
+    }
+
+    Color? color(String k) => json[k] is int ? Color(json[k] as int) : null;
+    final name = optional('businessName');
+    return copyWith(
+      businessName: name,
+      tagline: json.containsKey('tagline') ? optional('tagline') : tagline,
+      logoAssetPath: json.containsKey('logo') ? optional('logo') : logoAssetPath,
+      primaryColor: color('primaryColor'),
+      secondaryColor: color('secondaryColor'),
+      address: str('address'),
+      phone: str('phone'),
+      email: json.containsKey('email') ? optional('email') : email,
+      gstin: json.containsKey('gstin') ? optional('gstin') : gstin,
+      upiId: json.containsKey('upiId') ? optional('upiId') : upiId,
+      upiPayeeName: json.containsKey('upiPayeeName')
+          ? optional('upiPayeeName')
+          : upiPayeeName,
+      currencyCode: optional('currencyCode'),
+      invoicePrefix: optional('invoicePrefix'),
+      invoiceFooter: json.containsKey('invoiceFooter')
+          ? optional('invoiceFooter')
+          : invoiceFooter,
+      dark: json['dark'] is bool ? json['dark'] as bool : null,
+    ).withPreferencesJson(json);
+  }
+}
+
 /// The studio's own words for staff, customers and services, with
 /// plurals. Defaults reproduce the original app copy exactly.
 @immutable

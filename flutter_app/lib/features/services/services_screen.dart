@@ -193,8 +193,8 @@ class _StaffNote extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              'Staff view (role preview): only the owner can edit the '
-              'catalog. This preview is not secure authentication.',
+              'Staff view: only the owner can change the catalog and '
+              'prices.',
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: theme.colorScheme.error),
             ),

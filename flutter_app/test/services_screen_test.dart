@@ -44,7 +44,7 @@ void main() {
   testWidgets('staff get a read-only view with the honesty note',
       (tester) async {
     await pumpScreen(tester, owner: false);
-    expect(find.textContaining('not secure authentication'), findsOneWidget);
+    expect(find.textContaining('only the owner can change'), findsOneWidget);
     expect(find.text('Add service'), findsNothing);
     expect(find.byType(Switch), findsNothing);
     expect(find.text('Haircut'), findsWidgets, reason: 'staff can view');

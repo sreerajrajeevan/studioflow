@@ -61,7 +61,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
   }
 
   String get _actor =>
-      ref.read(roleProvider) == AppRole.owner ? 'Owner' : 'Staff';
+      ref.read(actorProvider);
 
   @override
   Widget build(BuildContext context) {
@@ -301,7 +301,11 @@ class _ReceiptCard extends ConsumerWidget {
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall),
             const Divider(height: 24),
-            _kv(context, 'Invoice (local ref)', doc.provisionalRef),
+            _kv(
+              context,
+              doc.isOfficialNumber ? 'Invoice no.' : 'Invoice (local ref)',
+              doc.provisionalRef,
+            ),
             _kv(context, 'Date', formatInvoiceDateTime(doc.issuedAt)),
             if (doc.customerName.isNotEmpty)
               _kv(context, 'Customer', doc.customerName),
@@ -366,13 +370,15 @@ class _ReceiptCard extends ConsumerWidget {
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall),
             ],
-            const SizedBox(height: 6),
-            Text(
-              'Local provisional reference — not an official invoice '
-              'number.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall,
-            ),
+            if (!doc.isOfficialNumber) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Local provisional reference — not an official invoice '
+                'number yet. It is replaced when the bill syncs.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
           ],
         ),
       ),

@@ -41,26 +41,42 @@ available as an optional demo preset.
   studio's accent colour, with automatic contrast correction so any
   colour stays readable. Phone bottom bar, tablet rail, desktop sidebar.
 
+## Production pieces
+
+- **Security** — owner PIN turns on the device lock; each team member
+  unlocks with their own PIN (works offline). Owner screens (settings,
+  prices, team, salary, discounts, voids) need the owner.
+- **Cloud account (optional)** — Settings → Cloud account. Bills get
+  official server invoice numbers, data is kept off-device, and several
+  devices of one studio stay in sync. Everything works offline and
+  catches up automatically. Backend: `backend/`, see `docs/BACKEND.md`.
+- **Backup & restore** — daily automatic on-device backups plus "Back up
+  now" (shareable `.sfbackup` file) and validated restore.
+- **Payments** — a real UPI QR for the exact amount from the studio's own
+  UPI ID; staff confirm once the money arrives.
+- **Release** — app ID `com.studioflow.app`, signed AAB/APK from CI once
+  the signing secrets are added, see `docs/RELEASE.md`.
+
 ## Verify
 
 ```
-cd flutter_app
-flutter pub get
-flutter analyze
-flutter test
-flutter build apk --debug
+# App
+cd flutter_app && flutter pub get && flutter analyze && flutter test
+flutter build appbundle --release \
+  --dart-define=STUDIOFLOW_API_URL=https://api.yourdomain.com
+
+# Backend (needs Docker for the integration tests)
+cd backend && mvn verify
 ```
 
-GitHub Actions runs exactly this on every push (see
-`.github/workflows/flutter-ci.yml`) and uploads the debug APK.
+GitHub Actions runs both on every push (`flutter-ci.yml`,
+`backend-ci.yml`) and uploads the debug APK and the release AAB/APK.
 
 ## Not yet implemented
 
-The backend (Spring Boot API in `docs/BACKEND_API_REQUIREMENTS.md`),
-multi-device sync and backup, secure authentication (the Owner/Staff
-switch is a UI preview only), official invoice numbers (backend-assigned)
-and real payment collection (the UPI QR stays a labelled demo
-placeholder until a studio's merchant setup is verified).
+Payment-provider verification (soundbox/PSP webhooks), payroll and
+salary advances in the cloud (they stay on the device and in backups),
+iOS/web builds, and SMS/WhatsApp receipts.
 
 ## Money rule
 
@@ -72,5 +88,6 @@ from the moment it was added. These are release-blocking rules.
 
 - `flutter_app/` — the product.
 - `legacy-android/` — the preserved Kotlin generation (reference only).
-- `docs/` — design records, including `GENERIC_STUDIO.md` for this
-  release's customisation model.
+- `backend/` — the Spring Boot API (accounts, sync, invoice numbers).
+- `docs/` — `RELEASE.md` (signing, Play), `BACKEND.md` (API, deploy),
+  `GENERIC_STUDIO.md` (customisation model) and earlier design records.

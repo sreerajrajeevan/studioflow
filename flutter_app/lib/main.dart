@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,8 +7,10 @@ import 'app/router.dart';
 import 'app/state.dart';
 import 'branding/studio_branding.dart';
 import 'core/currency.dart';
+import 'core/error_reporting.dart';
 import 'core/studio_time.dart';
 import 'core/theme.dart';
+import 'data/backup.dart';
 import 'data/providers.dart';
 import 'features/billing/cart.dart';
 
@@ -24,6 +28,7 @@ import 'features/billing/cart.dart';
 /// a POS that won't open is worse than one that can't persist.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await ErrorReporting.install();
   // Edge-to-edge on every Android version (Task 5.2): target SDK 36
   // forces it on Android 15+ anyway; opting in explicitly keeps older
   // versions identical. The bars are transparent (see
@@ -42,6 +47,9 @@ Future<void> main() async {
     } else {
       needsSetup = true;
     }
+    if (await container.read(securityStoreProvider).isLockEnabled()) {
+      container.read(lockEnabledProvider.notifier).state = true;
+    }
     final drafts = await container.read(draftStoreProvider).listDrafts();
     if (drafts.isNotEmpty) {
       container.read(cartProvider.notifier).restore(drafts.first);
@@ -51,6 +59,16 @@ Future<void> main() async {
     // Persistence unavailable — continue in-memory (see header comment).
   }
   container.read(setupRequiredProvider.notifier).state = needsSetup;
+  // Daily on-device safety copy, off the startup path.
+  unawaited(
+    Future<void>.delayed(const Duration(seconds: 8), () async {
+      try {
+        await autoBackupIfDue(container.read(appDatabaseProvider));
+      } catch (_) {
+        // A failed automatic backup must never disturb the counter.
+      }
+    }),
+  );
   runApp(
     UncontrolledProviderScope(
       container: container,

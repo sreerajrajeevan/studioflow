@@ -45,8 +45,8 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
           title: termsOf(context).staffPlural,
           subtitle: isOwner
               ? 'Your studio team — stored on this device.'
-              : 'Your studio team. Staff view: names and roles only '
-                  '(role preview — not secure authentication).',
+              : 'Your studio team. Only the owner can see salaries and '
+                  'make changes.',
         ),
         if (isOwner)
           Padding(

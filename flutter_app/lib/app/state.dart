@@ -26,15 +26,46 @@ StudioTerms termsOf(BuildContext context) =>
 /// Two future roles. STAFF hides administrative destinations in the UI.
 enum AppRole { owner, staff }
 
-/// LOCAL UI PREVIEW ONLY — this switch exists so the owner can preview what
-/// staff will see. It is NOT authentication and enforces nothing; real
-/// authorization will be enforced by the backend.
+/// Who is using the app right now. Without an owner PIN the device runs
+/// in owner mode (a single-person studio). Once the owner sets a PIN the
+/// app starts LOCKED and each person unlocks with their own PIN; owner
+/// screens (settings, payroll, prices, team) then need the owner's PIN.
 final roleProvider = StateProvider<AppRole>((ref) => AppRole.owner);
+
+/// True when the owner has set a PIN (the device lock is on).
+final lockEnabledProvider = StateProvider<bool>((ref) => false);
+
+/// True once someone has unlocked the device with their PIN.
+final unlockedProvider = StateProvider<bool>((ref) => false);
+
+/// The person who unlocked the device (null = the owner, or no lock).
+class ActiveUser {
+  const ActiveUser({required this.employeeId, required this.name});
+
+  final String employeeId;
+  final String name;
+}
+
+final activeStaffProvider = StateProvider<ActiveUser?>((ref) => null);
+
+/// The label written on audit records (payment confirmations,
+/// attendance marks, voids): "Owner" or "Staff: <name>".
+final actorProvider = Provider<String>((ref) {
+  if (ref.watch(roleProvider) == AppRole.owner) return 'Owner';
+  final staff = ref.watch(activeStaffProvider);
+  return staff == null ? 'Staff' : 'Staff: ${staff.name}';
+});
+
+/// Where the app should go when it needs a person: the lock screen when
+/// the device lock is on and nobody has unlocked it.
+bool isLocked(Ref ref) =>
+    ref.read(lockEnabledProvider) && !ref.read(unlockedProvider);
 
 /// Destinations a role may see in navigation. Staff keep the counter
 /// workflows (billing, attendance, allowed history, dashboard).
 bool roleCanSee(AppRole role, String location) {
   if (location == '/setup') return role == AppRole.owner;
+  if (location == '/lock') return true;
   if (role == AppRole.owner) return true;
   const staffAllowed = {'/billing', '/attendance', '/history', '/dashboard'};
   // The billing FLOW has sub-routes (customer details, services) — all

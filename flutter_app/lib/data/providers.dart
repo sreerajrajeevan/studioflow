@@ -14,6 +14,8 @@ import 'people_repository.dart';
 import 'payroll_repository.dart';
 import '../core/money.dart' show newDraftId;
 import 'repositories_impl.dart';
+import 'security_store.dart';
+import 'cloud/sync_controller.dart';
 
 /// Riverpod wiring for the persistence layer. Feature code depends on the
 /// repository interfaces and the state providers below — never on Drift
@@ -24,6 +26,10 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   ref.onDispose(db.close);
   return db;
 });
+
+final securityStoreProvider = Provider<SecurityStore>(
+  (ref) => SecurityStore(ref.watch(appDatabaseProvider)),
+);
 
 final studioConfigRepositoryProvider = Provider<StudioConfigRepository>(
   (ref) => DriftStudioConfigRepository(ref.watch(appDatabaseProvider)),
@@ -246,6 +252,17 @@ final persistenceBootstrapProvider = Provider<void>((ref) {
     cartProvider,
     (previous, next) => saver.onCartChanged(previous, next),
   );
+
+  // Cloud sync: resume the account (if any) and sync soon after any
+  // change to the data the server keeps.
+  final cloud = ref.read(cloudProvider.notifier);
+  unawaited(cloud.load().catchError((_) {}));
+  void changed() => cloud.syncSoon();
+  ref.listen(brandingProvider, (_, __) => changed());
+  ref.listen(catalogAdminProvider, (_, __) => changed());
+  ref.listen(employeesAdminProvider, (_, __) => changed());
+  ref.listen(attendanceProvider, (_, __) => changed());
+  ref.listen(billingHistoryProvider, (_, __) => changed());
 });
 
 /// Everything the Services management screen needs: all categories and
