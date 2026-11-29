@@ -56,6 +56,14 @@ android {
         }
     }
 
+    lint {
+        // AGP's release-time lint crashes while analysing a plugin's own
+        // Java source (image_picker_android ExifDataCopier.java: "bug in
+        // lint"). It analyses third-party code we don't ship changes to,
+        // so it is skipped for release builds rather than blocking them.
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             signingConfig = if (hasReleaseKey) {
