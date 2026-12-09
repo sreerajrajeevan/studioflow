@@ -274,9 +274,13 @@ void main() {
       expect(reversal.amountPaise, 50000);
       final entries = await repo.listForEmployee('e1');
       expect(entries.length, 2, reason: 'original + reversal both kept');
+      // The reversal is dated the day it is made (today), so net the
+      // ledger over a window from the original through any "today" —
+      // a November-only window started failing once the calendar moved
+      // past November.
       expect(
         await repo.totalForPeriod('e1',
-            fromKey: '2026-11-01', toKey: '2026-11-30'),
+            fromKey: '2026-11-01', toKey: '2999-12-31'),
         0,
       );
       // Double reversal and reversing a reversal are both rejected.

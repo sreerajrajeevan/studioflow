@@ -708,9 +708,12 @@ class _FlightState extends State<_Flight> with SingleTickerProviderStateMixin {
           final u = 1 - t;
           final p = a * (u * u) + c * (2 * u * t) + b * (t * t);
           // Lift first (picked up), then shrink into the target.
+          // (Phase fractions are clamped: float error can land a hair
+          // outside 0..1, which curves reject.)
           final scale = raw < 0.18
-              ? 1 + 0.12 * Curves.easeOut.transform(raw / 0.18)
-              : 1.12 - 0.8 * Curves.easeIn.transform((raw - 0.18) / 0.82);
+              ? 1 + 0.12 * Curves.easeOut.transform(_unit(raw / 0.18))
+              : 1.12 -
+                  0.8 * Curves.easeIn.transform(_unit((raw - 0.18) / 0.82));
           final opacity = raw < 0.85 ? 1.0 : (1 - (raw - 0.85) / 0.15);
           return Stack(
             children: [
@@ -734,6 +737,8 @@ class _FlightState extends State<_Flight> with SingleTickerProviderStateMixin {
     );
   }
 }
+
+double _unit(double v) => v.clamp(0.0, 1.0);
 
 /// The default flying token: a small card in the brand tint.
 class FlightToken extends StatelessWidget {
