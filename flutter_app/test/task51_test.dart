@@ -330,7 +330,10 @@ void main() {
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('complete_payment_button')),
         300,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('checkout_list')),
+          matching: find.byType(Scrollable),
+        ).first,
       );
       await tester.pumpAndSettle();
       // A short swipe does not finalize.

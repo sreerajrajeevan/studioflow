@@ -94,6 +94,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 880),
           child: ListView(
+            key: const ValueKey('checkout_list'),
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
             children: revealEach([
               Row(
