@@ -326,8 +326,12 @@ void main() {
       await tester.pumpAndSettle();
       // The payment method selector used to overflow a 390dp phone.
       expect(tester.takeException(), isNull);
-      await tester.ensureVisible(
-          find.byKey(const ValueKey('complete_payment_button')));
+      // The list is lazy on a phone: scroll the swipe into existence.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('complete_payment_button')),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.pumpAndSettle();
       // A short swipe does not finalize.
       await tester.drag(

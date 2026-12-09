@@ -718,10 +718,10 @@ class _FlightState extends State<_Flight> with SingleTickerProviderStateMixin {
           return Stack(
             children: [
               Positioned(
-                left: p.dx - 28,
-                top: p.dy - 28,
-                width: 56,
-                height: 56,
+                left: p.dx - 32,
+                top: p.dy - 32,
+                width: 64,
+                height: 64,
                 child: Opacity(
                   opacity: opacity.clamp(0.0, 1.0),
                   child: Transform.rotate(
@@ -765,11 +765,11 @@ class FlightToken extends StatelessWidget {
       ),
       child: Center(
         child: Container(
-          width: 38,
-          height: 38,
+          width: 44,
+          height: 44,
           decoration: BoxDecoration(
             color: scheme.primaryContainer,
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(13),
           ),
           alignment: Alignment.center,
           child: Text(
@@ -778,7 +778,7 @@ class FlightToken extends StatelessWidget {
             style: TextStyle(
               color: scheme.onPrimaryContainer,
               fontWeight: FontWeight.w800,
-              fontSize: 14,
+              fontSize: 16,
               decoration: TextDecoration.none,
             ),
           ),

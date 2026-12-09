@@ -37,6 +37,14 @@ void main() {
       }
     }
 
+    // Buttons and chips use theme text styles without a family, which
+    // the test engine renders in its block font; give that default
+    // family real glyphs so the film reads like the device.
+    for (final family in ['FlutterTest', 'Ahem']) {
+      await load(family, 'Roboto-Regular.ttf');
+      await load(family, 'Roboto-Medium.ttf');
+      await load(family, 'Roboto-Bold.ttf');
+    }
     await load('Roboto', 'Roboto-Regular.ttf');
     await load('Roboto', 'Roboto-Medium.ttf');
     await load('Roboto', 'Roboto-Bold.ttf');
