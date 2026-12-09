@@ -743,8 +743,9 @@ class _BarItem extends StatelessWidget {
                 const SizedBox(height: 4),
                 AnimatedDefaultTextStyle(
                   duration: duration,
-                  style: TextStyle(
+                  style: theme.textTheme.labelSmall!.copyWith(
                     fontSize: 11.5,
+                    letterSpacing: 0,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     color:
                         selected ? scheme.onSurface : scheme.onSurfaceVariant,

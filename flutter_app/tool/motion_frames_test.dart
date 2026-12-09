@@ -281,6 +281,22 @@ void main() {
     );
     await hold(500);
 
+    // Record the cash as received, so the bill is fully paid.
+    final confirmCash = find.text('Confirm cash received');
+    if (confirmCash.evaluate().isNotEmpty) {
+      await tester.tap(confirmCash.first);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('complete_payment_button')),
+        200,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('checkout_list')),
+          matching: find.byType(Scrollable),
+        ).first,
+      );
+      await hold(500);
+    }
+
     // 7. Swipe to finalize -> success fill, check, confetti -> invoice.
     final swipe = find.byKey(const ValueKey('complete_payment_button'));
     final start = tester.getTopLeft(swipe) + const Offset(32, 32);
