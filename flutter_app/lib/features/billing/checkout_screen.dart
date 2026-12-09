@@ -7,6 +7,7 @@ import '../../app/state.dart';
 import '../../branding/brand_logo.dart';
 import '../../core/format.dart';
 import '../../core/money.dart';
+import '../../core/motion_kit.dart';
 import '../../core/price_parse.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
@@ -53,15 +54,21 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   bool _initialized = false;
   String? _error;
 
+  /// Set once the invoice is saved: the screen keeps showing the bill it
+  /// just finalized (the live cart is already cleared) while the
+  /// success animation plays.
+  CartState? _frozen;
+  FinalizedBill? _bill;
+
   String get _actor =>
       ref.read(actorProvider);
 
   @override
   Widget build(BuildContext context) {
     final branding = ref.watch(brandingProvider);
-    final cart = ref.watch(cartProvider);
+    final liveCart = ref.watch(cartProvider);
+    final cart = _frozen ?? liveCart;
     final theme = Theme.of(context);
-    final checkoutStatus = ref.watch(checkoutControllerProvider);
 
     if (!_initialized && !cart.isEmpty) {
       _initialized = true;
@@ -91,7 +98,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           constraints: const BoxConstraints(maxWidth: 880),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-            children: [
+            children: revealEach([
               Row(
                 children: [
                   BrandLogo(branding: branding, size: 52),
@@ -217,17 +224,21 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ),
               ],
               const SizedBox(height: 16),
-              FilledButton(
+              // Deliberate by design: finalizing is irreversible, so it
+              // takes a swipe, not a tap. Screen readers and keyboards
+              // can still activate it directly.
+              SwipeToConfirm(
                 key: const ValueKey('complete_payment_button'),
-                onPressed: cart.isEmpty ||
-                        checkoutStatus == CheckoutStatus.processing
-                    ? null
-                    : () => _finalize(cart),
-                child: Text(
-                  checkoutStatus == CheckoutStatus.processing
-                      ? 'Finalizing…'
-                      : 'Finalize invoice',
-                ),
+                enabled: !cart.isEmpty,
+                label: 'Swipe to finalize · ${inr(cart.totalPaise)}',
+                busyLabel: 'Finalizing…',
+                // Honest about money: "Paid" only when every rupee of
+                // the bill is confirmed as received.
+                doneLabel: fullyConfirmed
+                    ? 'Paid · ${inr(cart.totalPaise)}'
+                    : 'Saved · payment pending',
+                onConfirm: () => _finalize(cart),
+                onCelebrated: _openInvoice,
               ),
               const SizedBox(height: 8),
               Text(
@@ -237,14 +248,27 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall,
               ),
-            ],
+            ]),
           ),
         ),
       ),
     );
   }
 
-  Future<void> _finalize(CartState cart) async {
+  /// After the success animation: replace checkout with the invoice.
+  void _openInvoice() {
+    final bill = _bill;
+    if (!mounted || bill == null) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => InvoiceDetailScreen(billId: bill.id),
+      ),
+    );
+  }
+
+  /// Saves the invoice. Returns true on success (the swipe then plays
+  /// its success animation and [_openInvoice] follows).
+  Future<bool> _finalize(CartState cart) async {
     setState(() => _error = null);
     final branding = ref.read(brandingProvider);
     FinalizedBill? bill;
@@ -282,27 +306,33 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             );
       });
     } on ArgumentError catch (e) {
-      setState(() => _error = e.message);
-      return;
+      if (mounted) setState(() => _error = e.message);
+      return false;
     } catch (_) {
-      setState(
-        () => _error = 'Could not save the invoice. Nothing was '
-            'finalized — check the bill and try again.',
-      );
-      return;
+      if (mounted) {
+        setState(
+          () => _error = 'Could not save the invoice. Nothing was '
+              'finalized — check the bill and try again.',
+        );
+      }
+      return false;
     }
-    if (!mounted || bill == null) return;
-    // Success: the draft is consumed. Clear the cart and show the
-    // invoice. History refreshes so the new bill is listed.
+    if (bill == null) return false;
+    // Success: the draft is consumed. Clear the cart straight away (so
+    // leaving mid-animation can never re-bill it), keep showing the
+    // finalized bill, and let the swipe celebrate. History refreshes so
+    // the new bill is listed.
+    if (mounted) {
+      setState(() {
+        _frozen = cart;
+        _bill = bill;
+      });
+    }
     ref.read(cartProvider.notifier).clear();
     ref.read(checkoutControllerProvider.notifier).resetForNewDraft();
     ref.read(billingHistoryProvider.notifier).refresh();
     ref.read(savedDraftsProvider.notifier).refresh();
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => InvoiceDetailScreen(billId: bill!.id),
-      ),
-    );
+    return true;
   }
 }
 

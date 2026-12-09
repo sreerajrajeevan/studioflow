@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
+import '../../core/motion_kit.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../billing/invoice_detail_screen.dart';
@@ -129,7 +130,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           const Divider(indent: 20, endIndent: 20),
                       itemBuilder: (context, index) {
                         final bill = history.bills[index];
-                        return _BillRow(bill: bill);
+                        return Reveal(
+                          key: ValueKey('reveal_bill_${bill.id}'),
+                          index: index,
+                          child: Pressable(
+                            scale: 0.98,
+                            child: _BillRow(bill: bill),
+                          ),
+                        );
                       },
                     ),
         ),
@@ -201,13 +209,11 @@ class _BillRow extends StatelessWidget {
           billStatusPill(context, bill),
         ],
       ),
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => InvoiceDetailScreen(billId: bill.id),
-          ),
-        );
-      },
+      // The row grows into the invoice (and shrinks back on close).
+      onTap: () => openFromCard<void>(
+        context,
+        builder: (_) => InvoiceDetailScreen(billId: bill.id),
+      ),
     );
   }
 }

@@ -6,6 +6,7 @@ import '../../branding/brand_logo.dart';
 import '../../core/breakpoints.dart';
 import '../../core/format.dart';
 import '../../core/motion.dart';
+import '../../core/motion_kit.dart';
 import '../../domain/models.dart';
 import '../../data/providers.dart';
 import '../shared/sample_badge.dart';
@@ -272,8 +273,15 @@ class _CatalogColumn extends ConsumerWidget {
                     childAspectRatio: 1.45,
                   ),
                   itemCount: services.length,
-                  itemBuilder: (context, index) =>
-                      ServiceTile(service: services[index]),
+                  // Each filter change re-deals the cards (keyed by the
+                  // filter), so search results visibly reflow in.
+                  itemBuilder: (context, index) => Reveal(
+                    key: ValueKey(
+                      'reveal_${services[index].id}_${category ?? ''}_$query',
+                    ),
+                    index: index,
+                    child: ServiceTile(service: services[index]),
+                  ),
                 ),
         ),
       ],
@@ -323,112 +331,137 @@ class ServiceTile extends ConsumerWidget {
     final scheme = theme.colorScheme;
     final inCart = quantity > 0;
 
-    return Material(
-      color: inCart ? scheme.primaryContainer : scheme.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        key: ValueKey('service_tile_${service.id}'),
-        borderRadius: BorderRadius.circular(14),
-        onTap: () {
-          Motion.selectionHaptic();
-          ref.read(cartProvider.notifier).addService(service);
-        },
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: inCart ? scheme.primary : scheme.outline,
-              width: inCart ? 1.6 : 1,
-            ),
-          ),
-          padding: const EdgeInsets.all(14),
-          child: Stack(
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      service.name,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontSize: 17,
-                        color:
-                            inCart ? scheme.onPrimaryContainer : null,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Text(
-                    '${service.durationMinutes} min',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: inCart
-                          ? scheme.onPrimaryContainer
-                              .withValues(alpha: 0.75)
-                          : null,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _priceLabel(service.pricePaise),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      color: inCart ? scheme.onPrimaryContainer : scheme.primary,
-                    ),
-                  ),
-                ],
+    final radius = BorderRadius.circular(14);
+    final duration = Motion.durationOf(context, Motion.standard);
+
+    final content = Stack(
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                service.name,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 17,
+                  color: inCart ? scheme.onPrimaryContainer : null,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-              Positioned(
-                bottom: 0,
-                right: 0,
+            ),
+            Text(
+              '${service.durationMinutes} min',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: inCart
+                    ? scheme.onPrimaryContainer.withValues(alpha: 0.75)
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _priceLabel(service.pricePaise),
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+                color: inCart ? scheme.onPrimaryContainer : scheme.primary,
+              ),
+            ),
+          ],
+        ),
+        Positioned(
+          bottom: 0,
+          right: 0,
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: scheme.primary,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.add, color: scheme.onPrimary, size: 20),
+          ),
+        ),
+        if (inCart)
+          Positioned(
+            top: 0,
+            right: 0,
+            // Arrives with a pop, and pops again on every +1.
+            child: PopOnChange(
+              key: ValueKey('qty_badge_anim_${service.id}'),
+              value: quantity,
+              child: Reveal(
+                offset: 0,
+                fromScale: 0.4,
                 child: Container(
-                  width: 34,
-                  height: 34,
+                  key: ValueKey('qty_badge_${service.id}'),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
                     color: scheme.primary,
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(999),
                   ),
-                  child: Icon(
-                    Icons.add,
-                    color: scheme.onPrimary,
-                    size: 20,
+                  child: Text(
+                    '× $quantity',
+                    style: TextStyle(
+                      color: scheme.onPrimary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               ),
-              if (inCart)
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: AnimatedScale(
-                    key: ValueKey('qty_badge_anim_${service.id}'),
-                    scale: 1,
-                    duration: Motion.durationOf(context, Motion.fast),
-                    curve: Motion.curve,
-                    child: Container(
-                    key: ValueKey('qty_badge_${service.id}'),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: scheme.primary,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '× $quantity',
-                      style: TextStyle(
-                        color: scheme.onPrimary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
-                    ),
-                    ),
-                  ),
+            ),
+          ),
+      ],
+    );
+
+    return Pressable(
+      child: AnimatedContainer(
+        duration: duration,
+        curve: Motion.curve,
+        decoration: BoxDecoration(
+          color: inCart ? scheme.primaryContainer : scheme.surface,
+          borderRadius: radius,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            key: ValueKey('service_tile_${service.id}'),
+            borderRadius: radius,
+            onTap: () {
+              Motion.selectionHaptic();
+              // A copy of the tile is thrown into the bill.
+              FlyToCart.launch(
+                context,
+                token: FlightToken(label: _initials(service.name)),
+              );
+              ref.read(cartProvider.notifier).addService(service);
+            },
+            child: AnimatedContainer(
+              duration: duration,
+              curve: Motion.curve,
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(
+                  color: inCart ? scheme.primary : scheme.outline,
+                  width: inCart ? 1.6 : 1,
                 ),
-            ],
+              ),
+              padding: const EdgeInsets.all(14),
+              child: content,
+            ),
           ),
         ),
       ),
     );
+  }
+
+  static String _initials(String name) {
+    final words =
+        name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return '+1';
+    return words.take(2).map((w) => w[0].toUpperCase()).join();
   }
 
   /// The full price — paise included (it used to drop them, so a

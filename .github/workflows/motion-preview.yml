@@ -1,0 +1,52 @@
+name: Motion preview
+
+# Temporary review job (removed before merge): formats the code, then
+# films the app's animations from the real widgets and prints the video
+# (base64) to the log, because artifact downloads are not reachable from
+# the review sandbox.
+on:
+  push:
+    branches: [feature/motion-language]
+    paths:
+      - 'flutter_app/**'
+      - '.github/workflows/motion-preview.yml'
+  workflow_dispatch:
+
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Format diff
+        run: |
+          dart format lib test tool > /dev/null
+          git diff > /tmp/format.patch || true
+          echo "BEGIN64 format.patch"
+          base64 -w 4000 /tmp/format.patch
+          echo "END64"
+          git checkout -- .
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Motion kit tests
+        run: flutter test test/motion_test.dart
+      - name: Film
+        run: flutter test --update-goldens tool/motion_frames_test.dart
+      - name: Encode
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          cd tool/frames
+          ls | wc -l
+          ffmpeg -v error -f concat -safe 0 -i list.txt -vf "fps=30,format=yuv420p" -c:v libx264 -preset veryfast -crf 26 -movflags +faststart /tmp/motion.mp4
+          ls -la /tmp/motion.mp4
+          echo "BEGIN64 motion.mp4"
+          base64 -w 4000 /tmp/motion.mp4
+          echo "END64"

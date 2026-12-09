@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/motion_kit.dart';
+
 /// Shared building blocks for the section screens: a consistent page
 /// header (with an optional SAMPLE DATA badge — sample figures must never
 /// look real), stat cards, section titles and empty states.
@@ -24,7 +26,9 @@ class ScreenHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Padding(
+    // Every screen's title arrives first in the page's build-up.
+    return Reveal(
+      child: Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,6 +68,7 @@ class ScreenHeader extends StatelessWidget {
           ],
         ],
       ),
+    ),
     );
   }
 }
@@ -77,10 +82,17 @@ class StatCard extends StatelessWidget {
     required this.icon,
     this.caption,
     this.highlight = false,
+    this.countTo,
+    this.format,
   });
 
   final String label;
   final String value;
+
+  /// When set (with [format]), the figure counts up to this number on
+  /// first show instead of appearing as the static [value].
+  final int? countTo;
+  final String Function(int value)? format;
   final IconData icon;
   final String? caption;
 
@@ -95,6 +107,11 @@ class StatCard extends StatelessWidget {
     final muted = highlight
         ? scheme.onPrimary.withValues(alpha: 0.78)
         : scheme.onSurfaceVariant;
+    final figureStyle = theme.textTheme.headlineSmall?.copyWith(
+      color: fg,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.6,
+    );
     return Card(
       color: highlight ? scheme.primary : null,
       shape: highlight
@@ -142,14 +159,13 @@ class StatCard extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(
-                value,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: fg,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.6,
-                ),
-              ),
+              child: countTo != null && format != null
+                  ? CountUpText(
+                      value: countTo!,
+                      format: format!,
+                      style: figureStyle,
+                    )
+                  : Text(value, style: figureStyle),
             ),
             if (caption != null) ...[
               const SizedBox(height: 2),
@@ -210,7 +226,8 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Padding(
+    return Reveal(
+      child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -244,6 +261,7 @@ class EmptyState extends StatelessWidget {
           ],
         ],
       ),
+    ),
     );
   }
 }

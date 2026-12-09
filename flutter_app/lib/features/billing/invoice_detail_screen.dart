@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../app/state.dart';
 import '../../core/format.dart';
+import '../../core/motion_kit.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 import 'invoice_document.dart';
@@ -90,19 +91,22 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-                child: FilledButton.icon(
-                  key: const ValueKey('new_bill_button'),
-                  onPressed: () {
-                    // Flow rule (Task 5.1): after a bill, return to
-                    // employee selection for the next customer. The
-                    // cart was already cleared at finalization.
-                    final router = GoRouter.of(context);
-                    final nav = Navigator.of(context);
-                    if (nav.canPop()) nav.pop();
-                    router.go('/billing');
-                  },
-                  icon: const Icon(Icons.add),
-                  label: const Text('New Bill'),
+                child: CtaEntrance(
+                  delay: const Duration(milliseconds: 320),
+                  child: FilledButton.icon(
+                    key: const ValueKey('new_bill_button'),
+                    onPressed: () {
+                      // Flow rule (Task 5.1): after a bill, return to
+                      // employee selection for the next customer. The
+                      // cart was already cleared at finalization.
+                      final router = GoRouter.of(context);
+                      final nav = Navigator.of(context);
+                      if (nav.canPop()) nav.pop();
+                      router.go('/billing');
+                    },
+                    icon: const Icon(Icons.add),
+                    label: const Text('New Bill'),
+                  ),
                 ),
               ),
             ),
@@ -115,7 +119,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                     constraints: const BoxConstraints(maxWidth: 720),
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                      children: [
+                      children: revealEach([
                         _ReceiptCard(bill: bill!),
                         const SizedBox(height: 16),
                         _PaymentsCard(
@@ -169,7 +173,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                               '${event.detail.isEmpty ? '' : ' · ${event.detail}'}',
                             ),
                           ),
-                      ],
+                      ]),
                     ),
                   ),
                 ),

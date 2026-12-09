@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/state.dart';
 import '../../branding/studio_branding.dart';
+import '../../core/motion_kit.dart';
 import '../../core/phone_validation.dart';
 import 'cart.dart';
 
@@ -99,7 +100,8 @@ class _CustomerDetailsScreenState
         child: ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
-          children: [
+          // The form deals in field by field.
+          children: revealEach([
             Row(
               children: [
                 IconButton(
@@ -195,7 +197,7 @@ class _CustomerDetailsScreenState
               onPressed: () => context.go('/billing'),
               child: const Text('Back'),
             ),
-          ],
+          ]),
         ),
       ),
     );

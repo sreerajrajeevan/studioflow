@@ -296,8 +296,11 @@ void main() {
       await tester.ensureVisible(
           find.byKey(const ValueKey('complete_payment_button')));
       await tester.pumpAndSettle();
-      await tester.tap(
-          find.byKey(const ValueKey('complete_payment_button')));
+      // Finalizing is a swipe (irreversible action), not a tap.
+      await tester.drag(
+        find.byKey(const ValueKey('complete_payment_button')),
+        const Offset(900, 0),
+      );
       await tester.pumpAndSettle();
       // Invoice is shown; New Bill starts the next customer.
       expect(find.byKey(const ValueKey('new_bill_button')), findsOneWidget);

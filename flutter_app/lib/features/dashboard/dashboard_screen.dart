@@ -6,6 +6,7 @@ import '../../app/state.dart';
 import '../../branding/studio_branding.dart';
 import '../../core/breakpoints.dart';
 import '../../core/format.dart';
+import '../../core/motion_kit.dart';
 import '../../core/studio_time.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
@@ -52,7 +53,7 @@ class DashboardScreen extends ConsumerWidget {
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 28),
-      children: [
+      children: revealEach([
         ScreenHeader(
           title: _greeting(now),
           subtitle: 'Here’s how ${branding.businessName} is doing today · '
@@ -74,6 +75,8 @@ class DashboardScreen extends ConsumerWidget {
               StatCard(
                 label: 'Today’s revenue',
                 value: t == null ? '—' : inr(t.revenuePaise),
+                countTo: t?.revenuePaise,
+                format: inr,
                 icon: Icons.payments_outlined,
                 caption: t == null || t.pendingPaise == 0
                     ? 'All payments confirmed'
@@ -83,6 +86,8 @@ class DashboardScreen extends ConsumerWidget {
               StatCard(
                 label: 'Bills today',
                 value: t == null ? '—' : '${t.billCount}',
+                countTo: t?.billCount,
+                format: (v) => '$v',
                 icon: Icons.receipt_long_outlined,
                 caption: t == null || t.voidedCount == 0
                     ? '${t?.uniqueCustomers ?? 0} ${terms.customerLower}s'
@@ -91,6 +96,8 @@ class DashboardScreen extends ConsumerWidget {
               StatCard(
                 label: 'Average bill',
                 value: t == null ? '—' : inr(t.averagePaise),
+                countTo: t?.averagePaise,
+                format: inr,
                 icon: Icons.trending_up_rounded,
                 caption: w == null
                     ? null
@@ -129,8 +136,9 @@ class DashboardScreen extends ConsumerWidget {
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          inr(w.revenuePaise),
+                        CountUpText(
+                          value: w.revenuePaise,
+                          format: inr,
                           style: theme.textTheme.headlineSmall,
                         ),
                         Text(
@@ -212,7 +220,7 @@ class DashboardScreen extends ConsumerWidget {
                       ),
           ),
         ),
-      ],
+      ]),
     );
   }
 }
@@ -232,7 +240,8 @@ class _QuickAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Card(
+    return Pressable(
+      child: Card(
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -260,6 +269,7 @@ class _QuickAction extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }
