@@ -134,6 +134,21 @@ void main() {
 
   testWidgets('motion film', (tester) async {
     var n = 0;
+    // Name the frame (and the widget chain) of any framework error, so
+    // a glitch seen in the film can be traced to its widget.
+    final reporter = FlutterError.onError;
+    FlutterError.onError = (details) {
+      var chain = '';
+      for (final node in details.informationCollector?.call() ??
+          const <DiagnosticsNode>[]) {
+        if (node is DiagnosticsDebugCreator && node.value is DebugCreator) {
+          chain = (node.value as DebugCreator).element.debugGetCreatorChain(60);
+        }
+      }
+      debugPrint('FILM ERROR near frame $n: '
+          '${details.exceptionAsString().split('\n').first}\n$chain');
+      reporter?.call(details);
+    };
     final list = StringBuffer();
     const step = 40; // 25 fps
 
@@ -280,6 +295,7 @@ void main() {
     await film(700);
     await hold(1200);
 
+    FlutterError.onError = reporter;
     File('tool/frames/list.txt').writeAsStringSync(
       // ffmpeg's concat demuxer needs the last file repeated.
       '$list'

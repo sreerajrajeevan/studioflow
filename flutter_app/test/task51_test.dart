@@ -309,6 +309,42 @@ void main() {
       expect(find.text("Who's billing?"), findsOneWidget);
     });
 
+    testWidgets('phone: checkout fits and finalizes with a swipe',
+        (tester) async {
+      await pumpApp(tester, const Size(390, 844));
+      await tester.tap(find.byKey(const ValueKey('employee_card_emp_1')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('customer_name_field')), 'Ajay Kumar');
+      await tester.enterText(
+          find.byKey(const ValueKey('customer_phone_field')), '9876543210');
+      await tester.tap(find.byKey(const ValueKey('continue_to_billing')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('service_tile_svc_haircut')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('checkout_button')).last);
+      await tester.pumpAndSettle();
+      // The payment method selector used to overflow a 390dp phone.
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(
+          find.byKey(const ValueKey('complete_payment_button')));
+      await tester.pumpAndSettle();
+      // A short swipe does not finalize.
+      await tester.drag(
+        find.byKey(const ValueKey('complete_payment_button')),
+        const Offset(60, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('new_bill_button')), findsNothing);
+      await tester.drag(
+        find.byKey(const ValueKey('complete_payment_button')),
+        const Offset(500, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('new_bill_button')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('long employee and customer names do not overflow',
         (tester) async {
       await pumpApp(tester, const Size(390, 844));

@@ -427,30 +427,34 @@ class _PaymentEntryCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                SegmentedButton<PaymentMethod>(
-                  segments: const [
-                    ButtonSegment(
-                      value: PaymentMethod.cash,
-                      label: Text('Cash'),
-                    ),
-                    ButtonSegment(
-                      value: PaymentMethod.upi,
-                      label: Text('UPI'),
-                    ),
-                    ButtonSegment(
-                      value: PaymentMethod.card,
-                      label: Text('Card'),
-                    ),
-                  ],
-                  selected: {entry.method},
-                  onSelectionChanged: entry.confirmed
-                      ? null
-                      : (selection) {
-                          entry.method = selection.first;
-                          onChanged();
-                        },
+                // Fills the row (it overflowed narrow phones by a few
+                // pixels when sized to its content).
+                Expanded(
+                  child: SegmentedButton<PaymentMethod>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: PaymentMethod.cash,
+                        label: Text('Cash'),
+                      ),
+                      ButtonSegment(
+                        value: PaymentMethod.upi,
+                        label: Text('UPI'),
+                      ),
+                      ButtonSegment(
+                        value: PaymentMethod.card,
+                        label: Text('Card'),
+                      ),
+                    ],
+                    selected: {entry.method},
+                    onSelectionChanged: entry.confirmed
+                        ? null
+                        : (selection) {
+                            entry.method = selection.first;
+                            onChanged();
+                          },
+                  ),
                 ),
-                const Spacer(),
                 if (canRemove && !entry.confirmed)
                   IconButton(
                     icon: const Icon(Icons.close),
