@@ -89,8 +89,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     const SizedBox(width: 16),
                     ChoiceChip(
                       label: const Text('Payment pending'),
-                      selected:
-                          history.paymentStatus == PaymentStatus.pending,
+                      selected: history.paymentStatus == PaymentStatus.pending,
                       onSelected: (selected) => selected
                           ? notifier.setFilters(
                               paymentStatus: PaymentStatus.pending)
@@ -99,8 +98,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     const SizedBox(width: 8),
                     ChoiceChip(
                       label: const Text('Voided'),
-                      selected:
-                          history.status == FinalizedBillStatus.voided,
+                      selected: history.status == FinalizedBillStatus.voided,
                       onSelected: (selected) => selected
                           ? notifier.setFilters(
                               status: FinalizedBillStatus.voided)

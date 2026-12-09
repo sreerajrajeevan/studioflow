@@ -31,7 +31,8 @@ void main() {
       final f = File('$fontsDir/$file');
       if (await f.exists()) {
         final loader = FontLoader(family)
-          ..addFont(Future.value(ByteData.view((await f.readAsBytes()).buffer)));
+          ..addFont(
+              Future.value(ByteData.view((await f.readAsBytes()).buffer)));
         await loader.load();
       }
     }
@@ -65,7 +66,11 @@ void main() {
           customerName: people[i],
           customerPhone: '98765432${10 + i}',
           billingEmployeeId: 'emp_${i % 3 + 1}',
-          billingEmployeeName: ['Arun Kumar', 'Vijay Menon', 'Rahul Nair'][i % 3],
+          billingEmployeeName: [
+            'Arun Kumar',
+            'Vijay Menon',
+            'Rahul Nair'
+          ][i % 3],
           lines: [
             CartLine(
               serviceId: a.id,
@@ -92,7 +97,9 @@ void main() {
               id: 'pay-$i',
               method: PaymentMethod.values[i % 3],
               amountPaise: cart.totals.totalPaise,
-              status: i == 2 ? PaymentStatus.pending : PaymentStatus.confirmedManual,
+              status: i == 2
+                  ? PaymentStatus.pending
+                  : PaymentStatus.confirmedManual,
             ),
           ],
           actor: 'Owner',
@@ -275,7 +282,8 @@ void main() {
 
     File('tool/frames/list.txt').writeAsStringSync(
       // ffmpeg's concat demuxer needs the last file repeated.
-      '$list'"file 'f_${n.toString().padLeft(4, '0')}.png'\n",
+      '$list'
+      "file 'f_${n.toString().padLeft(4, '0')}.png'\n",
     );
   });
 }

@@ -61,8 +61,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
     }
   }
 
-  String get _actor =>
-      ref.read(actorProvider);
+  String get _actor => ref.read(actorProvider);
 
   @override
   Widget build(BuildContext context) {
@@ -129,9 +128,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                                 .read(billingRepositoryProvider)
                                 .confirmPayment(bill.id, payment.id,
                                     actor: _actor);
-                            ref
-                                .read(billingHistoryProvider.notifier)
-                                .refresh();
+                            ref.read(billingHistoryProvider.notifier).refresh();
                             await _load();
                           },
                         ),
@@ -145,8 +142,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                                 color: theme.colorScheme.error),
                             label: Text(
                               'Void this invoice',
-                              style:
-                                  TextStyle(color: theme.colorScheme.error),
+                              style: TextStyle(color: theme.colorScheme.error),
                             ),
                           ),
                         ],
@@ -158,15 +154,14 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                           ),
                         ],
                         const SizedBox(height: 20),
-                        Text('Audit trail',
-                            style: theme.textTheme.titleMedium),
+                        Text('Audit trail', style: theme.textTheme.titleMedium),
                         const SizedBox(height: 6),
                         for (final event in _audit)
                           ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.fact_check_outlined,
-                                size: 20),
+                            leading:
+                                const Icon(Icons.fact_check_outlined, size: 20),
                             title: Text('${event.type} · ${event.actor}'),
                             subtitle: Text(
                               '${formatInvoiceDateTime(event.createdAt)}'
@@ -424,8 +419,7 @@ class _PaymentsCard extends StatelessWidget {
             Text('Payments', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             if (bill.payments.isEmpty)
-              Text('No payments recorded.',
-                  style: theme.textTheme.bodyMedium),
+              Text('No payments recorded.', style: theme.textTheme.bodyMedium),
             for (final payment in bill.payments)
               ListTile(
                 contentPadding: EdgeInsets.zero,

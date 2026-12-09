@@ -99,15 +99,12 @@ class DashboardScreen extends ConsumerWidget {
                 countTo: t?.averagePaise,
                 format: inr,
                 icon: Icons.trending_up_rounded,
-                caption: w == null
-                    ? null
-                    : '7-day avg ${inr(w.averagePaise)}',
+                caption: w == null ? null : '7-day avg ${inr(w.averagePaise)}',
               ),
               StatCard(
                 label: '${terms.staffPlural} in today',
-                value: present == null
-                    ? '—'
-                    : '$present of ${activeTeam.length}',
+                value:
+                    present == null ? '—' : '$present of ${activeTeam.length}',
                 icon: Icons.groups_outlined,
                 caption: present == null ? 'Open Attendance' : 'Marked present',
               ),
@@ -117,9 +114,8 @@ class DashboardScreen extends ConsumerWidget {
         SectionTitle(
           'Last 7 days',
           action: TextButton(
-            onPressed: role == AppRole.owner
-                ? () => context.go('/reports')
-                : null,
+            onPressed:
+                role == AppRole.owner ? () => context.go('/reports') : null,
             child: const Text('Reports'),
           ),
         ),
@@ -164,12 +160,18 @@ class DashboardScreen extends ConsumerWidget {
                   (constraints.maxWidth - spacing * (columns - 1)) / columns;
               final actions = <(IconData, String, String)>[
                 (Icons.add_card_outlined, 'New bill', '/billing'),
-                (Icons.event_available_outlined, 'Mark attendance',
-                    '/attendance'),
+                (
+                  Icons.event_available_outlined,
+                  'Mark attendance',
+                  '/attendance'
+                ),
                 (Icons.receipt_long_outlined, 'Billing history', '/history'),
                 if (role == AppRole.owner)
-                  (branding.businessType.serviceIcon,
-                      'Edit ${terms.servicePluralLower}', '/services'),
+                  (
+                    branding.businessType.serviceIcon,
+                    'Edit ${terms.servicePluralLower}',
+                    '/services'
+                  ),
               ];
               return Wrap(
                 spacing: spacing,
@@ -212,8 +214,7 @@ class DashboardScreen extends ConsumerWidget {
                     : Column(
                         children: [
                           for (var i = 0; i < w.recent.length; i++) ...[
-                            if (i > 0)
-                              const Divider(indent: 16, endIndent: 16),
+                            if (i > 0) const Divider(indent: 16, endIndent: 16),
                             RecentBillTile(bill: w.recent[i]),
                           ],
                         ],
@@ -242,34 +243,34 @@ class _QuickAction extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Pressable(
       child: Card(
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(11),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(icon, color: scheme.primary, size: 20),
                 ),
-                child: Icon(icon, color: scheme.primary, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }

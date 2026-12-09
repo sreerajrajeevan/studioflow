@@ -407,8 +407,7 @@ class CtaEntrance extends StatefulWidget {
 
 class _CtaEntranceState extends State<CtaEntrance>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller =
-      AnimationController(vsync: this);
+  late final AnimationController _controller = AnimationController(vsync: this);
   Animation<double> _slide = kAlwaysCompleteAnimation;
   Animation<double> _fill = kAlwaysCompleteAnimation;
   bool _scheduled = false;
@@ -453,7 +452,8 @@ class _CtaEntranceState extends State<CtaEntrance>
       child: widget.child,
       builder: (context, child) {
         final f = _fill.value;
-        final bg = Color.lerp(scheme.surfaceContainerHighest, scheme.primary, f)!;
+        final bg =
+            Color.lerp(scheme.surfaceContainerHighest, scheme.primary, f)!;
         final fg = Color.lerp(scheme.onSurfaceVariant, scheme.onPrimary, f)!;
         WidgetStateProperty<Color?> enabledOnly(Color c) =>
             WidgetStateProperty.resolveWith(
@@ -518,8 +518,8 @@ class CartFlightTargetState extends State<CartFlightTarget>
   );
   late final Animation<double> _scale = TweenSequence<double>([
     TweenSequenceItem(
-      tween: Tween(begin: 1.0, end: 1.12)
-          .chain(CurveTween(curve: Curves.easeOut)),
+      tween:
+          Tween(begin: 1.0, end: 1.12).chain(CurveTween(curve: Curves.easeOut)),
       weight: 30,
     ),
     TweenSequenceItem(
@@ -960,14 +960,15 @@ class _SwipeToConfirmState extends State<SwipeToConfirm>
                   final p = _pos.value;
                   final c = _celebrate.value;
                   final done = _phase == _SwipePhase.done;
-                  final shakeX =
-                      math.sin(_shake.value * math.pi * 6) * 8 * (1 - _shake.value);
+                  final shakeX = math.sin(_shake.value * math.pi * 6) *
+                      8 *
+                      (1 - _shake.value);
                   final knobLeft = _pad + _travel * p;
                   final fillWidth = done ? width : knobLeft + _knob + _pad;
-                  final knobFade =
-                      done ? (1 - (c / 0.2)).clamp(0.0, 1.0) : 1.0;
-                  final doneIn =
-                      done ? Curves.easeOutBack.transform((c / 0.35).clamp(0.0, 1.0)) : 0.0;
+                  final knobFade = done ? (1 - (c / 0.2)).clamp(0.0, 1.0) : 1.0;
+                  final doneIn = done
+                      ? Curves.easeOutBack.transform((c / 0.35).clamp(0.0, 1.0))
+                      : 0.0;
                   return Transform.translate(
                     offset: Offset(shakeX, 0),
                     child: SizedBox(
@@ -980,14 +981,16 @@ class _SwipeToConfirmState extends State<SwipeToConfirm>
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 color: track,
-                                borderRadius: BorderRadius.circular(_height / 2),
+                                borderRadius:
+                                    BorderRadius.circular(_height / 2),
                               ),
                             ),
                           ),
                           // Label + chevrons, fading as the knob passes.
                           Positioned.fill(
                             child: Opacity(
-                              opacity: done ? 0.0 : (1 - p * 1.5).clamp(0.0, 1.0),
+                              opacity:
+                                  done ? 0.0 : (1 - p * 1.5).clamp(0.0, 1.0),
                               child: Padding(
                                 padding: const EdgeInsets.only(
                                   left: _knob + _pad * 2 + 8,
@@ -1220,8 +1223,7 @@ class ConfettiPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant ConfettiPainter old) =>
-      old.progress != progress;
+  bool shouldRepaint(covariant ConfettiPainter old) => old.progress != progress;
 }
 
 class _Piece {
@@ -1333,8 +1335,7 @@ class ExpandFromRectRoute<T> extends PageRoute<T> {
                 Positioned.fromRect(
                   rect: rect,
                   child: ClipRRect(
-                    borderRadius:
-                        BorderRadius.circular(sourceRadius * (1 - t)),
+                    borderRadius: BorderRadius.circular(sourceRadius * (1 - t)),
                     child: ColoredBox(
                       color: surface,
                       child: FittedBox(

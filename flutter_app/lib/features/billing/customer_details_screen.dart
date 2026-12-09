@@ -22,8 +22,7 @@ class CustomerDetailsScreen extends ConsumerStatefulWidget {
       _CustomerDetailsScreenState();
 }
 
-class _CustomerDetailsScreenState
-    extends ConsumerState<CustomerDetailsScreen> {
+class _CustomerDetailsScreenState extends ConsumerState<CustomerDetailsScreen> {
   late final TextEditingController _name;
   late final TextEditingController _phone;
   late final TextEditingController _notes;

@@ -129,7 +129,9 @@ class _SessionHeader extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  hasSession ? cart.billingEmployeeName! : branding.businessName,
+                  hasSession
+                      ? cart.billingEmployeeName!
+                      : branding.businessName,
                   style: theme.textTheme.titleMedium,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -244,45 +246,45 @@ class _CatalogColumn extends ConsumerWidget {
                   ),
                 )
               : services.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.search_off_outlined,
-                        size: 40,
-                        color: theme.colorScheme.onSurfaceVariant,
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.search_off_outlined,
+                            size: 40,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'No ${terms.servicePluralLower} match your search.',
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'No ${terms.servicePluralLower} match your search.',
-                        style: theme.textTheme.bodyMedium,
+                    )
+                  : GridView.builder(
+                      key: const ValueKey('service_grid'),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: gridColumns,
+                        crossAxisSpacing: 14,
+                        mainAxisSpacing: 14,
+                        childAspectRatio: 1.45,
                       ),
-                    ],
-                  ),
-                )
-              : GridView.builder(
-                  key: const ValueKey('service_grid'),
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: gridColumns,
-                    crossAxisSpacing: 14,
-                    mainAxisSpacing: 14,
-                    childAspectRatio: 1.45,
-                  ),
-                  itemCount: services.length,
-                  // Each filter change re-deals the cards (keyed by the
-                  // filter), so search results visibly reflow in.
-                  itemBuilder: (context, index) => Reveal(
-                    key: ValueKey(
-                      'reveal_${services[index].id}_${category ?? ''}_$query',
+                      itemCount: services.length,
+                      // Each filter change re-deals the cards (keyed by the
+                      // filter), so search results visibly reflow in.
+                      itemBuilder: (context, index) => Reveal(
+                        key: ValueKey(
+                          'reveal_${services[index].id}_${category ?? ''}_$query',
+                        ),
+                        index: index,
+                        child: ServiceTile(service: services[index]),
+                      ),
                     ),
-                    index: index,
-                    child: ServiceTile(service: services[index]),
-                  ),
-                ),
         ),
       ],
     );

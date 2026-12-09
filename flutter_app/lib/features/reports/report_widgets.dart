@@ -54,9 +54,8 @@ class RevenueBars extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     if (days.isEmpty) return SizedBox(height: height);
-    final max = days
-        .map((d) => d.amountPaise)
-        .fold<int>(0, (a, b) => a > b ? a : b);
+    final max =
+        days.map((d) => d.amountPaise).fold<int>(0, (a, b) => a > b ? a : b);
     final today = DateTime.now();
     final many = days.length > 14;
     const labelHeight = 20.0;
@@ -88,8 +87,7 @@ class RevenueBars extends StatelessWidget {
                             color: _isSameDay(days[i].day, today)
                                 ? scheme.primary
                                 : scheme.primary.withValues(alpha: 0.35),
-                            borderRadius:
-                                BorderRadius.circular(many ? 3 : 8),
+                            borderRadius: BorderRadius.circular(many ? 3 : 8),
                           ),
                         ),
                       ),

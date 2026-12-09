@@ -416,10 +416,8 @@ class _Avatar extends StatelessWidget {
   Widget _initials(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final parts = employee.name.trim().split(RegExp(r'\s+'));
-    final initials = parts
-        .take(2)
-        .map((p) => p.isEmpty ? '' : p[0].toUpperCase())
-        .join();
+    final initials =
+        parts.take(2).map((p) => p.isEmpty ? '' : p[0].toUpperCase()).join();
     return Container(
       width: size,
       height: size,

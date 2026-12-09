@@ -57,28 +57,28 @@ final routerProvider = Provider<GoRouter>((ref) {
           // section root; customer details and services are its steps.
           GoRoute(
             path: '/billing',
-            pageBuilder: (context, state) =>
-                fadeThroughPage(key: state.pageKey, child: const EmployeeSelectScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const EmployeeSelectScreen()),
           ),
           GoRoute(
             path: '/billing/customer',
-            pageBuilder: (context, state) =>
-                fadeThroughPage(key: state.pageKey, child: const CustomerDetailsScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const CustomerDetailsScreen()),
           ),
           GoRoute(
             path: '/billing/services',
-            pageBuilder: (context, state) =>
-                fadeThroughPage(key: state.pageKey, child: const BillingScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const BillingScreen()),
           ),
           GoRoute(
             path: '/dashboard',
-            pageBuilder: (context, state) =>
-                fadeThroughPage(key: state.pageKey, child: const DashboardScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const DashboardScreen()),
           ),
           GoRoute(
             path: '/attendance',
-            pageBuilder: (context, state) =>
-                fadeThroughPage(key: state.pageKey, child: const AttendanceScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const AttendanceScreen()),
           ),
           GoRoute(
             path: '/advances',
@@ -87,33 +87,33 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/employees',
-            pageBuilder: (context, state) =>
-                fadeThroughPage(key: state.pageKey, child: const EmployeesScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const EmployeesScreen()),
           ),
           GoRoute(
             path: '/salary',
-            pageBuilder: (context, state) =>
-                fadeThroughPage(key: state.pageKey, child: const SalaryScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const SalaryScreen()),
           ),
           GoRoute(
             path: '/history',
-            pageBuilder: (context, state) =>
-                fadeThroughPage(key: state.pageKey, child: const HistoryScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const HistoryScreen()),
           ),
           GoRoute(
             path: '/reports',
-            pageBuilder: (context, state) =>
-                fadeThroughPage(key: state.pageKey, child: const ReportsScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const ReportsScreen()),
           ),
           GoRoute(
             path: '/services',
-            pageBuilder: (context, state) =>
-                fadeThroughPage(key: state.pageKey, child: const ServicesScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const ServicesScreen()),
           ),
           GoRoute(
             path: '/settings',
-            pageBuilder: (context, state) =>
-                fadeThroughPage(key: state.pageKey, child: const SettingsScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const SettingsScreen()),
           ),
         ],
       ),

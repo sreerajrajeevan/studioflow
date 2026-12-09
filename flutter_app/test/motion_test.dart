@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studioflow/core/motion_kit.dart';
 
@@ -90,8 +91,7 @@ void main() {
       return (log, find.byKey(const ValueKey('swipe')));
     }
 
-    testWidgets('a short drag springs back and does nothing',
-        (tester) async {
+    testWidgets('a short drag springs back and does nothing', (tester) async {
       final (log, swipe) = await pumpSwipe(tester);
       await tester.drag(swipe, const Offset(80, 0));
       await tester.pumpAndSettle();
@@ -99,8 +99,7 @@ void main() {
       expect(find.text('Swipe to finalize'), findsOneWidget);
     });
 
-    testWidgets('a full swipe confirms, then celebrates once',
-        (tester) async {
+    testWidgets('a full swipe confirms, then celebrates once', (tester) async {
       final (log, swipe) = await pumpSwipe(tester);
       await tester.drag(swipe, const Offset(400, 0));
       await tester.pump(const Duration(milliseconds: 400));
@@ -114,8 +113,7 @@ void main() {
       expect(log, ['confirm', 'celebrated']);
     });
 
-    testWidgets('a failed action resets so it can be retried',
-        (tester) async {
+    testWidgets('a failed action resets so it can be retried', (tester) async {
       final (log, swipe) = await pumpSwipe(tester, succeed: false);
       await tester.drag(swipe, const Offset(400, 0));
       await tester.pumpAndSettle();
@@ -138,8 +136,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('reduced motion still confirms and celebrates',
-        (tester) async {
+    testWidgets('reduced motion still confirms and celebrates', (tester) async {
       final (log, swipe) = await pumpSwipe(tester, reduceMotion: true);
       await tester.drag(swipe, const Offset(400, 0));
       await tester.pumpAndSettle();

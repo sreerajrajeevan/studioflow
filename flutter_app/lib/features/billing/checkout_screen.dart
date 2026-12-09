@@ -60,8 +60,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   CartState? _frozen;
   FinalizedBill? _bill;
 
-  String get _actor =>
-      ref.read(actorProvider);
+  String get _actor => ref.read(actorProvider);
 
   @override
   Widget build(BuildContext context) {
@@ -73,16 +72,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (!_initialized && !cart.isEmpty) {
       _initialized = true;
       _payments.add(
-        _PaymentEntry(
-            method: PaymentMethod.cash, amountPaise: cart.totalPaise),
+        _PaymentEntry(method: PaymentMethod.cash, amountPaise: cart.totalPaise),
       );
     }
 
     final confirmedTotal = _payments
         .where((p) => p.confirmed)
         .fold(0, (sum, p) => sum + p.amountPaise);
-    final recordedTotal =
-        _payments.fold(0, (sum, p) => sum + p.amountPaise);
+    final recordedTotal = _payments.fold(0, (sum, p) => sum + p.amountPaise);
     final fullyConfirmed = !cart.isEmpty && confirmedTotal >= cart.totalPaise;
 
     return Scaffold(
@@ -173,10 +170,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           branding.currencyCode == 'INR'
                       ? buildUpiPayload(
                           upiId: branding.upiId,
-                          payeeName: (branding.upiPayeeName?.trim() ?? '')
-                                  .isNotEmpty
-                              ? branding.upiPayeeName
-                              : branding.businessName,
+                          payeeName:
+                              (branding.upiPayeeName?.trim() ?? '').isNotEmpty
+                                  ? branding.upiPayeeName
+                                  : branding.businessName,
                           amountPaise: _payments[i].amountPaise,
                           note: upiNoteFor(branding.businessName),
                         )

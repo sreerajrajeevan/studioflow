@@ -73,21 +73,21 @@ class BillPanel extends ConsumerWidget {
                         onDismissed: (_) => remove(),
                         background: const _SwipeToRemoveBackground(),
                         child: _BillLineRow(
-                            key: ValueKey('line_$id'),
-                            line: line,
-                            onIncrement: () {
-                              Motion.selectionHaptic();
-                              ref
-                                  .read(cartProvider.notifier)
-                                  .incrementLine(line.serviceId, line.pricePaise);
-                            },
-                            onDecrement: () {
-                              Motion.selectionHaptic();
-                              ref
-                                  .read(cartProvider.notifier)
-                                  .decrementLine(line.serviceId, line.pricePaise);
-                            },
-                            onRemove: remove,
+                          key: ValueKey('line_$id'),
+                          line: line,
+                          onIncrement: () {
+                            Motion.selectionHaptic();
+                            ref
+                                .read(cartProvider.notifier)
+                                .incrementLine(line.serviceId, line.pricePaise);
+                          },
+                          onDecrement: () {
+                            Motion.selectionHaptic();
+                            ref
+                                .read(cartProvider.notifier)
+                                .decrementLine(line.serviceId, line.pricePaise);
+                          },
+                          onRemove: remove,
                         ),
                       ),
                     );
@@ -521,7 +521,8 @@ class BillSummaryBar extends ConsumerWidget {
                                   if (!cart.isEmpty) ...[
                                     Text(
                                       '  ·  View Bill',
-                                      style: theme.textTheme.bodySmall?.copyWith(
+                                      style:
+                                          theme.textTheme.bodySmall?.copyWith(
                                         color: scheme.primary,
                                         fontWeight: FontWeight.w700,
                                       ),

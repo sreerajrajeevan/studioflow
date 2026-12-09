@@ -229,9 +229,9 @@ class AppShell extends ConsumerWidget {
                     builder: (context, constraints) {
                       final columns = constraints.maxWidth >= 520 ? 5 : 3;
                       const spacing = 10.0;
-                      final width = (constraints.maxWidth -
-                              spacing * (columns - 1)) /
-                          columns;
+                      final width =
+                          (constraints.maxWidth - spacing * (columns - 1)) /
+                              columns;
                       return Wrap(
                         spacing: spacing,
                         runSpacing: spacing,
@@ -385,7 +385,8 @@ class _MoreTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.labelLarge?.copyWith(
-                  color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
+                  color:
+                      selected ? scheme.onPrimaryContainer : scheme.onSurface,
                 ),
               ),
             ],
@@ -586,9 +587,8 @@ class _SideNavItem extends StatelessWidget {
                   height: 48,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    color: selected
-                        ? scheme.primaryContainer
-                        : Colors.transparent,
+                    color:
+                        selected ? scheme.primaryContainer : Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
@@ -730,9 +730,8 @@ class _BarItem extends StatelessWidget {
                   width: selected ? 54 : 40,
                   height: 30,
                   decoration: BoxDecoration(
-                    color: selected
-                        ? scheme.primaryContainer
-                        : Colors.transparent,
+                    color:
+                        selected ? scheme.primaryContainer : Colors.transparent,
                     borderRadius: BorderRadius.circular(15),
                   ),
                   child: Icon(
@@ -747,7 +746,8 @@ class _BarItem extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+                    color:
+                        selected ? scheme.onSurface : scheme.onSurfaceVariant,
                   ),
                   child: Text(
                     label,
