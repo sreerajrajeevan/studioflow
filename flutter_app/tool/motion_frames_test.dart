@@ -141,8 +141,9 @@ void main() {
       var chain = '';
       for (final node in details.informationCollector?.call() ??
           const <DiagnosticsNode>[]) {
-        if (node is DiagnosticsDebugCreator && node.value is DebugCreator) {
-          chain = (node.value as DebugCreator).element.debugGetCreatorChain(60);
+        final value = node.value;
+        if (value is DebugCreator) {
+          chain = value.element.debugGetCreatorChain(60);
         }
       }
       debugPrint('FILM ERROR near frame $n: '
