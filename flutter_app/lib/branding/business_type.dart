@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 /// DEFAULTS — terminology, an icon and a starter menu. Every one of
 /// them stays editable afterwards, so "Other" is a first-class choice.
 enum BusinessType {
-  salon,
-  barbershop,
+  mensParlour,
+  ladiesParlour,
+  unisexParlour,
   beautySpa,
   nails,
   makeup,
@@ -16,13 +17,30 @@ enum BusinessType {
   photography,
   petGrooming,
   clinic,
-  other,
+  other;
+
+  /// Reads a stored type name. Studios saved before the parlour types
+  /// existed used `salon` and `barbershop`; they map to the closest new
+  /// type so nobody's settings are lost. Unknown names give null.
+  static BusinessType? fromName(String? name) {
+    switch (name) {
+      case 'barbershop':
+        return BusinessType.mensParlour;
+      case 'salon':
+        return BusinessType.unisexParlour;
+    }
+    for (final t in BusinessType.values) {
+      if (t.name == name) return t;
+    }
+    return null;
+  }
 }
 
 extension BusinessTypeInfo on BusinessType {
   String get label => switch (this) {
-        BusinessType.salon => 'Hair salon',
-        BusinessType.barbershop => 'Barbershop',
+        BusinessType.mensParlour => "Men's beauty parlour",
+        BusinessType.ladiesParlour => "Ladies' beauty parlour",
+        BusinessType.unisexParlour => 'Unisex beauty parlour',
         BusinessType.beautySpa => 'Beauty & spa',
         BusinessType.nails => 'Nail studio',
         BusinessType.makeup => 'Makeup studio',
@@ -37,8 +55,9 @@ extension BusinessTypeInfo on BusinessType {
       };
 
   IconData get icon => switch (this) {
-        BusinessType.salon => Icons.content_cut_rounded,
-        BusinessType.barbershop => Icons.face_retouching_natural_rounded,
+        BusinessType.mensParlour => Icons.man_rounded,
+        BusinessType.ladiesParlour => Icons.woman_rounded,
+        BusinessType.unisexParlour => Icons.content_cut_rounded,
         BusinessType.beautySpa => Icons.spa_outlined,
         BusinessType.nails => Icons.back_hand_outlined,
         BusinessType.makeup => Icons.brush_outlined,
@@ -68,8 +87,9 @@ extension BusinessTypeInfo on BusinessType {
       };
 
   String get defaultStaffTerm => switch (this) {
-        BusinessType.salon => 'Stylist',
-        BusinessType.barbershop => 'Barber',
+        BusinessType.mensParlour => 'Barber',
+        BusinessType.ladiesParlour => 'Beautician',
+        BusinessType.unisexParlour => 'Stylist',
         BusinessType.beautySpa => 'Therapist',
         BusinessType.nails => 'Artist',
         BusinessType.makeup => 'Artist',
@@ -112,6 +132,7 @@ const staffTermOptions = <String>[
   'Team member',
   'Stylist',
   'Barber',
+  'Beautician',
   'Therapist',
   'Artist',
   'Trainer',

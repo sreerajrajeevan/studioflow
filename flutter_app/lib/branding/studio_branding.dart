@@ -239,11 +239,7 @@ class StudioBranding {
       return value is T ? value : null;
     }
 
-    BusinessType? type;
-    final typeName = pick<String>('businessType');
-    for (final t in BusinessType.values) {
-      if (t.name == typeName) type = t;
-    }
+    final type = BusinessType.fromName(pick<String>('businessType'));
     PhoneFormat? phoneFmt;
     final phoneName = pick<String>('phoneFormat');
     for (final f in PhoneFormat.values) {
@@ -435,7 +431,7 @@ const dpoiseDemoBranding = StudioBranding(
   invoiceFooter: 'Thank you for visiting D POISE.',
   logoAssetPath: poiseLogoAssetKey,
   dark: true,
-  businessType: BusinessType.salon,
+  businessType: BusinessType.mensParlour,
 );
 
 /// Accent palette offered in setup and settings — modern, saturated
