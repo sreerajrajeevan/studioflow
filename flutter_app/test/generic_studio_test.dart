@@ -477,26 +477,122 @@ void main() {
       }
       expect(find.byKey(const ValueKey('start_starter')), findsOneWidget);
       await tester.ensureVisible(
-        find.byKey(const ValueKey('setup_first_staff')),
+        find.byKey(const ValueKey('setup_owner_name')),
       );
       await tester.enterText(
-        find.byKey(const ValueKey('setup_first_staff')),
+        find.byKey(const ValueKey('setup_owner_name')),
         'Sam Owner',
       );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('setup_owner_works')),
+      );
+      await tester.tap(find.byKey(const ValueKey('setup_owner_works')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('setup_next')));
       await tester.pumpAndSettle();
 
-      // Landed on billing with the new studio's people and menu.
+      // Landed on billing with the new studio's people and menu; the
+      // owner also works, so they are listed, marked as the owner.
       expect(find.text("Who's billing?"), findsOneWidget);
       expect(find.text('Sam Owner'), findsOneWidget);
+      expect(find.text('Owner'), findsOneWidget);
       expect(find.text('Choose a barber to start.'), findsOneWidget);
       final saved = await DriftStudioConfigRepository(db).load();
+      expect(saved?.owner.name, 'Sam Owner');
+      expect(saved?.owner.worksAsStaff, isTrue);
+      final team = await DriftEmployeeRepository(db).listActive();
+      expect(team.single.id, saved?.owner.employeeId);
+      expect(team.single.role, 'Owner');
       expect(saved?.businessName, 'Sharp Cuts');
       expect(saved?.businessType, BusinessType.barbershop);
       final services = await DriftServiceRepository(db).listActive();
       expect(services.map((s) => s.name), contains('Beard Trim'));
       expect(services.map((s) => s.name), isNot(contains('Gold Facial')),
           reason: 'demo data is never seeded behind the owner\'s back');
+    });
+  });
+
+  group('owner', () {
+    const asha = Employee(id: 'e_asha', name: 'Asha', role: 'Owner');
+    const ravi = Employee(id: 'e_ravi', name: 'Ravi', role: 'Barber');
+
+    test('studios set up earlier: the "Owner" team member is the owner', () {
+      final owner = resolveOwner(const OwnerProfile(), [ravi, asha]);
+      expect(owner.name, 'Asha');
+      expect(owner.employeeId, 'e_asha');
+      expect(ownerFirst([ravi, asha], owner).map((e) => e.id),
+          ['e_asha', 'e_ravi']);
+    });
+
+    test('an owner who does not do services is not in the team', () {
+      final owner = resolveOwner(
+        const OwnerProfile(name: 'Priya', configured: true),
+        [ravi, asha],
+      );
+      expect(owner.name, 'Priya');
+      expect(owner.worksAsStaff, isFalse);
+      expect(owner.isOwner(asha), isFalse,
+          reason: 'a set-up profile wins over the old role guess');
+      expect(ownerFirst([ravi, asha], owner), [ravi, asha]);
+    });
+
+    test('an owner whose team record is inactive is not billing', () {
+      final owner = resolveOwner(
+        const OwnerProfile(
+            name: 'Asha', employeeId: 'e_asha', worksAsStaff: true,
+            configured: true),
+        [asha.copyWith(isActive: false), ravi],
+      );
+      expect(owner.worksAsStaff, isFalse);
+      expect(const OwnerProfile().displayName, 'Owner');
+    });
+
+    test('the owner profile is saved with the studio settings', () {
+      const profile = OwnerProfile(
+          name: 'Asha', employeeId: 'e_asha', worksAsStaff: true,
+          configured: true);
+      final json = genericStudioBranding
+          .copyWith(owner: profile)
+          .preferencesToJson();
+      final back = genericStudioBranding.withPreferencesJson(json).owner;
+      expect(back, profile);
+      expect(genericStudioBranding.preferencesToJson().containsKey('owner'),
+          isFalse, reason: 'unset stays unset, so older studios fall back');
+    });
+
+    testWidgets('an owner who does not do services can add themself',
+        (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            brandingProvider.overrideWith(
+              (ref) => genericStudioBranding.copyWith(
+                owner: const OwnerProfile(name: 'Priya', configured: true),
+              ),
+            ),
+          ],
+          child: const StudioFlowApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Priya'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('owner_works_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Priya'), findsOneWidget);
+      expect(find.text('Owner'), findsOneWidget);
+      expect(find.byKey(const ValueKey('owner_works_button')), findsNothing);
+      final container =
+          ProviderScope.containerOf(tester.element(find.text('Priya')));
+      final profile = container.read(brandingProvider).owner;
+      expect(profile.worksAsStaff, isTrue);
+      final team = await DriftEmployeeRepository(db).listActive();
+      expect(team.single.id, profile.employeeId);
     });
   });
 

@@ -11,6 +11,7 @@ import 'package:studioflow/data/billing_repository.dart';
 import 'package:studioflow/data/database.dart';
 import 'package:studioflow/data/providers.dart';
 import 'package:studioflow/data/repositories_impl.dart';
+import 'package:studioflow/data/security_store.dart';
 import 'package:studioflow/domain/models.dart';
 import 'package:studioflow/domain/repositories.dart';
 import 'package:studioflow/features/billing/cart.dart';
@@ -176,6 +177,45 @@ void main() {
   testWidgets('06 who is billing', (tester) async {
     await pumpApp(tester, await seeded(), salon, phone);
     await shot(tester, '06_phone_who_bills');
+  });
+
+  const ownerArun = OwnerProfile(
+    name: 'Arun Kumar',
+    employeeId: 'emp_1',
+    worksAsStaff: true,
+    configured: true,
+  );
+
+  testWidgets('17 owner who bills', (tester) async {
+    await pumpApp(tester, await seeded(),
+        dpoiseDemoBranding.copyWith(owner: ownerArun), phone);
+    await shot(tester, '17_phone_owner_who_bills');
+  });
+
+  testWidgets('18 owner lock', (tester) async {
+    final db = await seeded(bills: false);
+    final store = SecurityStore(db);
+    await store.setOwnerPin('2580');
+    await store.setStaffPin('emp_1', '1111');
+    await store.setStaffPin('emp_2', '1357');
+    await store.setStaffPin('emp_3', '2468');
+    tester.view.physicalSize = phone;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          brandingProvider.overrideWith(
+              (ref) => dpoiseDemoBranding.copyWith(owner: ownerArun)),
+          setupRequiredProvider.overrideWith((ref) => false),
+          lockEnabledProvider.overrideWith((ref) => true),
+        ],
+        child: const StudioFlowApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await shot(tester, '18_phone_lock_owner');
   });
 
   testWidgets('07 phone billing', (tester) async {

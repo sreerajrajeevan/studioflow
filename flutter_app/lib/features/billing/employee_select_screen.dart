@@ -10,6 +10,7 @@ import '../../core/breakpoints.dart';
 import '../../core/format.dart';
 import '../../core/motion.dart';
 import '../../core/motion_kit.dart';
+import '../../data/owner_service.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 import 'cart.dart';
@@ -115,7 +116,9 @@ class EmployeeSelectScreen extends ConsumerWidget {
                 style: theme.textTheme.bodyMedium,
               ),
             ),
-            data: (list) {
+            data: (team) {
+              final owner = ref.watch(ownerProvider);
+              final list = ownerFirst(team, owner);
               if (list.isEmpty) {
                 return const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20),
@@ -140,6 +143,7 @@ class EmployeeSelectScreen extends ConsumerWidget {
                         child: _EmployeeRow(
                           employee: list[i],
                           selected: cart.billingEmployeeId == list[i].id,
+                          isOwner: owner.isOwner(list[i]),
                         ),
                       ),
                     ),
@@ -162,6 +166,7 @@ class EmployeeSelectScreen extends ConsumerWidget {
                     child: _EmployeeCard(
                       employee: list[i],
                       selected: cart.billingEmployeeId == list[i].id,
+                      isOwner: owner.isOwner(list[i]),
                     ),
                   ),
                 ),
@@ -236,17 +241,28 @@ class _ResumeCard extends ConsumerWidget {
 /// Tap feedback is immediate (ink + selection haptic) and navigation
 /// is never delayed by the animation system.
 class _EmployeeRow extends ConsumerWidget {
-  const _EmployeeRow({required this.employee, required this.selected});
+  const _EmployeeRow({
+    required this.employee,
+    required this.selected,
+    this.isOwner = false,
+  });
 
   final Employee employee;
   final bool selected;
+
+  /// The studio owner: filled with the studio colour and crowned.
+  final bool isOwner;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final ink = isOwner ? scheme.onPrimary : scheme.onSurface;
+    final soft = isOwner
+        ? scheme.onPrimary.withValues(alpha: 0.8)
+        : scheme.onSurfaceVariant;
     return Material(
-      color: scheme.surface,
+      color: isOwner ? scheme.primary : scheme.surface,
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -261,7 +277,11 @@ class _EmployeeRow extends ConsumerWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected ? scheme.primary : scheme.outline,
+              color: isOwner
+                  ? scheme.primary
+                  : selected
+                      ? scheme.primary
+                      : scheme.outline,
               width: 1,
             ),
           ),
@@ -271,14 +291,14 @@ class _EmployeeRow extends ConsumerWidget {
                 duration: Motion.durationOf(context, Motion.fast),
                 curve: Motion.curve,
                 width: selected ? 3 : 0,
-                color: scheme.primary,
+                color: isOwner ? scheme.onPrimary : scheme.primary,
               ),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
                     children: [
-                      _Avatar(employee: employee, size: 48),
+                      _Avatar(employee: employee, size: 48, isOwner: isOwner),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
@@ -288,17 +308,19 @@ class _EmployeeRow extends ConsumerWidget {
                             Text(
                               employee.name,
                               style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
+                                fontWeight:
+                                    isOwner ? FontWeight.w800 : FontWeight.w600,
+                                color: ink,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            if (employee.role.isNotEmpty) ...[
+                            if (isOwner || employee.role.isNotEmpty) ...[
                               const SizedBox(height: 2),
                               Text(
-                                employee.role,
+                                isOwner ? 'Owner' : employee.role,
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
+                                  color: soft,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -310,10 +332,10 @@ class _EmployeeRow extends ConsumerWidget {
                       const SizedBox(width: 8),
                       if (selected)
                         Icon(Icons.check_circle,
-                            color: scheme.primary, size: 22)
+                            color: isOwner ? scheme.onPrimary : scheme.primary,
+                            size: 22)
                       else
-                        Icon(Icons.chevron_right,
-                            color: scheme.onSurfaceVariant, size: 22),
+                        Icon(Icons.chevron_right, color: soft, size: 22),
                     ],
                   ),
                 ),
@@ -327,17 +349,27 @@ class _EmployeeRow extends ConsumerWidget {
 }
 
 class _EmployeeCard extends ConsumerWidget {
-  const _EmployeeCard({required this.employee, required this.selected});
+  const _EmployeeCard({
+    required this.employee,
+    required this.selected,
+    this.isOwner = false,
+  });
 
   final Employee employee;
   final bool selected;
+  final bool isOwner;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final ink = isOwner ? scheme.onPrimary : null;
     return Material(
-      color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+      color: isOwner
+          ? scheme.primary
+          : selected
+              ? scheme.primaryContainer
+              : scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         key: ValueKey('employee_card_${employee.id}'),
@@ -351,7 +383,11 @@ class _EmployeeCard extends ConsumerWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected ? scheme.primary : scheme.outline,
+              color: isOwner
+                  ? (selected ? scheme.onPrimary : scheme.primary)
+                  : selected
+                      ? scheme.primary
+                      : scheme.outline,
               width: selected ? 2 : 1,
             ),
           ),
@@ -359,26 +395,35 @@ class _EmployeeCard extends ConsumerWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _Avatar(employee: employee, size: 52),
+              _Avatar(employee: employee, size: 52, isOwner: isOwner),
               const SizedBox(height: 10),
               Text(
                 employee.name,
-                style: theme.textTheme.titleMedium,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: ink,
+                  fontWeight: isOwner ? FontWeight.w800 : null,
+                ),
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-              if (employee.role.isNotEmpty)
+              if (isOwner || employee.role.isNotEmpty)
                 Text(
-                  employee.role,
-                  style: theme.textTheme.bodySmall,
+                  isOwner ? 'Owner' : employee.role,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: isOwner
+                        ? scheme.onPrimary.withValues(alpha: 0.8)
+                        : null,
+                  ),
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               if (selected) ...[
                 const SizedBox(height: 6),
-                Icon(Icons.check_circle, color: scheme.primary, size: 20),
+                Icon(Icons.check_circle,
+                    color: isOwner ? scheme.onPrimary : scheme.primary,
+                    size: 20),
               ],
             ],
           ),
@@ -391,13 +436,55 @@ class _EmployeeCard extends ConsumerWidget {
 /// Employee avatar: the stored photo when one exists on disk, otherwise
 /// initials on the accent-tinted disc. Never a stock image.
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.employee, required this.size});
+  const _Avatar({
+    required this.employee,
+    required this.size,
+    this.isOwner = false,
+  });
 
   final Employee employee;
   final double size;
 
+  /// Adds a small crown on the avatar's corner.
+  final bool isOwner;
+
   @override
   Widget build(BuildContext context) {
+    final face = _face(context);
+    if (!isOwner) return face;
+    final scheme = Theme.of(context).colorScheme;
+    final badge = size * 0.42;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          face,
+          Positioned(
+            right: -2,
+            bottom: -2,
+            child: Container(
+              width: badge,
+              height: badge,
+              decoration: BoxDecoration(
+                color: scheme.onPrimary,
+                shape: BoxShape.circle,
+                border: Border.all(color: scheme.primary, width: 2),
+              ),
+              child: Icon(
+                Icons.workspace_premium_rounded,
+                size: badge * 0.66,
+                color: scheme.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _face(BuildContext context) {
     final path = employee.photoPath;
     if (path != null && path.isNotEmpty && File(path).existsSync()) {
       return ClipOval(
@@ -470,11 +557,26 @@ class _NoEmployees extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             if (isOwner)
-              FilledButton.icon(
-                key: const ValueKey('add_employees_button'),
-                onPressed: () => context.go('/employees'),
-                icon: const Icon(Icons.person_add_outlined),
-                label: Text('Add ${terms.staffPluralLower}'),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  FilledButton.icon(
+                    key: const ValueKey('add_employees_button'),
+                    onPressed: () => context.go('/employees'),
+                    icon: const Icon(Icons.person_add_outlined),
+                    label: Text('Add ${terms.staffPluralLower}'),
+                  ),
+                  // Owners who do the work themselves can start right away.
+                  if (!ref.watch(ownerProvider).worksAsStaff)
+                    OutlinedButton.icon(
+                      key: const ValueKey('owner_works_button'),
+                      onPressed: () => updateOwner(ref, worksAsStaff: true),
+                      icon: const Icon(Icons.workspace_premium_rounded),
+                      label: const Text('I do the work myself'),
+                    ),
+                ],
               ),
           ],
         ),

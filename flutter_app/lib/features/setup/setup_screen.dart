@@ -6,8 +6,8 @@ import '../../app/state.dart';
 import '../../branding/brand_logo.dart';
 import '../../branding/studio_branding.dart';
 import '../../core/breakpoints.dart';
-import '../../core/money.dart' show newDraftId;
 import '../../core/motion.dart';
+import '../../data/owner_service.dart';
 import '../../data/providers.dart';
 import '../../data/repositories_impl.dart';
 import '../../domain/models.dart';
@@ -49,6 +49,10 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   bool _saving = false;
   bool _hasExistingData = false;
   StartingData _starting = StartingData.starterMenu;
+
+  /// Whether the owner also does services (and so bills as one of the
+  /// team). Many owners don't, so it starts off.
+  bool _ownerWorks = false;
 
   late final TextEditingController _name;
   late final TextEditingController _tagline;
@@ -201,20 +205,24 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         case StartingData.keepExisting:
           break;
       }
-      final firstStaff = _firstStaff.text.trim();
-      if (firstStaff.isNotEmpty) {
-        await ref.read(employeeRepositoryProvider).upsert(
-              Employee(
-                id: 'emp_${newDraftId().substring('draft-'.length)}',
-                name: firstStaff,
-                role: 'Owner',
-                joiningDate: DateTime.now(),
-              ),
-            );
+      // Whoever sets the studio up is its owner. They join the team only
+      // if they also do services.
+      final ownerName = _firstStaff.text.trim();
+      var owner = OwnerProfile(name: ownerName, configured: true);
+      if (_ownerWorks) {
+        final record = Employee(
+          id: newOwnerEmployeeId(),
+          name: owner.displayName,
+          role: OwnerProfile.ownerRole,
+          joiningDate: DateTime.now(),
+        );
+        await ref.read(employeeRepositoryProvider).upsert(record);
+        owner = owner.copyWith(employeeId: record.id, worksAsStaff: true);
       }
-      await ref.read(studioConfigRepositoryProvider).save(branding);
+      final saved = branding.copyWith(owner: owner);
+      await ref.read(studioConfigRepositoryProvider).save(saved);
       if (!mounted) return;
-      ref.read(brandingProvider.notifier).state = branding;
+      ref.read(brandingProvider.notifier).state = saved;
       ref.read(setupRequiredProvider.notifier).state = false;
       await reloadStudioData(ref);
       if (!mounted) return;
@@ -607,27 +615,46 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           selected: _starting == StartingData.empty,
           onTap: () => setState(() => _starting = StartingData.empty),
         ),
-        if (_starting != StartingData.demo) ...[
-          const SizedBox(height: 18),
-          Text('Who bills first?', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 4),
-          Text(
-            'Every bill records who made it. Add yourself now, or add your '
-            '${terms.staffPluralLower} later.',
-            style: theme.textTheme.bodySmall,
+        const SizedBox(height: 22),
+        Row(
+          children: [
+            Icon(Icons.workspace_premium_rounded,
+                color: theme.colorScheme.primary, size: 22),
+            const SizedBox(width: 8),
+            Text("You're the owner", style: theme.textTheme.titleMedium),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'The owner has full access: prices, ${terms.staffPluralLower}, '
+          'salaries and settings.',
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          key: const ValueKey('setup_owner_name'),
+          controller: _firstStaff,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Your name',
+            prefixIcon: Icon(Icons.person_outline_rounded),
           ),
-          const SizedBox(height: 10),
-          TextField(
-            key: const ValueKey('setup_first_staff'),
-            controller: _firstStaff,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              labelText: 'Your name (optional)',
-              prefixIcon: const Icon(Icons.person_outline_rounded),
-              helperText: 'Added as the first ${terms.staffLower}.',
-            ),
+        ),
+        const SizedBox(height: 6),
+        SwitchListTile(
+          key: const ValueKey('setup_owner_works'),
+          contentPadding: EdgeInsets.zero,
+          value: _ownerWorks,
+          onChanged: (v) => setState(() => _ownerWorks = v),
+          title: Text('I also work as ${terms.aStaff}'),
+          subtitle: Text(
+            _ownerWorks
+                ? "You'll appear first in Who's billing, and bills can "
+                    'record you as the one who did the work.'
+                : 'Leave off if you only run the studio. You can change '
+                    'this later in Settings.',
           ),
-        ],
+        ),
       ],
     );
   }

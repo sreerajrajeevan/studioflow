@@ -5,6 +5,7 @@ import '../../app/state.dart';
 import '../../core/format.dart';
 import '../../core/money.dart';
 import '../../core/price_parse.dart';
+import '../../data/owner_service.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../shared/sample_badge.dart';
@@ -35,7 +36,13 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
     final theme = Theme.of(context);
     final employees = ref.watch(employeesAdminProvider);
     final isOwner = ref.watch(roleProvider) == AppRole.owner;
-    final active = employees.where((e) => e.isActive).toList();
+    // The owner's own record (when they also do services) comes first.
+    final ownerId = ref.watch(brandingProvider).owner.employeeId ??
+        ref.watch(ownerProvider).employeeId;
+    final active = [
+      ...employees.where((e) => e.isActive && e.id == ownerId),
+      ...employees.where((e) => e.isActive && e.id != ownerId),
+    ];
     final inactive = employees.where((e) => !e.isActive).toList();
 
     return ListView(
@@ -67,7 +74,12 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
             child: Text('No ${termsOf(context).staffPluralLower} yet.'),
           ),
         for (final employee in active)
-          _EmployeeTile(employee: employee, isOwner: isOwner, onEdit: _openEditor),
+          _EmployeeTile(
+            employee: employee,
+            isOwner: isOwner,
+            isStudioOwner: employee.id == ownerId,
+            onEdit: _openEditor,
+          ),
         if (inactive.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
@@ -77,6 +89,7 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
             _EmployeeTile(
               employee: employee,
               isOwner: isOwner,
+              isStudioOwner: employee.id == ownerId,
               onEdit: _openEditor,
             ),
         ],
@@ -91,6 +104,10 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
     );
     if (saved == null) return;
     await ref.read(employeesAdminProvider.notifier).save(saved);
+    if (saved.id == ref.read(brandingProvider).owner.employeeId) {
+      // Keep the owner's name in step with their team record.
+      await updateOwner(ref, name: saved.name);
+    }
     // Billing's staff picker reads the same repository — refresh it.
     ref.invalidate(staffListProvider);
   }
@@ -101,26 +118,52 @@ class _EmployeeTile extends ConsumerWidget {
     required this.employee,
     required this.isOwner,
     required this.onEdit,
+    this.isStudioOwner = false,
   });
 
   final Employee employee;
+
+  /// Whether the person USING the app has owner rights.
   final bool isOwner;
+
+  /// Whether this record is the studio owner themself.
+  final bool isStudioOwner;
   final void Function(BuildContext, [Employee?]) onEdit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
     return Card(
       margin: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+      shape: isStudioOwner
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: scheme.primary, width: 1.6),
+            )
+          : null,
       child: ListTile(
+        key: ValueKey('team_${employee.id}'),
         leading: CircleAvatar(
-          child: Text(
-            employee.name.isEmpty ? '?' : employee.name[0].toUpperCase(),
-          ),
+          backgroundColor: isStudioOwner ? scheme.primary : null,
+          foregroundColor: isStudioOwner ? scheme.onPrimary : null,
+          child: isStudioOwner
+              ? const Icon(Icons.workspace_premium_rounded)
+              : Text(
+                  employee.name.isEmpty ? '?' : employee.name[0].toUpperCase(),
+                ),
         ),
-        title: Text(employee.name),
+        title: Text(
+          employee.name,
+          style: isStudioOwner
+              ? const TextStyle(fontWeight: FontWeight.w800)
+              : null,
+        ),
         subtitle: Text(
           [
-            if (employee.role.isNotEmpty) employee.role,
+            if (isStudioOwner)
+              'Owner'
+            else if (employee.role.isNotEmpty)
+              employee.role,
             if (employee.phone.isNotEmpty) employee.phone,
             if (isOwner)
               employee.salaryType == SalaryType.monthly
@@ -141,6 +184,11 @@ class _EmployeeTile extends ConsumerWidget {
                   Switch(
                     value: employee.isActive,
                     onChanged: (value) async {
+                      if (isStudioOwner) {
+                        // Same as Settings → Owner → "I also work as…".
+                        await updateOwner(ref, worksAsStaff: value);
+                        return;
+                      }
                       await ref
                           .read(employeesAdminProvider.notifier)
                           .setActive(employee.id, value);
