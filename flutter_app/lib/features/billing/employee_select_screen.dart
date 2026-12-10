@@ -9,6 +9,7 @@ import '../../branding/brand_logo.dart';
 import '../../core/breakpoints.dart';
 import '../../core/format.dart';
 import '../../core/motion.dart';
+import '../../core/motion_kit.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 import 'cart.dart';
@@ -80,26 +81,28 @@ class EmployeeSelectScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 22),
-              Text(
-                "Who's billing?",
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+              ...revealEach([
+                Text(
+                  "Who's billing?",
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Choose ${branding.terms.aStaff} to start.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                const SizedBox(height: 4),
+                Text(
+                  'Choose ${branding.terms.aStaff} to start.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
+              ]),
             ],
           ),
         ),
         if (hasResumable)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-            child: _ResumeCard(cart: cart),
+            child: Reveal(index: 2, child: _ResumeCard(cart: cart)),
           ),
         const SizedBox(height: 18),
         Expanded(
@@ -129,9 +132,16 @@ class EmployeeSelectScreen extends ConsumerWidget {
                   itemCount: list.length,
                   itemBuilder: (context, i) => Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: _EmployeeRow(
-                      employee: list[i],
-                      selected: cart.billingEmployeeId == list[i].id,
+                    child: Reveal(
+                      index: i,
+                      delay: Motion.stagger * 2,
+                      child: Pressable(
+                        scale: 0.97,
+                        child: _EmployeeRow(
+                          employee: list[i],
+                          selected: cart.billingEmployeeId == list[i].id,
+                        ),
+                      ),
                     ),
                   ),
                 );
@@ -145,9 +155,15 @@ class EmployeeSelectScreen extends ConsumerWidget {
                   mainAxisExtent: 168,
                 ),
                 itemCount: list.length,
-                itemBuilder: (context, i) => _EmployeeCard(
-                  employee: list[i],
-                  selected: cart.billingEmployeeId == list[i].id,
+                itemBuilder: (context, i) => Reveal(
+                  index: i,
+                  delay: Motion.stagger * 2,
+                  child: Pressable(
+                    child: _EmployeeCard(
+                      employee: list[i],
+                      selected: cart.billingEmployeeId == list[i].id,
+                    ),
+                  ),
                 ),
               );
             },
@@ -400,10 +416,8 @@ class _Avatar extends StatelessWidget {
   Widget _initials(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final parts = employee.name.trim().split(RegExp(r'\s+'));
-    final initials = parts
-        .take(2)
-        .map((p) => p.isEmpty ? '' : p[0].toUpperCase())
-        .join();
+    final initials =
+        parts.take(2).map((p) => p.isEmpty ? '' : p[0].toUpperCase()).join();
     return Container(
       width: size,
       height: size,

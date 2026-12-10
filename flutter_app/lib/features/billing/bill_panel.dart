@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/state.dart';
 import '../../core/format.dart';
 import '../../core/motion.dart';
+import '../../core/motion_kit.dart';
 import '../../core/price_parse.dart';
 import 'cart.dart';
 import '../../data/providers.dart';
@@ -52,28 +53,43 @@ class BillPanel extends ConsumerWidget {
                   separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final line = cart.lines[index];
-                    return _BillLineRow(
-                      key:
-                          ValueKey('line_${line.serviceId}_${line.pricePaise}'),
-                      line: line,
-                      onIncrement: () {
-                        Motion.selectionHaptic();
-                        ref
-                            .read(cartProvider.notifier)
-                            .incrementLine(line.serviceId, line.pricePaise);
-                      },
-                      onDecrement: () {
-                        Motion.selectionHaptic();
-                        ref
-                            .read(cartProvider.notifier)
-                            .decrementLine(line.serviceId, line.pricePaise);
-                      },
-                      onRemove: () {
-                        Motion.selectionHaptic();
-                        ref
-                            .read(cartProvider.notifier)
-                            .removeLineAt(line.serviceId, line.pricePaise);
-                      },
+                    final id = '${line.serviceId}_${line.pricePaise}';
+                    void remove() {
+                      Motion.selectionHaptic();
+                      ref
+                          .read(cartProvider.notifier)
+                          .removeLineAt(line.serviceId, line.pricePaise);
+                    }
+
+                    // Rows deal in one after another when the bill opens
+                    // (and a new line slides in on its own); swipe a row
+                    // left to remove it.
+                    return Reveal(
+                      key: ValueKey('reveal_line_$id'),
+                      index: index,
+                      child: Dismissible(
+                        key: ValueKey('swipe_line_$id'),
+                        direction: DismissDirection.endToStart,
+                        onDismissed: (_) => remove(),
+                        background: const _SwipeToRemoveBackground(),
+                        child: _BillLineRow(
+                          key: ValueKey('line_$id'),
+                          line: line,
+                          onIncrement: () {
+                            Motion.selectionHaptic();
+                            ref
+                                .read(cartProvider.notifier)
+                                .incrementLine(line.serviceId, line.pricePaise);
+                          },
+                          onDecrement: () {
+                            Motion.selectionHaptic();
+                            ref
+                                .read(cartProvider.notifier)
+                                .decrementLine(line.serviceId, line.pricePaise);
+                          },
+                          onRemove: remove,
+                        ),
+                      ),
                     );
                   },
                 ),
@@ -115,12 +131,17 @@ class BillPanel extends ConsumerWidget {
                       style: theme.textTheme.bodyMedium,
                     ),
                   ),
-                  Text(
-                    inr(cart.totalPaise),
-                    key: const ValueKey('bill_total'),
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w700,
+                  // Items thrown from the catalogue land here.
+                  CartFlightTarget(
+                    child: RollingText(
+                      inr(cart.totalPaise),
+                      value: cart.totalPaise,
+                      textKey: const ValueKey('bill_total'),
+                      alignment: Alignment.centerRight,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -142,11 +163,13 @@ class BillPanel extends ConsumerWidget {
                 ),
               ],
               const SizedBox(height: 12),
-              FilledButton(
-                key: const ValueKey('checkout_button'),
-                onPressed:
-                    cart.isEmpty ? null : () => context.push('/checkout'),
-                child: const Text('Checkout'),
+              CtaEntrance(
+                child: FilledButton(
+                  key: const ValueKey('checkout_button'),
+                  onPressed:
+                      cart.isEmpty ? null : () => context.push('/checkout'),
+                  child: const Text('Checkout'),
+                ),
               ),
               const SizedBox(height: 6),
               Text(
@@ -218,6 +241,38 @@ class _EmptyBill extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Revealed under a bill row as it is swiped left: the row is removed.
+class _SwipeToRemoveBackground extends StatelessWidget {
+  const _SwipeToRemoveBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 20),
+      decoration: BoxDecoration(
+        color: scheme.error,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Remove',
+            style: TextStyle(
+              color: scheme.onError,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(Icons.delete_outline_rounded, color: scheme.onError),
+        ],
       ),
     );
   }
@@ -328,8 +383,9 @@ class _BillLineRow extends ConsumerWidget {
           ),
           SizedBox(
             width: 34,
-            child: Text(
+            child: RollingText(
               '${line.quantity}',
+              value: line.quantity,
               semanticsLabel: 'Quantity ${line.quantity}',
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium,
@@ -344,8 +400,10 @@ class _BillLineRow extends ConsumerWidget {
           const SizedBox(width: 8),
           SizedBox(
             width: 76,
-            child: Text(
+            child: RollingText(
               inr(line.totalPaise),
+              value: line.totalPaise,
+              alignment: Alignment.centerRight,
               textAlign: TextAlign.right,
               style: theme.textTheme.titleMedium,
             ),
@@ -418,88 +476,93 @@ class BillSummaryBar extends ConsumerWidget {
     final cart = ref.watch(cartProvider);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Material(
-      color: scheme.surface,
-      elevation: 0,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: scheme.outline)),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-        child: SafeArea(
-          top: false,
-          child: Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  label: cart.isEmpty
-                      ? 'Bill is empty'
-                      : 'View bill, ${cart.itemCount} items, total ${inr(cart.totalPaise)}',
-                  child: InkWell(
-                    key: const ValueKey('view_bill_button'),
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: cart.isEmpty ? null : () => _showPanel(context),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  cart.isEmpty
-                                      ? 'No items yet'
-                                      : '${cart.itemCount} item${cart.itemCount == 1 ? '' : 's'}',
-                                  style: theme.textTheme.bodySmall,
-                                ),
-                                if (!cart.isEmpty) ...[
+    // The bar arrives last, sliding up and filling with colour.
+    return CtaEntrance(
+      child: Material(
+        color: scheme.surface,
+        elevation: 0,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: scheme.outline)),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          child: SafeArea(
+            top: false,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    label: cart.isEmpty
+                        ? 'Bill is empty'
+                        : 'View bill, ${cart.itemCount} items, total ${inr(cart.totalPaise)}',
+                    child: InkWell(
+                      key: const ValueKey('view_bill_button'),
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: cart.isEmpty ? null : () => _showPanel(context),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
                                   Text(
-                                    '  ·  View Bill',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: scheme.primary,
-                                      fontWeight: FontWeight.w700,
+                                    cart.isEmpty
+                                        ? 'No items yet'
+                                        : '${cart.itemCount} item${cart.itemCount == 1 ? '' : 's'}',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                  if (!cart.isEmpty) ...[
+                                    Text(
+                                      '  ·  View Bill',
+                                      style:
+                                          theme.textTheme.bodySmall?.copyWith(
+                                        color: scheme.primary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
-                                  ),
-                                  Icon(
-                                    Icons.keyboard_arrow_up,
-                                    size: 16,
-                                    color: scheme.primary,
-                                  ),
+                                    Icon(
+                                      Icons.keyboard_arrow_up,
+                                      size: 16,
+                                      color: scheme.primary,
+                                    ),
+                                  ],
                                 ],
-                              ],
-                            ),
-                          ),
-                          AnimatedSwitcher(
-                            duration: Motion.durationOf(context, Motion.fast),
-                            child: Text(
-                              inr(cart.totalPaise),
-                              key: ValueKey(cart.totalPaise),
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                color: scheme.primary,
-                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                          ),
-                        ],
+                            // Items thrown from the catalogue land here.
+                            CartFlightTarget(
+                              child: RollingText(
+                                inr(cart.totalPaise),
+                                value: cart.totalPaise,
+                                alignment: Alignment.centerLeft,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  color: scheme.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              FilledButton(
-                key: const ValueKey('checkout_button'),
-                onPressed:
-                    cart.isEmpty ? null : () => context.push('/checkout'),
-                child: const Text('Checkout'),
-              ),
-            ],
+                const SizedBox(width: 12),
+                FilledButton(
+                  key: const ValueKey('checkout_button'),
+                  onPressed:
+                      cart.isEmpty ? null : () => context.push('/checkout'),
+                  child: const Text('Checkout'),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/state.dart';
 import '../../branding/studio_branding.dart';
+import '../../core/motion_kit.dart';
 import '../../core/phone_validation.dart';
 import 'cart.dart';
 
@@ -21,8 +22,7 @@ class CustomerDetailsScreen extends ConsumerStatefulWidget {
       _CustomerDetailsScreenState();
 }
 
-class _CustomerDetailsScreenState
-    extends ConsumerState<CustomerDetailsScreen> {
+class _CustomerDetailsScreenState extends ConsumerState<CustomerDetailsScreen> {
   late final TextEditingController _name;
   late final TextEditingController _phone;
   late final TextEditingController _notes;
@@ -99,7 +99,8 @@ class _CustomerDetailsScreenState
         child: ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
-          children: [
+          // The form deals in field by field.
+          children: revealEach([
             Row(
               children: [
                 IconButton(
@@ -195,7 +196,7 @@ class _CustomerDetailsScreenState
               onPressed: () => context.go('/billing'),
               child: const Text('Back'),
             ),
-          ],
+          ]),
         ),
       ),
     );

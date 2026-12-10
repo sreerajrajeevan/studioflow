@@ -208,7 +208,7 @@ class ThemeConfig {
           minimumSize: const Size(48, 52),
           padding: const EdgeInsets.symmetric(horizontal: 22),
           shape: controlShape,
-          textStyle: const TextStyle(
+          textStyle: text.labelLarge?.copyWith(
             fontSize: 15.5,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.1,
@@ -229,14 +229,14 @@ class ThemeConfig {
           foregroundColor: scheme.onSurface,
           side: BorderSide(color: scheme.outline),
           shape: controlShape,
-          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+          textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           minimumSize: const Size(48, 44),
           shape: controlShape,
-          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+          textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -252,7 +252,7 @@ class ThemeConfig {
           selectedBackgroundColor: scheme.primaryContainer,
           selectedForegroundColor: scheme.onPrimaryContainer,
           shape: controlShape,
-          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+          textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
       chipTheme: base.chipTheme.copyWith(
@@ -263,11 +263,11 @@ class ThemeConfig {
         showCheckmark: false,
         shape: const StadiumBorder(),
         side: BorderSide(color: scheme.outline),
-        labelStyle: TextStyle(
+        labelStyle: text.labelLarge?.copyWith(
           color: scheme.onSurface,
           fontWeight: FontWeight.w500,
         ),
-        secondaryLabelStyle: TextStyle(
+        secondaryLabelStyle: text.labelLarge?.copyWith(
           color: scheme.onPrimary,
           fontWeight: FontWeight.w600,
         ),

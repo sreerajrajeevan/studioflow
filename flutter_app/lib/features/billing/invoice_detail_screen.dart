@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../app/state.dart';
 import '../../core/format.dart';
+import '../../core/motion_kit.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 import 'invoice_document.dart';
@@ -60,8 +61,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
     }
   }
 
-  String get _actor =>
-      ref.read(actorProvider);
+  String get _actor => ref.read(actorProvider);
 
   @override
   Widget build(BuildContext context) {
@@ -90,19 +90,22 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-                child: FilledButton.icon(
-                  key: const ValueKey('new_bill_button'),
-                  onPressed: () {
-                    // Flow rule (Task 5.1): after a bill, return to
-                    // employee selection for the next customer. The
-                    // cart was already cleared at finalization.
-                    final router = GoRouter.of(context);
-                    final nav = Navigator.of(context);
-                    if (nav.canPop()) nav.pop();
-                    router.go('/billing');
-                  },
-                  icon: const Icon(Icons.add),
-                  label: const Text('New Bill'),
+                child: CtaEntrance(
+                  delay: const Duration(milliseconds: 320),
+                  child: FilledButton.icon(
+                    key: const ValueKey('new_bill_button'),
+                    onPressed: () {
+                      // Flow rule (Task 5.1): after a bill, return to
+                      // employee selection for the next customer. The
+                      // cart was already cleared at finalization.
+                      final router = GoRouter.of(context);
+                      final nav = Navigator.of(context);
+                      if (nav.canPop()) nav.pop();
+                      router.go('/billing');
+                    },
+                    icon: const Icon(Icons.add),
+                    label: const Text('New Bill'),
+                  ),
                 ),
               ),
             ),
@@ -115,7 +118,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                     constraints: const BoxConstraints(maxWidth: 720),
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                      children: [
+                      children: revealEach([
                         _ReceiptCard(bill: bill!),
                         const SizedBox(height: 16),
                         _PaymentsCard(
@@ -125,9 +128,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                                 .read(billingRepositoryProvider)
                                 .confirmPayment(bill.id, payment.id,
                                     actor: _actor);
-                            ref
-                                .read(billingHistoryProvider.notifier)
-                                .refresh();
+                            ref.read(billingHistoryProvider.notifier).refresh();
                             await _load();
                           },
                         ),
@@ -141,8 +142,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                                 color: theme.colorScheme.error),
                             label: Text(
                               'Void this invoice',
-                              style:
-                                  TextStyle(color: theme.colorScheme.error),
+                              style: TextStyle(color: theme.colorScheme.error),
                             ),
                           ),
                         ],
@@ -154,22 +154,21 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                           ),
                         ],
                         const SizedBox(height: 20),
-                        Text('Audit trail',
-                            style: theme.textTheme.titleMedium),
+                        Text('Audit trail', style: theme.textTheme.titleMedium),
                         const SizedBox(height: 6),
                         for (final event in _audit)
                           ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.fact_check_outlined,
-                                size: 20),
+                            leading:
+                                const Icon(Icons.fact_check_outlined, size: 20),
                             title: Text('${event.type} · ${event.actor}'),
                             subtitle: Text(
                               '${formatInvoiceDateTime(event.createdAt)}'
                               '${event.detail.isEmpty ? '' : ' · ${event.detail}'}',
                             ),
                           ),
-                      ],
+                      ]),
                     ),
                   ),
                 ),
@@ -420,8 +419,7 @@ class _PaymentsCard extends StatelessWidget {
             Text('Payments', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             if (bill.payments.isEmpty)
-              Text('No payments recorded.',
-                  style: theme.textTheme.bodyMedium),
+              Text('No payments recorded.', style: theme.textTheme.bodyMedium),
             for (final payment in bill.payments)
               ListTile(
                 contentPadding: EdgeInsets.zero,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
+import '../../core/motion_kit.dart';
 import '../../core/theme.dart';
 import '../../domain/models.dart';
 import '../billing/invoice_detail_screen.dart';
@@ -53,9 +54,8 @@ class RevenueBars extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     if (days.isEmpty) return SizedBox(height: height);
-    final max = days
-        .map((d) => d.amountPaise)
-        .fold<int>(0, (a, b) => a > b ? a : b);
+    final max =
+        days.map((d) => d.amountPaise).fold<int>(0, (a, b) => a > b ? a : b);
     final today = DateTime.now();
     final many = days.length > 14;
     const labelHeight = 20.0;
@@ -75,16 +75,20 @@ class RevenueBars extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Container(
-                        height: max == 0
-                            ? 4
-                            : (days[i].amountPaise / max * barArea)
-                                .clamp(4.0, barArea),
-                        decoration: BoxDecoration(
-                          color: _isSameDay(days[i].day, today)
-                              ? scheme.primary
-                              : scheme.primary.withValues(alpha: 0.35),
-                          borderRadius: BorderRadius.circular(many ? 3 : 8),
+                      // Bars rise from the baseline, left to right.
+                      GrowIn(
+                        index: i,
+                        builder: (context, grow) => Container(
+                          height: max == 0
+                              ? 4
+                              : (days[i].amountPaise / max * barArea * grow)
+                                  .clamp(4.0, barArea),
+                          decoration: BoxDecoration(
+                            color: _isSameDay(days[i].day, today)
+                                ? scheme.primary
+                                : scheme.primary.withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(many ? 3 : 8),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -175,11 +179,16 @@ class RankedBars extends StatelessWidget {
               Expanded(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: max == 0 ? 0 : shown[i].amountPaise / max,
-                    minHeight: 8,
-                    backgroundColor: scheme.surfaceContainerHighest,
-                    color: scheme.primary,
+                  // Tracks fill in, one after another.
+                  child: GrowIn(
+                    index: i,
+                    fraction: max == 0 ? 0 : shown[i].amountPaise / max,
+                    builder: (context, value) => LinearProgressIndicator(
+                      value: value,
+                      minHeight: 8,
+                      backgroundColor: scheme.surfaceContainerHighest,
+                      color: scheme.primary,
+                    ),
                   ),
                 ),
               ),
@@ -322,13 +331,11 @@ class RecentBillTile extends StatelessWidget {
           billStatusPill(context, bill),
         ],
       ),
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => InvoiceDetailScreen(billId: bill.id),
-          ),
-        );
-      },
+      // The row grows into the invoice (and shrinks back on close).
+      onTap: () => openFromCard<void>(
+        context,
+        builder: (_) => InvoiceDetailScreen(billId: bill.id),
+      ),
     );
   }
 }

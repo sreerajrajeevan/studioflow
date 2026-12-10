@@ -5,6 +5,7 @@ import '../branding/brand_logo.dart';
 import '../branding/studio_branding.dart';
 import '../core/breakpoints.dart';
 import '../core/motion.dart';
+import '../core/motion_kit.dart';
 import '../core/theme.dart';
 import 'app_scaffold.dart';
 import 'state.dart';
@@ -228,23 +229,29 @@ class AppShell extends ConsumerWidget {
                     builder: (context, constraints) {
                       final columns = constraints.maxWidth >= 520 ? 5 : 3;
                       const spacing = 10.0;
-                      final width = (constraints.maxWidth -
-                              spacing * (columns - 1)) /
-                          columns;
+                      final width =
+                          (constraints.maxWidth - spacing * (columns - 1)) /
+                              columns;
                       return Wrap(
                         spacing: spacing,
                         runSpacing: spacing,
                         children: [
-                          for (final d in moreDests)
+                          for (final (i, d) in moreDests.indexed)
                             SizedBox(
                               width: width,
-                              child: _MoreTile(
-                                destination: d,
-                                selected: _matches(d, location),
-                                onTap: () {
-                                  Navigator.of(sheetContext).pop();
-                                  context.go(d.location);
-                                },
+                              // Tiles deal in as the sheet rises.
+                              child: Reveal(
+                                index: i,
+                                child: Pressable(
+                                  child: _MoreTile(
+                                    destination: d,
+                                    selected: _matches(d, location),
+                                    onTap: () {
+                                      Navigator.of(sheetContext).pop();
+                                      context.go(d.location);
+                                    },
+                                  ),
+                                ),
                               ),
                             ),
                         ],
@@ -378,7 +385,8 @@ class _MoreTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.labelLarge?.copyWith(
-                  color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
+                  color:
+                      selected ? scheme.onPrimaryContainer : scheme.onSurface,
                 ),
               ),
             ],
@@ -579,9 +587,8 @@ class _SideNavItem extends StatelessWidget {
                   height: 48,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    color: selected
-                        ? scheme.primaryContainer
-                        : Colors.transparent,
+                    color:
+                        selected ? scheme.primaryContainer : Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
@@ -710,43 +717,47 @@ class _BarItem extends StatelessWidget {
         button: true,
         selected: selected,
         label: label,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
-                duration: duration,
-                curve: Motion.curve,
-                width: selected ? 54 : 40,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? scheme.primaryContainer
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(15),
+        child: Pressable(
+          scale: 0.9,
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: duration,
+                  curve: Motion.curve,
+                  width: selected ? 54 : 40,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color:
+                        selected ? scheme.primaryContainer : Colors.transparent,
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 22,
+                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
                 ),
-                child: Icon(
-                  icon,
-                  size: 22,
-                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                const SizedBox(height: 4),
+                AnimatedDefaultTextStyle(
+                  duration: duration,
+                  style: theme.textTheme.labelSmall!.copyWith(
+                    fontSize: 11.5,
+                    letterSpacing: 0,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color:
+                        selected ? scheme.onSurface : scheme.onSurfaceVariant,
+                  ),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              AnimatedDefaultTextStyle(
-                duration: duration,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
-                ),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

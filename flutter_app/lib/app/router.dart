@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../core/motion.dart';
 import '../features/advances/advances_screen.dart';
 import '../features/attendance/attendance_screen.dart';
 import '../features/billing/billing_screen.dart';
@@ -56,62 +57,63 @@ final routerProvider = Provider<GoRouter>((ref) {
           // section root; customer details and services are its steps.
           GoRoute(
             path: '/billing',
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: EmployeeSelectScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const EmployeeSelectScreen()),
           ),
           GoRoute(
             path: '/billing/customer',
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: CustomerDetailsScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const CustomerDetailsScreen()),
           ),
           GoRoute(
             path: '/billing/services',
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: BillingScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const BillingScreen()),
           ),
           GoRoute(
             path: '/dashboard',
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: DashboardScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const DashboardScreen()),
           ),
           GoRoute(
             path: '/attendance',
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: AttendanceScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const AttendanceScreen()),
           ),
           GoRoute(
             path: '/advances',
-            builder: (context, state) => const AdvancesScreen(),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const AdvancesScreen()),
           ),
           GoRoute(
             path: '/employees',
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: EmployeesScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const EmployeesScreen()),
           ),
           GoRoute(
             path: '/salary',
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: SalaryScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const SalaryScreen()),
           ),
           GoRoute(
             path: '/history',
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: HistoryScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const HistoryScreen()),
           ),
           GoRoute(
             path: '/reports',
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: ReportsScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const ReportsScreen()),
           ),
           GoRoute(
             path: '/services',
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: ServicesScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const ServicesScreen()),
           ),
           GoRoute(
             path: '/settings',
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: SettingsScreen()),
+            pageBuilder: (context, state) => fadeThroughPage(
+                key: state.pageKey, child: const SettingsScreen()),
           ),
         ],
       ),
