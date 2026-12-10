@@ -125,7 +125,17 @@ class GoogleAuthIntegrationTest extends IntegrationTestBase {
         assertThat(signIn.get("user").get("role").asText()).isEqualTo("STAFF");
         postJson("/api/v1/auth/refresh", null,
                 Map.of("refreshToken", signIn.get("refreshToken").asText()), 200);
-        getJson("/api/v1/employees", staffToken, 200);
+        // They see their own pay details ("My pay"), not anyone else's.
+        putJson("/api/v1/employees/emp_2", owner.token(), Map.of(
+                "name", "Vijay", "role", "Stylist", "salaryType", "MONTHLY", "salaryMinor", 2000000), 200);
+        JsonNode team = getJson("/api/v1/employees", staffToken, 200);
+        for (JsonNode e : team) {
+            if (e.get("id").asText().equals("emp_1")) {
+                assertThat(e.get("salaryMinor").asLong()).isEqualTo(2800000);
+            } else {
+                assertThat(e.has("salaryMinor")).isFalse();
+            }
+        }
         putJson("/api/v1/catalog/categories/nails", staffToken, Map.of("name", "Nails"), 403);
         postJson("/api/v1/employees/emp_1/invite", staffToken, null, 403);
 

@@ -28,6 +28,7 @@ dependencies:
   # Owner notifications (staff advances). Inactive unless the build is
   # given the studio's Firebase project — see docs/NOTIFICATIONS.md.
   firebase_core: '>=3.6.0 <8.0.0'
+  firebase_auth: '>=5.3.0 <8.0.0'
   firebase_messaging: '>=15.1.0 <20.0.0'
 
 dev_dependencies:

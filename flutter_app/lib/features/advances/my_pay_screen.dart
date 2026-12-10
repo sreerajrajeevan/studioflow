@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/state.dart';
 import '../../branding/advance_policy.dart';
@@ -9,6 +10,7 @@ import '../../core/motion_kit.dart';
 import '../../core/price_parse.dart';
 import '../../core/studio_time.dart';
 import '../../data/advance_service.dart';
+import '../../data/cloud/sync_controller.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../shared/sample_badge.dart';
@@ -103,6 +105,30 @@ class _MyPayScreenState extends ConsumerState<MyPayScreen> {
         return _content(context, staff, snapshot.data!);
       },
     );
+  }
+
+  Future<void> _signOut(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Sign out of this phone?'),
+        content: const Text('You can sign in again with Google any time.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(d).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(d).pop(true),
+            child: const Text('Sign out'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await ref.read(cloudProvider.notifier).signOut();
+    ref.read(setupRequiredProvider.notifier).state = true;
+    if (context.mounted) context.go('/setup');
   }
 
   Widget _content(BuildContext context, ActiveUser staff, _MyPayData data) {
@@ -261,6 +287,19 @@ class _MyPayScreenState extends ConsumerState<MyPayScreen> {
             trailing: AdvanceStatusPill(
               advance: e,
               reversed: reversedIds.contains(e.id),
+            ),
+          ),
+        // A team member's own phone: they can sign out here.
+        if (ref.watch(cloudProvider).account?.isStaff ?? false)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+            child: Center(
+              child: TextButton.icon(
+                key: const ValueKey('staff_sign_out'),
+                onPressed: () => _signOut(context),
+                icon: const Icon(Icons.logout_rounded),
+                label: const Text('Sign out of this phone'),
+              ),
             ),
           ),
       ],

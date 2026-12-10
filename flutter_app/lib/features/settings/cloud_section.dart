@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/cloud/cloud_api.dart';
+import '../../app/state.dart';
 import '../../data/cloud/cloud_store.dart';
+import '../../data/cloud/google_accounts.dart';
 import '../../data/cloud/sync_controller.dart';
+import '../../data/providers.dart';
 
 /// Settings → Cloud account: connect this device to the studio's account
 /// so bills get official invoice numbers and every device shares the same
@@ -48,6 +51,69 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
       context: context,
       builder: (_) => _AccountDialog(create: create, serverUrl: _server.text.trim()),
     );
+  }
+
+  bool _busy = false;
+
+  void _say(String m) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  /// The owner's way online: open their studio, or put this one online.
+  Future<void> _google() async {
+    if (!_validServer() || _busy) return;
+    final server = _server.text.trim();
+    final cloud = ref.read(cloudProvider.notifier);
+    setState(() => _busy = true);
+    try {
+      var outcome = await cloud.continueWithGoogle(serverUrl: server);
+      if (outcome == GoogleOutcome.noAccount && mounted) {
+        final studio = ref.read(brandingProvider).businessName;
+        final create = await showDialog<bool>(
+          context: context,
+          builder: (d) => AlertDialog(
+            title: Text('Put $studio online?'),
+            content: const Text(
+              'No studio is linked to this Google account yet. Create it '
+              'from this device? You’ll be its owner, and this device’s '
+              'menu, team and bills are uploaded.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(d).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                key: const ValueKey('cloud_google_create'),
+                onPressed: () => Navigator.of(d).pop(true),
+                child: const Text('Create studio'),
+              ),
+            ],
+          ),
+        );
+        if (create == true) {
+          outcome = await cloud.createStudioWithGoogle(serverUrl: server);
+        }
+      }
+      if (outcome == GoogleOutcome.signedIn && mounted) _say('Signed in.');
+    } on CloudApiException catch (e) {
+      _say(e.message);
+    } on GoogleSignInException catch (e) {
+      _say(e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _setCounter(bool on) async {
+    await ref.read(cloudStoreProvider).setCounterMode(on);
+    ref.read(counterModeProvider.notifier).state = on;
+    final pinLock = await ref.read(securityStoreProvider).isLockEnabled();
+    ref.read(lockEnabledProvider.notifier).state = on || pinLock;
+    // Whoever turned it on is the owner and stays in for now.
+    ref.read(unlockedProvider.notifier).state = true;
+    _say(on
+        ? 'Counter mode on. Lock the phone to hand it to the team.'
+        : 'Counter mode off.');
   }
 
   Future<void> _signOut() async {
@@ -104,21 +170,36 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
             ),
           ),
           const SizedBox(height: 12),
+          if (ref.watch(googleAccountsProvider).available) ...[
+            FilledButton.icon(
+              key: const ValueKey('cloud_google'),
+              onPressed: _busy ? null : _google,
+              icon: const Icon(Icons.account_circle_outlined),
+              label: const Text('Continue with Google'),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Team members join on their own phones with an invite from '
+              'the Team screen.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 4),
+          ],
           Wrap(
             spacing: 10,
             runSpacing: 10,
             children: [
-              FilledButton.icon(
+              TextButton.icon(
                 key: const ValueKey('cloud_create'),
                 onPressed: () => _openForm(create: true),
-                icon: const Icon(Icons.cloud_outlined),
-                label: const Text('Create account'),
+                icon: const Icon(Icons.alternate_email_rounded),
+                label: const Text('Create with email'),
               ),
-              OutlinedButton.icon(
+              TextButton.icon(
                 key: const ValueKey('cloud_sign_in'),
                 onPressed: () => _openForm(create: false),
                 icon: const Icon(Icons.login_rounded),
-                label: const Text('Sign in'),
+                label: const Text('Sign in with email'),
               ),
             ],
           ),
@@ -158,7 +239,12 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(account.email, style: theme.textTheme.titleSmall),
+                  Text(
+                    account.isStaff
+                        ? '${account.email} · ${account.ownerName}'
+                        : account.email,
+                    style: theme.textTheme.titleSmall,
+                  ),
                   Text(
                     status,
                     style: theme.textTheme.bodySmall?.copyWith(color: color),
@@ -180,6 +266,20 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
+        if (!account.isStaff) ...[
+          const SizedBox(height: 6),
+          SwitchListTile(
+            key: const ValueKey('counter_mode_switch'),
+            contentPadding: EdgeInsets.zero,
+            value: ref.watch(counterModeProvider),
+            onChanged: _setCounter,
+            title: const Text('Counter mode'),
+            subtitle: const Text(
+              'For the phone or tablet at the counter: anyone can bill, '
+              'owner screens need your Google account. No PINs.',
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         Wrap(
           spacing: 10,

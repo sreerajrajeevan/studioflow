@@ -51,6 +51,22 @@ Future<void> main() async {
     if (await container.read(securityStoreProvider).isLockEnabled()) {
       container.read(lockEnabledProvider.notifier).state = true;
     }
+    // Who this device belongs to, BEFORE the first screen: a team
+    // member's own phone opens as them, and the counter opens locked to
+    // owner screens.
+    final cloudStore = container.read(cloudStoreProvider);
+    final account = await cloudStore.account();
+    if (account != null && account.isStaff) {
+      container.read(roleProvider.notifier).state = AppRole.staff;
+      container.read(activeStaffProvider.notifier).state = ActiveUser(
+        employeeId: account.employeeId,
+        name: account.ownerName,
+      );
+      container.read(lockEnabledProvider.notifier).state = false;
+    } else if (account != null && await cloudStore.counterMode()) {
+      container.read(counterModeProvider.notifier).state = true;
+      container.read(lockEnabledProvider.notifier).state = true;
+    }
     final drafts = await container.read(draftStoreProvider).listDrafts();
     if (drafts.isNotEmpty) {
       container.read(cartProvider.notifier).restore(drafts.first);

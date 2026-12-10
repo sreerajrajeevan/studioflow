@@ -19,13 +19,25 @@ class CloudAccount {
     required this.studioId,
     required this.studioName,
     required this.ownerName,
+    this.role = 'OWNER',
+    this.employeeId = '',
   });
 
   final String serverUrl;
   final String email;
   final String studioId;
   final String studioName;
+
+  /// The signed-in person's name (the owner, or the team member).
   final String ownerName;
+
+  /// OWNER, or STAFF for a team member signed in on their own phone.
+  final String role;
+
+  /// For STAFF: their team record.
+  final String employeeId;
+
+  bool get isStaff => role == 'STAFF';
 
   Map<String, Object?> toJson() => {
         'serverUrl': serverUrl,
@@ -33,6 +45,8 @@ class CloudAccount {
         'studioId': studioId,
         'studioName': studioName,
         'ownerName': ownerName,
+        'role': role,
+        'employeeId': employeeId,
       };
 
   static CloudAccount? fromJson(Object? json) {
@@ -45,6 +59,8 @@ class CloudAccount {
       studioId: s('studioId'),
       studioName: s('studioName'),
       ownerName: s('ownerName'),
+      role: s('role') == 'STAFF' ? 'STAFF' : 'OWNER',
+      employeeId: s('employeeId'),
     );
   }
 }
@@ -93,6 +109,15 @@ class CloudStore {
     await _put(_deviceIdKey, id);
     return id;
   }
+
+  /// Counter mode: this device sits at the studio counter. Anyone can
+  /// bill; owner screens need the owner's Google account. Kept across
+  /// sign-outs (it describes the device, not the account).
+  static const _counterKey = 'device.counter';
+
+  Future<bool> counterMode() async => await _get(_counterKey) == 'on';
+
+  Future<void> setCounterMode(bool on) => _put(_counterKey, on ? 'on' : 'off');
 
   Future<bool> pushEnabled() async => await _get(_pushKey) == 'on';
 

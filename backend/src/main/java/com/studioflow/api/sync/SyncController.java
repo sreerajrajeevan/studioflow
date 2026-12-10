@@ -125,7 +125,7 @@ public class SyncController {
         List<EmployeeDto> emps = new ArrayList<>();
         for (var e : employeeRows) {
             if (e.changeSeq <= limitSeq) {
-                emps.add(EmployeeDto.of(e, user.isOwner()));
+                emps.add(EmployeeDto.of(e, user.isOwner() || e.clientId.equals(user.employeeId())));
                 cursor = Math.max(cursor, e.changeSeq);
             }
         }

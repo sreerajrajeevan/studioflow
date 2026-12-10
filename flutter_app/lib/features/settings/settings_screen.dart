@@ -10,6 +10,7 @@ import '../../data/providers.dart';
 import '../setup/data_actions.dart';
 import '../shared/studio_pickers.dart';
 import '../billing/invoice_document.dart' show isValidUpiId;
+import '../../data/cloud/sync_controller.dart';
 import 'backup_section.dart';
 import 'cloud_section.dart';
 import 'owner_section.dart';
@@ -647,11 +648,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         title: 'Cloud account',
         child: CloudSection(),
       ),
-      const _Section(
-        icon: Icons.admin_panel_settings_outlined,
-        title: 'Security',
-        child: SecuritySection(),
-      ),
+      // Signed in online: counter mode (Cloud account) replaces PINs.
+      if (ref.watch(cloudProvider).account == null ||
+          (ref.watch(lockEnabledProvider) && !ref.watch(counterModeProvider)))
+        const _Section(
+          icon: Icons.admin_panel_settings_outlined,
+          title: 'Security',
+          child: SecuritySection(),
+        ),
       _Section(
         icon: Icons.storage_outlined,
         title: 'Data',

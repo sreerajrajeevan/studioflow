@@ -53,6 +53,7 @@ class SyncService {
     required CloudStore store,
     required CloudApi api,
     this.deviceId,
+    this.owner = true,
   })  : _db = db,
         _store = store,
         _api = api;
@@ -64,6 +65,10 @@ class SyncService {
   /// This installation, sent with advances so the phone a request was
   /// made on isn't notified about it.
   final String? deviceId;
+
+  /// False on a team member's own phone: they can't change the studio,
+  /// menu or team, so only their bills, attendance and advances go up.
+  final bool owner;
 
   static String hashOf(Object payload) =>
       sha1.convert(utf8.encode(jsonEncode(payload))).toString();
@@ -91,27 +96,29 @@ class SyncService {
     }
 
     try {
-      // --- Push: studio profile ---
-      final studio = studioPayload(branding);
-      await pushIfChanged('studio', studio, () => _api.put('/studio', studio));
+      if (owner) {
+        // --- Push: studio profile ---
+        final studio = studioPayload(branding);
+        await pushIfChanged('studio', studio, () => _api.put('/studio', studio));
 
-      // --- Push: catalog ---
-      for (final c in await _db.select(_db.serviceCategories).get()) {
-        final payload = categoryPayload(c);
-        await pushIfChanged('cat:${c.id}', payload,
-            () => _api.put('/catalog/categories/${_seg(c.id)}', payload));
-      }
-      for (final s in await _db.select(_db.services).get()) {
-        final payload = servicePayload(s);
-        await pushIfChanged('svc:${s.id}', payload,
-            () => _api.put('/catalog/services/${_seg(s.id)}', payload));
-      }
+        // --- Push: catalog ---
+        for (final c in await _db.select(_db.serviceCategories).get()) {
+          final payload = categoryPayload(c);
+          await pushIfChanged('cat:${c.id}', payload,
+              () => _api.put('/catalog/categories/${_seg(c.id)}', payload));
+        }
+        for (final s in await _db.select(_db.services).get()) {
+          final payload = servicePayload(s);
+          await pushIfChanged('svc:${s.id}', payload,
+              () => _api.put('/catalog/services/${_seg(s.id)}', payload));
+        }
 
-      // --- Push: team ---
-      for (final e in await _db.select(_db.employees).get()) {
-        final payload = employeePayload(e);
-        await pushIfChanged('emp:${e.id}', payload,
-            () => _api.put('/employees/${_seg(e.id)}', payload));
+        // --- Push: team ---
+        for (final e in await _db.select(_db.employees).get()) {
+          final payload = employeePayload(e);
+          await pushIfChanged('emp:${e.id}', payload,
+              () => _api.put('/employees/${_seg(e.id)}', payload));
+        }
       }
 
       // --- Push: attendance (recent two months) ---
