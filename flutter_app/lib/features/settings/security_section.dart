@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/state.dart';
+import '../../data/owner_service.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../lock/pin_pad.dart';
@@ -127,7 +128,12 @@ class _SecuritySectionState extends ConsumerState<SecuritySection> {
     final theme = Theme.of(context);
     final enabled = ref.watch(lockEnabledProvider);
     final terms = ref.watch(termsProvider);
-    final team = ref.watch(employeesAdminProvider).where((e) => e.isActive).toList();
+    final owner = ref.watch(ownerProvider);
+    // The owner uses the owner PIN, so their team record gets no staff PIN.
+    final team = ref
+        .watch(employeesAdminProvider)
+        .where((e) => e.isActive && !owner.isOwner(e))
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

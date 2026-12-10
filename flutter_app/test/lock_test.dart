@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studioflow/app/state.dart';
+import 'package:studioflow/branding/studio_branding.dart';
 import 'package:studioflow/core/pin_hash.dart';
 import 'package:studioflow/data/database.dart';
 import 'package:studioflow/data/providers.dart';
@@ -120,6 +121,50 @@ void main() {
       await enterPin(tester, '2580');
       expect(container.read(roleProvider), AppRole.owner);
       expect(container.read(actorProvider), 'Owner');
+    });
+
+    testWidgets('the owner has their own card and is never a staff tile',
+        (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      await seedSampleDataIfEmpty(db);
+      final store = SecurityStore(db);
+      await store.setOwnerPin('2580');
+      await store.setStaffPin('emp_1', '1111');
+      await store.setStaffPin('emp_2', '1357');
+
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            lockEnabledProvider.overrideWith((ref) => true),
+            brandingProvider.overrideWith(
+              (ref) => genericStudioBranding.copyWith(
+                owner: const OwnerProfile(
+                  name: 'Arun Kumar',
+                  employeeId: 'emp_1',
+                  worksAsStaff: true,
+                  configured: true,
+                ),
+              ),
+            ),
+          ],
+          child: const StudioFlowApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('lock_owner')), findsOneWidget);
+      expect(find.text('Arun Kumar'), findsOneWidget);
+      expect(find.text('Studio owner'), findsOneWidget);
+      expect(find.byKey(const ValueKey('lock_staff_emp_1')), findsNothing);
+      expect(find.byKey(const ValueKey('lock_staff_emp_2')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('lock_owner')));
+      await tester.pumpAndSettle();
+      expect(find.text('Hi Arun'), findsOneWidget);
     });
   });
 }

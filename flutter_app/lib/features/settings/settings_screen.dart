@@ -12,6 +12,7 @@ import '../shared/studio_pickers.dart';
 import '../billing/invoice_document.dart' show isValidUpiId;
 import 'backup_section.dart';
 import 'cloud_section.dart';
+import 'owner_section.dart';
 import 'security_section.dart';
 
 /// Studio configuration. Every customisation the generic app offers lives
@@ -154,6 +155,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _prefix.text.trim().isEmpty ? 'INV' : _prefix.text.trim(),
       invoiceFooter: opt(_footer),
       logoAssetPath: logo,
+      // Saved straight away by their own screens; never roll them back
+      // to what they were when Settings opened.
+      owner: ref.read(brandingProvider).owner,
+      advancePolicy: ref.read(brandingProvider).advancePolicy,
     );
   }
 
@@ -631,6 +636,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ],
         ),
+      ),
+      const _Section(
+        icon: Icons.workspace_premium_outlined,
+        title: 'Owner',
+        child: OwnerSection(),
       ),
       const _Section(
         icon: Icons.cloud_outlined,

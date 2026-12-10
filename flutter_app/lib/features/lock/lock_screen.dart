@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/state.dart';
 import '../../branding/brand_logo.dart';
+import '../../data/owner_service.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 import 'pin_pad.dart';
@@ -66,7 +67,9 @@ class _LockScreenState extends ConsumerState<LockScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
           child: PinPad(
-            title: staff == null ? 'Owner PIN' : 'Hi ${staff.name.split(' ').first}',
+            title: staff == null
+                ? 'Hi ${ref.read(ownerProvider).name.split(' ').first}'
+                : 'Hi ${staff.name.split(' ').first}',
             subtitle: 'Enter your PIN',
             onSubmit: (pin) async {
               final error = await _check(() => staff == null
@@ -96,7 +99,11 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     final branding = ref.watch(brandingProvider);
     final terms = branding.terms;
     final team = ref.watch(staffListProvider).valueOrNull ?? const <Employee>[];
-    final unlockable = team.where((e) => _withPins.contains(e.id)).toList();
+    final owner = ref.watch(ownerProvider);
+    // The owner unlocks with the owner PIN, never as one of the team.
+    final unlockable = team
+        .where((e) => _withPins.contains(e.id) && !owner.isOwner(e))
+        .toList();
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
@@ -130,6 +137,12 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
+                OwnerUnlockCard(
+                  key: const ValueKey('lock_owner'),
+                  name: owner.name,
+                  onTap: () => _unlock(),
+                ),
+                const SizedBox(height: 16),
                 Wrap(
                   alignment: WrapAlignment.center,
                   spacing: 12,
@@ -142,13 +155,6 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                         subtitle: e.role.isEmpty ? terms.staff : e.role,
                         onTap: () => _unlock(staff: e),
                       ),
-                    _PersonTile(
-                      key: const ValueKey('lock_owner'),
-                      name: 'Owner',
-                      subtitle: 'Full access',
-                      icon: Icons.verified_user_outlined,
-                      onTap: () => _unlock(),
-                    ),
                   ],
                 ),
                 if (unlockable.isEmpty) ...[
@@ -175,13 +181,11 @@ class _PersonTile extends StatelessWidget {
     required this.name,
     required this.subtitle,
     required this.onTap,
-    this.icon,
   });
 
   final String name;
   final String subtitle;
   final VoidCallback onTap;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -206,15 +210,13 @@ class _PersonTile extends StatelessWidget {
                   radius: 28,
                   backgroundColor: scheme.primaryContainer,
                   foregroundColor: scheme.onPrimaryContainer,
-                  child: icon != null
-                      ? Icon(icon)
-                      : Text(
-                          initials,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 18,
-                          ),
-                        ),
+                  child: Text(
+                    initials,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 18,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -229,6 +231,71 @@ class _PersonTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall,
                 ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The owner's way in: full width, filled with the studio colour and
+/// marked with a crown so it never looks like one of the team.
+class OwnerUnlockCard extends StatelessWidget {
+  const OwnerUnlockCard({super.key, required this.name, required this.onTap});
+
+  final String name;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Semantics(
+      button: true,
+      label: '$name, owner. Unlock with the owner PIN.',
+      excludeSemantics: true,
+      child: Material(
+        color: scheme.primary,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 26,
+                  backgroundColor: scheme.onPrimary,
+                  foregroundColor: scheme.primary,
+                  child: const Icon(Icons.workspace_premium_rounded, size: 28),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: scheme.onPrimary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        'Studio owner',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onPrimary.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.lock_open_rounded, color: scheme.onPrimary),
               ],
             ),
           ),

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import 'advance_policy.dart';
 import 'business_type.dart';
+import 'owner_profile.dart';
 
 export 'advance_policy.dart';
 export 'business_type.dart';
+export 'owner_profile.dart';
 
 /// Sentinel [StudioBranding.logoAssetPath] value meaning "the embedded
 /// original D POISE logo" (see poise_logo_data.dart). Only the D POISE
@@ -66,6 +68,7 @@ class StudioBranding {
     this.phoneFormat = PhoneFormat.india,
     this.requireCustomerPhone = true,
     this.advancePolicy = AdvancePolicy.standard,
+    this.owner = const OwnerProfile(),
   });
 
   static const defaultTaxRatesBp = <int>[0, 500, 1200, 1800, 2800];
@@ -125,6 +128,9 @@ class StudioBranding {
   /// Rules for staff taking salary advances from "My pay".
   final AdvancePolicy advancePolicy;
 
+  /// Who owns the studio and whether they also do services.
+  final OwnerProfile owner;
+
   ThemePreference get themePreference => followSystemTheme
       ? ThemePreference.system
       : (dark ? ThemePreference.dark : ThemePreference.light);
@@ -165,6 +171,7 @@ class StudioBranding {
     PhoneFormat? phoneFormat,
     bool? requireCustomerPhone,
     AdvancePolicy? advancePolicy,
+    OwnerProfile? owner,
   }) {
     return StudioBranding(
       businessName: businessName ?? this.businessName,
@@ -200,6 +207,7 @@ class StudioBranding {
       phoneFormat: phoneFormat ?? this.phoneFormat,
       requireCustomerPhone: requireCustomerPhone ?? this.requireCustomerPhone,
       advancePolicy: advancePolicy ?? this.advancePolicy,
+      owner: owner ?? this.owner,
     );
   }
 
@@ -229,6 +237,7 @@ class StudioBranding {
         'phoneFormat': phoneFormat.name,
         'requireCustomerPhone': requireCustomerPhone,
         'advancePolicy': advancePolicy.toJson(),
+        if (owner.configured) 'owner': owner.toJson(),
       };
 
   /// Applies a stored preferences map (unknown/invalid values fall back
@@ -277,6 +286,7 @@ class StudioBranding {
       advancePolicy: json.containsKey('advancePolicy')
           ? AdvancePolicy.fromJson(json['advancePolicy'])
           : null,
+      owner: json['owner'] is Map ? OwnerProfile.fromJson(json['owner']) : null,
     );
   }
 }
