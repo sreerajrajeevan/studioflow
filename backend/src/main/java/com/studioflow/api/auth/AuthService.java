@@ -82,7 +82,10 @@ public class AuthService {
         String email = request.email().trim();
         rateLimiter.checkAllowed(email);
         UserAccount user = users.findByEmail(email).orElse(null);
-        boolean ok = passwords.matches(request.password(), user == null ? dummyHash : user.passwordHash);
+        // Google-only accounts have no password; compare against a dummy so
+        // timing looks the same.
+        String hash = user == null || user.passwordHash == null ? dummyHash : user.passwordHash;
+        boolean ok = passwords.matches(request.password(), hash) && user != null && user.passwordHash != null;
         if (user == null || !ok) {
             rateLimiter.recordFailure(email);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Email or password is incorrect.");
@@ -111,7 +114,14 @@ public class AuthService {
         stored.revokedAt = now;
         UserAccount user = users.findById(stored.userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Session expired. Sign in again."));
-        return tokens.ownerSession(user, studioName(user.studioId));
+        if (user.isStaff() && employees.findByStudioIdAndClientId(user.studioId, user.employeeClientId)
+                .filter(e -> e.active).isEmpty()) {
+            // Removed from the team: their phone is signed out.
+            refreshTokens.revokeAllForUser(user.id, now);
+            throw new ApiException(HttpStatus.UNAUTHORIZED,
+                    "You're no longer on this studio's team. Ask the owner for a new invite.");
+        }
+        return tokens.session(user, studioName(user.studioId));
     }
 
     @Transactional

@@ -1,5 +1,8 @@
 package com.studioflow.api.auth;
 
+import com.studioflow.api.auth.AuthDtos.GoogleRegisterRequest;
+import com.studioflow.api.auth.AuthDtos.GoogleSignInRequest;
+import com.studioflow.api.auth.AuthDtos.JoinRequest;
 import com.studioflow.api.auth.AuthDtos.LoginRequest;
 import com.studioflow.api.auth.AuthDtos.RefreshRequest;
 import com.studioflow.api.auth.AuthDtos.RegisterRequest;
@@ -18,9 +21,31 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService auth;
+    private final GoogleAuthService google;
 
-    public AuthController(AuthService auth) {
+    public AuthController(AuthService auth, GoogleAuthService google) {
         this.auth = auth;
+        this.google = google;
+    }
+
+    /** Signs in with Google (owner or team member). 404 = no account yet. */
+    @PostMapping("/google")
+    public TokenResponse google(@Valid @RequestBody GoogleSignInRequest request) {
+        return google.signIn(request.idToken());
+    }
+
+    /** Creates a studio owned by the Google account. */
+    @PostMapping("/google/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TokenResponse googleRegister(@Valid @RequestBody GoogleRegisterRequest request) {
+        return google.register(request.idToken(), request.studioName(), request.ownerName(),
+                request.profile());
+    }
+
+    /** A team member links their Google account with the owner's invite code. */
+    @PostMapping("/join")
+    public TokenResponse join(@Valid @RequestBody JoinRequest request) {
+        return google.join(request.idToken(), request.code());
     }
 
     @PostMapping("/register")

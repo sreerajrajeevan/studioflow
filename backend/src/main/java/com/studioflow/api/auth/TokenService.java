@@ -49,6 +49,19 @@ public class TokenService {
                 new SessionUser(user.id.toString(), user.name, "OWNER", user.studioId, studioName, null));
     }
 
+    /** The right session for a signed-in account (owner or team member). */
+    public TokenResponse session(UserAccount user, String studioName) {
+        if (!user.isStaff()) {
+            return ownerSession(user, studioName);
+        }
+        String access = encode(user.id.toString(), user.studioId, "STAFF", user.name,
+                user.employeeClientId, accessTtl);
+        String refresh = newRefreshToken(user.id);
+        return new TokenResponse(access, refresh, accessTtl.toSeconds(), "Bearer",
+                new SessionUser(user.id.toString(), user.name, "STAFF", user.studioId, studioName,
+                        user.employeeClientId));
+    }
+
     /** Staff session on a studio device, unlocked with the staff PIN. No refresh token. */
     public TokenResponse staffSession(UUID studioId, String studioName, String employeeClientId,
                                       String employeeName) {
