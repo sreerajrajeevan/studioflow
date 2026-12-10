@@ -8,6 +8,8 @@ import com.studioflow.api.catalog.CatalogController.ServiceDto;
 import com.studioflow.api.catalog.ServiceCategoryRepository;
 import com.studioflow.api.catalog.ServiceItemRepository;
 import com.studioflow.api.common.CurrentUser;
+import com.studioflow.api.payroll.AdvanceController.AdvanceDto;
+import com.studioflow.api.payroll.SalaryAdvanceRepository;
 import com.studioflow.api.studio.StudioController.StudioDto;
 import com.studioflow.api.studio.StudioRepository;
 import com.studioflow.api.team.AttendanceController.AttendanceDto;
@@ -46,7 +48,8 @@ public class SyncController {
             List<ServiceDto> services,
             List<EmployeeDto> employees,
             List<AttendanceDto> attendance,
-            List<BillDto> bills) {
+            List<BillDto> bills,
+            List<AdvanceDto> advances) {
     }
 
     private final StudioRepository studios;
@@ -56,11 +59,12 @@ public class SyncController {
     private final AttendanceRepository attendance;
     private final BillRepository bills;
     private final BillingService billing;
+    private final SalaryAdvanceRepository advances;
 
     public SyncController(StudioRepository studios, ServiceCategoryRepository categories,
                           ServiceItemRepository services, EmployeeRepository employees,
                           AttendanceRepository attendance, BillRepository bills,
-                          BillingService billing) {
+                          BillingService billing, SalaryAdvanceRepository advances) {
         this.studios = studios;
         this.categories = categories;
         this.services = services;
@@ -68,6 +72,7 @@ public class SyncController {
         this.attendance = attendance;
         this.bills = bills;
         this.billing = billing;
+        this.advances = advances;
     }
 
     @GetMapping("/changes")
@@ -85,6 +90,7 @@ public class SyncController {
         var employeeRows = employees.changedSince(studioId, since, first);
         var attendanceRows = attendance.changedSince(studioId, since, first);
         var billRows = bills.changedSince(studioId, since, first);
+        var advanceRows = advances.changedSince(studioId, since, first);
 
         // If any list was cut at the page size, only rows up to the smallest
         // "last seq" among the cut lists are complete; trim everything to it.
@@ -95,6 +101,7 @@ public class SyncController {
         cap = capOf(employeeRows, page, e -> e.changeSeq, cap);
         cap = capOf(attendanceRows, page, a -> a.changeSeq, cap);
         cap = capOf(billRows, page, b -> b.changeSeq, cap);
+        cap = capOf(advanceRows, page, a -> a.changeSeq, cap);
         if (cap != Long.MAX_VALUE) {
             hasMore = true;
         }
@@ -136,6 +143,17 @@ public class SyncController {
                 cursor = Math.max(cursor, b.changeSeq);
             }
         }
+        List<AdvanceDto> adv = new ArrayList<>();
+        for (var a : advanceRows) {
+            if (a.changeSeq <= limitSeq) {
+                // Staff see only their own advances; the cursor still
+                // moves past everyone's.
+                if (user.isOwner() || a.employeeClientId.equals(user.employeeId())) {
+                    adv.add(AdvanceDto.of(a));
+                }
+                cursor = Math.max(cursor, a.changeSeq);
+            }
+        }
         StudioDto studio = null;
         for (var s : studioRows) {
             if (s.changeSeq <= limitSeq) {
@@ -143,7 +161,7 @@ public class SyncController {
                 cursor = Math.max(cursor, s.changeSeq);
             }
         }
-        return new Changes(cursor, hasMore, studio, cats, svcs, emps, att, bls);
+        return new Changes(cursor, hasMore, studio, cats, svcs, emps, att, bls, adv);
     }
 
     private static <T> long capOf(List<T> rows, int page, ToLongFunction<T> seq, long cap) {

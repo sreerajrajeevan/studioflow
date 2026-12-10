@@ -204,6 +204,12 @@ AdvanceMethod _advanceMethodFrom(String raw) => switch (raw) {
       _ => AdvanceMethod.cash,
     };
 
+AdvanceStatus advanceStatusFrom(String raw) => switch (raw) {
+      'pending' => AdvanceStatus.pending,
+      'declined' => AdvanceStatus.declined,
+      _ => AdvanceStatus.approved,
+    };
+
 /// Drift-backed salary advance ledger (Task 4). Immutable entries;
 /// corrections are reversal entries. See the interface docs.
 class DriftAdvanceRepository implements AdvanceRepository {
@@ -221,6 +227,10 @@ class DriftAdvanceRepository implements AdvanceRepository {
         notes: row.notes,
         recordedBy: row.recordedBy,
         reversalOfId: row.reversalOfId,
+        status: advanceStatusFrom(row.status),
+        decidedBy: row.decidedBy,
+        decidedAt: row.decidedAt,
+        decisionNote: row.decisionNote,
       );
 
   @override
@@ -245,12 +255,119 @@ class DriftAdvanceRepository implements AdvanceRepository {
             method: Value(_advanceMethodName(advance.method)),
             notes: Value(advance.notes),
             recordedBy: Value(advance.recordedBy),
+            status: Value(advance.status.name),
+            decidedBy: Value(advance.decidedBy),
+            decidedAt: Value(advance.decidedAt),
+            decisionNote: Value(advance.decisionNote),
           ),
         );
-    final row = await (_db.select(_db.salaryAdvances)
-          ..where((t) => t.id.equals(advance.id)))
-        .getSingle();
-    return _toAdvance(row);
+    return _get(advance.id);
+  }
+
+  Future<SalaryAdvance> _get(String id) async => _toAdvance(
+        await (_db.select(_db.salaryAdvances)..where((t) => t.id.equals(id)))
+            .getSingle(),
+      );
+
+  @override
+  Future<SalaryAdvance> approve(
+    String advanceId, {
+    required String actor,
+    AdvanceMethod? method,
+    String? businessDateKey,
+  }) =>
+      _decide(
+        advanceId,
+        AdvanceStatus.approved,
+        actor: actor,
+        method: method,
+        businessDateKey: businessDateKey,
+      );
+
+  @override
+  Future<SalaryAdvance> decline(
+    String advanceId, {
+    required String actor,
+    String? reason,
+  }) =>
+      _decide(advanceId, AdvanceStatus.declined, actor: actor, note: reason);
+
+  /// Pending → approved/declined, exactly once. Deciding an already
+  /// decided request with the SAME outcome is a no-op (a double tap);
+  /// a different outcome is rejected.
+  Future<SalaryAdvance> _decide(
+    String advanceId,
+    AdvanceStatus outcome, {
+    required String actor,
+    AdvanceMethod? method,
+    String? businessDateKey,
+    String? note,
+  }) {
+    return _db.transaction(() async {
+      final row = await (_db.select(_db.salaryAdvances)
+            ..where((t) => t.id.equals(advanceId)))
+          .getSingleOrNull();
+      if (row == null) throw StateError('Advance not found.');
+      final current = advanceStatusFrom(row.status);
+      if (current == outcome) return _toAdvance(row);
+      if (current != AdvanceStatus.pending) {
+        throw StateError(
+          current == AdvanceStatus.approved
+              ? 'This request was already approved.'
+              : 'This request was already declined.',
+        );
+      }
+      final trimmed = note?.trim();
+      await (_db.update(_db.salaryAdvances)
+            ..where((t) => t.id.equals(advanceId)))
+          .write(
+        SalaryAdvancesCompanion(
+          status: Value(outcome.name),
+          decidedBy: Value(actor),
+          decidedAt: Value(DateTime.now()),
+          decisionNote:
+              Value(trimmed == null || trimmed.isEmpty ? null : trimmed),
+          method: method == null
+              ? const Value.absent()
+              : Value(_advanceMethodName(method)),
+          businessDateKey: businessDateKey == null
+              ? const Value.absent()
+              : Value(businessDateKey),
+        ),
+      );
+      return _get(advanceId);
+    });
+  }
+
+  @override
+  Future<List<SalaryAdvance>> listAll({
+    String? fromKey,
+    String? toKey,
+    AdvanceStatus? status,
+  }) async {
+    final query = _db.select(_db.salaryAdvances)
+      ..orderBy([
+        (t) => OrderingTerm.desc(t.businessDateKey),
+        (t) => OrderingTerm.desc(t.recordedAt),
+      ]);
+    if (fromKey != null) {
+      query.where((t) => t.businessDateKey.isBiggerOrEqualValue(fromKey));
+    }
+    if (toKey != null) {
+      query.where((t) => t.businessDateKey.isSmallerOrEqualValue(toKey));
+    }
+    if (status != null) query.where((t) => t.status.equals(status.name));
+    return [for (final row in await query.get()) _toAdvance(row)];
+  }
+
+  @override
+  Future<int> pendingCount() async {
+    final count = _db.salaryAdvances.id.count();
+    final query = _db.selectOnly(_db.salaryAdvances)
+      ..addColumns([count])
+      ..where(_db.salaryAdvances.status.equals(AdvanceStatus.pending.name));
+    final row = await query.getSingle();
+    return row.read(count) ?? 0;
   }
 
   @override
@@ -266,6 +383,11 @@ class DriftAdvanceRepository implements AdvanceRepository {
       if (original == null) throw StateError('Advance not found.');
       if (original.reversalOfId != null) {
         throw StateError('A reversal cannot be reversed.');
+      }
+      if (advanceStatusFrom(original.status) != AdvanceStatus.approved) {
+        throw StateError(
+          'Only given advances can be reversed — decline a request instead.',
+        );
       }
       final existingReversal = await (_db.select(_db.salaryAdvances)
             ..where((t) => t.reversalOfId.equals(advanceId)))
@@ -330,7 +452,7 @@ class DriftAdvanceRepository implements AdvanceRepository {
     );
     var total = 0;
     for (final entry in entries) {
-      total += entry.signedPaise;
+      total += entry.takenPaise; // requests don't count until approved
     }
     return total;
   }

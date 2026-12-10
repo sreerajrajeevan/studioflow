@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -92,10 +93,16 @@ class SalaryScreen extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const ScreenHeader(
+        ScreenHeader(
           title: 'Salary',
           subtitle: 'Monthly payroll from attendance, advances and '
               'your studio rules.',
+          trailing: TextButton.icon(
+            key: const ValueKey('salary_open_advances'),
+            onPressed: () => context.go('/advances'),
+            icon: const Icon(Icons.request_quote_outlined),
+            label: const Text('Advances'),
+          ),
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,

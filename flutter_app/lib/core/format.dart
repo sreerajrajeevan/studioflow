@@ -19,6 +19,14 @@ const _months = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
+const _monthNames = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/// Full month name for 1..12 ("December").
+String formatMonthName(int month) => _monthNames[month - 1];
+
 /// "Sun, 29 Nov 2026".
 String formatLongDate(DateTime d) =>
     '${_weekdays[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]} ${d.year}';

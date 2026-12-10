@@ -7,6 +7,7 @@ import '../core/breakpoints.dart';
 import '../core/motion.dart';
 import '../core/motion_kit.dart';
 import '../core/theme.dart';
+import '../data/providers.dart';
 import 'app_scaffold.dart';
 import 'state.dart';
 
@@ -70,6 +71,20 @@ List<NavDestinationDef> destinationsFor(StudioBranding branding) {
       label: terms.staffPlural,
       icon: Icons.groups_outlined,
       selectedIcon: Icons.groups_rounded,
+      inMoreMenu: true,
+    ),
+    const NavDestinationDef(
+      location: '/my-pay',
+      label: 'My pay',
+      icon: Icons.account_balance_wallet_outlined,
+      selectedIcon: Icons.account_balance_wallet_rounded,
+      inMoreMenu: true,
+    ),
+    const NavDestinationDef(
+      location: '/advances',
+      label: 'Advances',
+      icon: Icons.request_quote_outlined,
+      selectedIcon: Icons.request_quote_rounded,
       inMoreMenu: true,
     ),
     const NavDestinationDef(
@@ -167,6 +182,11 @@ class AppShell extends ConsumerWidget {
     final role = ref.watch(roleProvider);
     final visible = visibleDestinations(role, branding);
     final layout = context.layoutClass;
+    // Staff advance requests waiting for the owner: a dot on "More" and
+    // a count on the Advances tile.
+    final pendingAdvances = role == AppRole.owner
+        ? ref.watch(pendingAdvanceCountProvider).valueOrNull ?? 0
+        : 0;
 
     if (layout == LayoutClass.compact) {
       return Scaffold(
@@ -174,6 +194,7 @@ class AppShell extends ConsumerWidget {
         bottomNavigationBar: _BottomBar(
           visible: visible,
           location: location,
+          moreAlert: pendingAdvances > 0,
           onMore: () => _showMoreSheet(context, ref, visible),
         ),
       );
@@ -195,6 +216,7 @@ class AppShell extends ConsumerWidget {
               location: location,
               moreSelected: moreSelected,
               extended: extended,
+              moreAlert: pendingAdvances > 0,
               onMore: () => _showMoreSheet(context, ref, visible),
             ),
             Expanded(child: child),
@@ -246,6 +268,14 @@ class AppShell extends ConsumerWidget {
                                   child: _MoreTile(
                                     destination: d,
                                     selected: _matches(d, location),
+                                    badge: d.location == '/advances'
+                                        ? ref
+                                                .read(
+                                                  pendingAdvanceCountProvider,
+                                                )
+                                                .valueOrNull ??
+                                            0
+                                        : 0,
                                     onTap: () {
                                       Navigator.of(sheetContext).pop();
                                       context.go(d.location);
@@ -346,11 +376,15 @@ class _MoreTile extends StatelessWidget {
     required this.destination,
     required this.selected,
     required this.onTap,
+    this.badge = 0,
   });
 
   final NavDestinationDef destination;
   final bool selected;
   final VoidCallback onTap;
+
+  /// Items waiting on this destination (e.g. advance requests).
+  final int badge;
 
   @override
   Widget build(BuildContext context) {
@@ -374,9 +408,14 @@ class _MoreTile extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                selected ? destination.selectedIcon : destination.icon,
-                color: selected ? scheme.primary : scheme.onSurface,
+              Badge.count(
+                key: ValueKey('more_badge_${destination.location}'),
+                count: badge,
+                isLabelVisible: badge > 0,
+                child: Icon(
+                  selected ? destination.selectedIcon : destination.icon,
+                  color: selected ? scheme.primary : scheme.onSurface,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -408,6 +447,7 @@ class _SideNav extends StatelessWidget {
     required this.moreSelected,
     required this.extended,
     required this.onMore,
+    this.moreAlert = false,
   });
 
   final StudioBranding branding;
@@ -417,6 +457,7 @@ class _SideNav extends StatelessWidget {
   final bool moreSelected;
   final bool extended;
   final VoidCallback onMore;
+  final bool moreAlert;
 
   @override
   Widget build(BuildContext context) {
@@ -505,6 +546,7 @@ class _SideNav extends StatelessWidget {
                   label: 'More',
                   selected: moreSelected,
                   extended: extended,
+                  alert: moreAlert,
                   onTap: onMore,
                 ),
               ],
@@ -554,6 +596,7 @@ class _SideNavItem extends StatelessWidget {
     required this.selected,
     required this.extended,
     required this.onTap,
+    this.alert = false,
   });
 
   final IconData icon;
@@ -561,6 +604,7 @@ class _SideNavItem extends StatelessWidget {
   final bool selected;
   final bool extended;
   final VoidCallback onTap;
+  final bool alert;
 
   @override
   Widget build(BuildContext context) {
@@ -593,7 +637,11 @@ class _SideNavItem extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      Icon(icon, size: 22, color: fg),
+                      Badge(
+                        isLabelVisible: alert,
+                        smallSize: 8,
+                        child: Icon(icon, size: 22, color: fg),
+                      ),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Text(
@@ -622,7 +670,11 @@ class _SideNavItem extends StatelessWidget {
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: Icon(icon, size: 22, color: fg),
+                        child: Badge(
+                          isLabelVisible: alert,
+                          smallSize: 8,
+                          child: Icon(icon, size: 22, color: fg),
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -645,11 +697,15 @@ class _BottomBar extends StatelessWidget {
     required this.visible,
     required this.location,
     required this.onMore,
+    this.moreAlert = false,
   });
 
   final List<NavDestinationDef> visible;
   final String location;
   final VoidCallback onMore;
+
+  /// Something under "More" needs attention (a dot on its icon).
+  final bool moreAlert;
 
   @override
   Widget build(BuildContext context) {
@@ -685,6 +741,7 @@ class _BottomBar extends StatelessWidget {
               icon: Icons.more_horiz,
               label: 'More',
               selected: moreSelected,
+              alert: moreAlert,
               onTap: onMore,
             ),
           ],
@@ -700,12 +757,14 @@ class _BarItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.alert = false,
   });
 
   final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final bool alert;
 
   @override
   Widget build(BuildContext context) {
@@ -734,10 +793,15 @@ class _BarItem extends StatelessWidget {
                         selected ? scheme.primaryContainer : Colors.transparent,
                     borderRadius: BorderRadius.circular(15),
                   ),
-                  child: Icon(
-                    icon,
-                    size: 22,
-                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                  child: Badge(
+                    isLabelVisible: alert,
+                    smallSize: 8,
+                    child: Icon(
+                      icon,
+                      size: 22,
+                      color:
+                          selected ? scheme.primary : scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),

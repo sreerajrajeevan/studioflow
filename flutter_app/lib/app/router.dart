@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/motion.dart';
 import '../features/advances/advances_screen.dart';
+import '../features/advances/my_pay_screen.dart';
 import '../features/attendance/attendance_screen.dart';
 import '../features/billing/billing_screen.dart';
 import '../features/billing/checkout_screen.dart';
@@ -84,6 +85,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/advances',
             pageBuilder: (context, state) => fadeThroughPage(
                 key: state.pageKey, child: const AdvancesScreen()),
+          ),
+          GoRoute(
+            path: '/my-pay',
+            pageBuilder: (context, state) =>
+                fadeThroughPage(key: state.pageKey, child: const MyPayScreen()),
           ),
           GoRoute(
             path: '/employees',

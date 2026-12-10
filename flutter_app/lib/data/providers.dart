@@ -11,6 +11,7 @@ import '../features/billing/cart.dart';
 import 'database.dart';
 import 'billing_repository.dart';
 import 'people_repository.dart';
+import 'advance_service.dart';
 import 'payroll_repository.dart';
 import '../core/money.dart' show newDraftId;
 import 'repositories_impl.dart';
@@ -263,6 +264,7 @@ final persistenceBootstrapProvider = Provider<void>((ref) {
   ref.listen(employeesAdminProvider, (_, __) => changed());
   ref.listen(attendanceProvider, (_, __) => changed());
   ref.listen(billingHistoryProvider, (_, __) => changed());
+  ref.listen(advancesRevisionProvider, (_, __) => changed());
 });
 
 /// Everything the Services management screen needs: all categories and
@@ -447,6 +449,25 @@ final attendanceRepositoryProvider = Provider<AttendanceRepository>(
 final advanceRepositoryProvider = Provider<AdvanceRepository>(
   (ref) => DriftAdvanceRepository(ref.watch(appDatabaseProvider)),
 );
+
+/// Staff self-service advances (limits, requests, approvals).
+final advanceServiceProvider = Provider<AdvanceService>(
+  (ref) => AdvanceService(
+    advances: ref.watch(advanceRepositoryProvider),
+    payroll: ref.watch(payrollRepositoryProvider),
+  ),
+);
+
+/// Bumped after any advance is recorded, requested, decided, reversed
+/// or pulled from another device — screens showing advances reload, and
+/// the change syncs to the studio's other devices.
+final advancesRevisionProvider = StateProvider<int>((ref) => 0);
+
+/// Requests waiting for the owner. Re-read whenever advances change.
+final pendingAdvanceCountProvider = FutureProvider<int>((ref) {
+  ref.watch(advancesRevisionProvider);
+  return ref.watch(advanceRepositoryProvider).pendingCount();
+});
 
 /// Employees admin state (Task 4): all employees incl. inactive.
 class EmployeesAdminNotifier extends StateNotifier<List<Employee>> {

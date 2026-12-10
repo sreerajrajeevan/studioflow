@@ -219,10 +219,25 @@ class MonthlyAttendanceSummary {
 
 enum AdvanceMethod { cash, upi, other }
 
+/// Where an advance stands. Only [approved] entries are money actually
+/// given: they count as taken, and payroll deducts them.
+enum AdvanceStatus {
+  /// Asked for by the staff member; waiting for the owner.
+  pending,
+
+  /// Money given (recorded by the owner, approved by the owner, or taken
+  /// by staff within their limit when the studio allows that).
+  approved,
+
+  /// The owner said no. Kept for the record; never counts.
+  declined,
+}
+
 /// A salary advance ledger entry (Task 4). Immutable: corrections are
 /// separate reversal entries whose [reversalOfId] points here. An
 /// entry's signed contribution to the ledger is +amount normally and
-/// −amount for a reversal entry.
+/// −amount for a reversal entry. Requests from staff carry a [status]
+/// and, once the owner acts, who decided and when.
 @immutable
 class SalaryAdvance {
   const SalaryAdvance({
@@ -235,6 +250,10 @@ class SalaryAdvance {
     this.notes,
     required this.recordedBy,
     this.reversalOfId,
+    this.status = AdvanceStatus.approved,
+    this.decidedBy,
+    this.decidedAt,
+    this.decisionNote,
   });
 
   final String id;
@@ -251,10 +270,22 @@ class SalaryAdvance {
   /// Non-null when THIS entry reverses the entry with that id.
   final String? reversalOfId;
 
+  final AdvanceStatus status;
+
+  /// Who approved or declined a request, when, and why (declines).
+  final String? decidedBy;
+  final DateTime? decidedAt;
+  final String? decisionNote;
+
   bool get isReversal => reversalOfId != null;
+  bool get isPending => status == AdvanceStatus.pending;
+  bool get isApproved => status == AdvanceStatus.approved;
 
   /// +amount for a normal advance, −amount for its reversal.
   int get signedPaise => isReversal ? -amountPaise : amountPaise;
+
+  /// What this entry adds to "advances taken": only approved money.
+  int get takenPaise => isApproved ? signedPaise : 0;
 }
 
 enum SalaryType { monthly, daily }

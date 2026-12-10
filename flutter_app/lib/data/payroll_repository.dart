@@ -211,7 +211,10 @@ class DriftPayrollRepository implements PayrollRepository {
     final rows = await (_db.select(_db.salaryAdvances)
           ..where((t) =>
               t.employeeId.equals(employeeId) &
-              t.businessDateKey.like('$periodKey-%'))
+              t.businessDateKey.like('$periodKey-%') &
+              // Requests waiting for (or refused by) the owner were never
+              // given — they are not deducted.
+              t.status.equals('approved'))
           ..orderBy([(t) => OrderingTerm.asc(t.recordedAt)]))
         .get();
     if (rows.isEmpty) return const [];

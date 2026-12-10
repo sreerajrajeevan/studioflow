@@ -1,0 +1,38 @@
+name: Codegen helper
+
+# Temporary (removed before merge): regenerates drift code and formats
+# the new files, printing the patch (base64) to the log for the review
+# sandbox, which cannot run Flutter.
+on:
+  push:
+    branches: [feature/staff-advances]
+    paths:
+      - 'flutter_app/**'
+      - '.github/workflows/codegen-helper.yml'
+
+jobs:
+  codegen:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Generate and format
+        run: |
+          dart run build_runner build --delete-conflicting-outputs
+          dart format lib/features/advances lib/data/advance_service.dart lib/branding/advance_policy.dart test/advances_test.dart > /dev/null
+          git diff > /tmp/gen.patch || true
+          echo "BEGIN64 gen.patch"
+          base64 -w 4000 /tmp/gen.patch
+          echo "END64"
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Advance tests
+        run: flutter test test/advances_test.dart

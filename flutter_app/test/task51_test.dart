@@ -208,7 +208,7 @@ void main() {
       addTearDown(db.close);
       final version =
           await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.read<int>('user_version'), 6);
+      expect(version.read<int>('user_version'), 7);
       final draft = await DriftDraftStore(db).loadDraft('d1');
       expect(draft, isNotNull);
       expect(draft!.discountPercent, 5);
