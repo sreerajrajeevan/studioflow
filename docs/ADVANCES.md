@@ -20,6 +20,8 @@ owner*, *Given*, *Declined* (with the owner's reason) or *Reversed*.
 
 ## For the owner
 
+- **Phone notifications** (once set up, see NOTIFICATIONS.md): "Arun
+  asked for ₹500" when approval is on, "Arun took ₹500" when it's off.
 - **The dashboard card** says how many requests are waiting. A dot on
   **More** and a count on the **Advances** tile say the same.
 - **On the Advances screen**, each request shows what that person has
@@ -36,7 +38,8 @@ owner*, *Given*, *Declined* (with the owner's reason) or *Reversed*.
 | Setting | Default | Effect |
 |---|---|---|
 | Let staff take advances themselves | on | Shows the form in My pay |
-| Approval | I approve each | *Automatic*: an advance within the limit counts as given straight away. The owner still sees every one and can reverse it. |
+| Ask me to approve each advance | on | **On:** requests wait for the owner, whose phone asks them to approve. **Off** (the owner trusts staff): an advance within the limit counts as given straight away. The owner's phone is told each time, and the owner can reverse it. |
+| Notify me on this phone | off | The owner's phone gets a notification for each request or advance taken (see [NOTIFICATIONS.md](NOTIFICATIONS.md)) |
 | Limit | 50% | Advances (given + waiting) may reach this share of what the person has earned so far this month |
 | Most per person per day | none | Caps given + waiting with today's date |
 

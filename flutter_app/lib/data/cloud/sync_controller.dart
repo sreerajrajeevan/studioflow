@@ -55,7 +55,8 @@ final cloudStoreProvider = Provider<CloudStore>(
 
 /// Builds the API client for a server URL. Overridable in tests.
 final cloudApiFactoryProvider = Provider<CloudApi Function(String url)>(
-  (ref) => (url) => CloudApi(baseUrl: url, tokens: ref.read(tokenStoreProvider)),
+  (ref) =>
+      (url) => CloudApi(baseUrl: url, tokens: ref.read(tokenStoreProvider)),
 );
 
 /// The studio's cloud account and sync state. Runs a sync shortly after
@@ -157,11 +158,24 @@ class CloudController extends StateNotifier<CloudState> {
   Future<void> signOut() async {
     _periodic?.cancel();
     _debounce?.cancel();
+    // This phone stops getting the studio's notifications.
+    final api = _api;
+    if (api != null && await _store.pushEnabled()) {
+      try {
+        await api
+            .delete('/devices/${Uri.encodeComponent(await _store.deviceId())}');
+      } catch (_) {
+        // Offline: the server forgets the token once FCM reports it gone.
+      }
+    }
     await _api?.logout();
     await _store.clear();
     _api = null;
     state = const CloudState();
   }
+
+  /// The signed-in API client (null when not signed in).
+  CloudApi? get api => _api;
 
   void _startTimer() {
     _periodic?.cancel();
@@ -198,6 +212,7 @@ class CloudController extends StateNotifier<CloudState> {
       db: _ref.read(appDatabaseProvider),
       store: _store,
       api: api,
+      deviceId: await _store.deviceId(),
     );
     try {
       final result = await service.sync(
@@ -218,11 +233,13 @@ class CloudController extends StateNotifier<CloudState> {
       if (!mounted) return;
       state = state.copyWith(
         phase: e.isOffline ? SyncPhase.offline : SyncPhase.error,
-        message: e.isOffline ? 'Offline — will sync when connected.' : e.message,
+        message:
+            e.isOffline ? 'Offline — will sync when connected.' : e.message,
       );
     } catch (e) {
       if (!mounted) return;
-      state = state.copyWith(phase: SyncPhase.error, message: 'Sync failed: $e');
+      state =
+          state.copyWith(phase: SyncPhase.error, message: 'Sync failed: $e');
     }
   }
 

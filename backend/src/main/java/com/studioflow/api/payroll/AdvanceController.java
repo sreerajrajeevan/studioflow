@@ -3,7 +3,9 @@ package com.studioflow.api.payroll;
 import com.studioflow.api.common.ApiException;
 import com.studioflow.api.common.CurrentUser;
 import com.studioflow.api.common.StudioWriteLock;
+import com.studioflow.api.notify.AdvanceNotifier;
 import com.studioflow.api.studio.StudioRepository;
+import com.studioflow.api.team.Employee;
 import com.studioflow.api.team.EmployeeRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -17,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -83,20 +86,27 @@ public class AdvanceController {
             @NotBlank @Pattern(regexp = "PENDING|APPROVED|DECLINED") String status,
             @Size(max = 120) String decidedBy,
             Instant decidedAt,
-            @Size(max = 500) String decisionNote) {
+            @Size(max = 500) String decisionNote,
+            /** STAFF when a staff member made it (from "My pay"), else OWNER. */
+            @Pattern(regexp = "STAFF|OWNER") String source,
+            /** The device it was made on — it isn't notified about itself. */
+            @Size(max = 120) String originDeviceId) {
     }
 
     private final SalaryAdvanceRepository advances;
     private final EmployeeRepository employees;
     private final StudioRepository studios;
     private final StudioWriteLock lock;
+    private final ApplicationEventPublisher events;
 
     public AdvanceController(SalaryAdvanceRepository advances, EmployeeRepository employees,
-                             StudioRepository studios, StudioWriteLock lock) {
+                             StudioRepository studios, StudioWriteLock lock,
+                             ApplicationEventPublisher events) {
         this.advances = advances;
         this.employees = employees;
         this.studios = studios;
         this.lock = lock;
+        this.events = events;
     }
 
     /** Pending requests (owner: everyone's; staff: their own). */
@@ -125,12 +135,20 @@ public class AdvanceController {
         if (!user.isOwner() && !body.employeeId().equals(user.employeeId())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "You can only ask for your own advance.");
         }
-        employees.findByStudioIdAndClientId(studioId, body.employeeId())
+        Employee employee = employees.findByStudioIdAndClientId(studioId, body.employeeId())
                 .orElseThrow(() -> ApiException.notFound("Team member"));
 
         SalaryAdvance existing = advances.findByStudioIdAndClientId(studioId, id).orElse(null);
         if (existing == null) {
-            return AdvanceDto.of(advances.save(create(user, id, body)));
+            SalaryAdvance saved = advances.save(create(user, id, body));
+            boolean byStaff = !user.isOwner() || "STAFF".equals(body.source());
+            if (byStaff && saved.reversalOfClientId == null && !DECLINED.equals(saved.status)) {
+                // The owner's phones hear about it once it is committed.
+                events.publishEvent(new AdvanceNotifier.StaffAdvance(studioId, saved.clientId, employee.name,
+                        saved.amountMinor, currencyOf(studioId), PENDING.equals(saved.status),
+                        saved.notes, body.originDeviceId()));
+            }
+            return AdvanceDto.of(saved);
         }
         if (!existing.employeeClientId.equals(body.employeeId())
                 || existing.amountMinor != body.amountMinor()
@@ -207,6 +225,14 @@ public class AdvanceController {
             a.decisionNote = blankTo(body.decisionNote(), null);
         }
         return a;
+    }
+
+    private String currencyOf(UUID studioId) {
+        return studios.findById(studioId)
+                .map(s -> s.profile == null ? null : s.profile.get("currencyCode"))
+                .filter(String.class::isInstance)
+                .map(String.class::cast)
+                .orElse("INR");
     }
 
     /** The studio lets staff take advances within their limit. */

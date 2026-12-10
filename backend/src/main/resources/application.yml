@@ -48,3 +48,8 @@ studioflow:
   staff-pin:
     max-attempts: 5
     lockout: 5m
+  push:
+    # Optional. The Firebase service-account key (JSON, or base64 of it)
+    # used to send phone notifications to the owner. Empty = no push;
+    # everything else works. See docs/NOTIFICATIONS.md.
+    fcm-credentials: ${STUDIOFLOW_FCM_CREDENTIALS:}

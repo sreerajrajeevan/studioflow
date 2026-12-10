@@ -8,6 +8,7 @@ import 'package:studioflow/branding/studio_branding.dart';
 import 'package:studioflow/core/payroll_engine.dart';
 import 'package:studioflow/core/studio_time.dart';
 import 'package:studioflow/data/advance_service.dart';
+import 'package:studioflow/data/cloud/sync_service.dart';
 import 'package:studioflow/data/database.dart';
 import 'package:studioflow/data/payroll_repository.dart';
 import 'package:studioflow/data/people_repository.dart';
@@ -255,6 +256,39 @@ void main() {
     });
   });
 
+  group('sync payload', () {
+    test("staff-made advances are marked so the owner's phone is told",
+        () async {
+      await ask('adv_s1', 10000);
+      await ask(
+        'adv_s2',
+        10000,
+        policy: const AdvancePolicy(approval: AdvanceApproval.automatic),
+      );
+      await advances.record(
+        SalaryAdvance(
+          id: 'adv_o1',
+          employeeId: 'emp_1',
+          amountPaise: 10000,
+          businessDateKey: today,
+          recordedAt: DateTime.now(),
+          method: AdvanceMethod.cash,
+          recordedBy: 'Owner',
+        ),
+      );
+      final rows = {
+        for (final r in await db.select(db.salaryAdvances).get()) r.id: r,
+      };
+      Map<String, Object?> payload(String id) =>
+          SyncService.advancePayload(rows[id]!, deviceId: 'dev-1');
+      expect(payload('adv_s1')['source'], 'STAFF');
+      expect(payload('adv_s2')['source'], 'STAFF');
+      expect(payload('adv_o1')['source'], 'OWNER');
+      expect(payload('adv_s1')['originDeviceId'], 'dev-1');
+      expect(payload('adv_s1')['status'], 'PENDING');
+    });
+  });
+
   group('policy', () {
     test('round-trips through the studio settings', () {
       const policy = AdvancePolicy(
@@ -391,6 +425,49 @@ void main() {
       final entry = (await advances.listAll()).single;
       expect(entry.status, AdvanceStatus.declined);
       expect(entry.decisionNote, 'Ask again next week');
+    });
+
+    testWidgets('the owner turns approval off and on', (tester) async {
+      await pumpAs(tester, role: AppRole.owner);
+      await openFromMore(tester, 'Advances');
+      final toggle = find.byKey(const ValueKey('policy_require_approval'));
+      await tester.scrollUntilVisible(
+        toggle,
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('advances_list')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byKey(const ValueKey('advances_list'))),
+      );
+      expect(
+        container.read(brandingProvider).advancePolicy.approval,
+        AdvanceApproval.automatic,
+      );
+      // Without a Firebase project in the build, the phone switch
+      // explains why it is off instead of failing.
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const ValueKey('notify_this_phone')),
+            )
+            .onChanged,
+        isNull,
+      );
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(brandingProvider).advancePolicy.approval,
+        AdvanceApproval.ownerApproves,
+      );
     });
 
     testWidgets('My pay is staff-only; Advances is owner-only', (tester) async {

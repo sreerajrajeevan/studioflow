@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:drift/drift.dart';
 
@@ -61,10 +62,17 @@ class CloudStore {
   static const _lastSyncKey = 'cloud.lastSync';
   static const _billPrefix = 'cloud.bill.';
 
-  Future<String?> _get(String key) async => (await (_db.select(_db.syncMetadata)
-            ..where((t) => t.key.equals(key)))
-          .getSingleOrNull())
-      ?.value;
+  /// This installation's id (kept across sign-outs; not a secret).
+  static const _deviceIdKey = 'device.id';
+
+  /// Whether the owner turned on notifications on this phone (cleared
+  /// with the account on sign-out, like the server registration).
+  static const _pushKey = 'cloud.push';
+
+  Future<String?> _get(String key) async =>
+      (await (_db.select(_db.syncMetadata)..where((t) => t.key.equals(key)))
+              .getSingleOrNull())
+          ?.value;
 
   Future<void> _put(String key, String value) =>
       _db.into(_db.syncMetadata).insertOnConflictUpdate(
@@ -74,6 +82,21 @@ class CloudStore {
               updatedAt: Value(DateTime.now()),
             ),
           );
+
+  /// A stable random id for this installation, created on first use.
+  Future<String> deviceId() async {
+    final existing = await _get(_deviceIdKey);
+    if (existing != null && existing.isNotEmpty) return existing;
+    final r = Random.secure();
+    final id =
+        'dev-${List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
+    await _put(_deviceIdKey, id);
+    return id;
+  }
+
+  Future<bool> pushEnabled() async => await _get(_pushKey) == 'on';
+
+  Future<void> setPushEnabled(bool on) => _put(_pushKey, on ? 'on' : 'off');
 
   Future<CloudAccount?> account() async {
     final raw = await _get(_accountKey);
@@ -89,9 +112,8 @@ class CloudStore {
       _put(_accountKey, jsonEncode(account.toJson()));
 
   /// Forgets the account and all sync bookkeeping (local data stays).
-  Future<void> clear() => (_db.delete(_db.syncMetadata)
-        ..where((t) => t.key.like('cloud.%')))
-      .go();
+  Future<void> clear() =>
+      (_db.delete(_db.syncMetadata)..where((t) => t.key.like('cloud.%'))).go();
 
   Future<int> cursor() async => int.tryParse(await _get(_cursorKey) ?? '') ?? 0;
 

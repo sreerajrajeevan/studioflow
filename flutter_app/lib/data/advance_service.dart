@@ -87,6 +87,10 @@ class AdvanceService {
 
   static String periodOf(String dateKey) => dateKey.substring(0, 7);
 
+  /// Who "decided" an advance a staff member took under the automatic
+  /// rule (no owner approval needed).
+  static const automaticDecider = 'Automatic (within limit)';
+
   /// True when [periodKey]'s payroll is approved (or paid): its
   /// advances were already deducted, so nothing new may land in it.
   Future<bool> _periodClosed(String periodKey) async {
@@ -209,7 +213,7 @@ class AdvanceService {
         notes: trimmed == null || trimmed.isEmpty ? null : trimmed,
         recordedBy: actor,
         status: auto ? AdvanceStatus.approved : AdvanceStatus.pending,
-        decidedBy: auto ? 'Automatic (within limit)' : null,
+        decidedBy: auto ? automaticDecider : null,
         decidedAt: auto ? now : null,
       ),
     );

@@ -11,6 +11,8 @@ import 'core/error_reporting.dart';
 import 'core/studio_time.dart';
 import 'core/theme.dart';
 import 'data/backup.dart';
+import 'data/cloud/push_service.dart';
+import 'data/cloud/sync_controller.dart';
 import 'data/providers.dart';
 import 'features/billing/cart.dart';
 
@@ -40,8 +42,7 @@ Future<void> main() async {
   final container = ProviderContainer();
   var needsSetup = false;
   try {
-    final profile =
-        await container.read(studioConfigRepositoryProvider).load();
+    final profile = await container.read(studioConfigRepositoryProvider).load();
     if (profile != null) {
       container.read(brandingProvider.notifier).state = profile;
     } else {
@@ -69,12 +70,45 @@ Future<void> main() async {
       }
     }),
   );
+  _startNotifications(container);
   runApp(
     UncontrolledProviderScope(
       container: container,
       child: const StudioFlowApp(),
     ),
   );
+}
+
+/// Shows app-wide messages (e.g. a notification that arrives while the
+/// app is open).
+final rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
+
+/// Owner notifications (staff advances). Off unless this build has the
+/// studio's Firebase project (docs/NOTIFICATIONS.md).
+void _startNotifications(ProviderContainer container) {
+  final push = container.read(pushProvider.notifier);
+  void openAdvances() => container.read(routerProvider).go('/advances');
+  push
+    ..onOpened = ((_) => openAdvances())
+      ..onForegroundNotice = (notice) {
+        rootMessengerKey.currentState?.showSnackBar(
+          SnackBar(
+            content: Text(
+              notice.title.isEmpty
+                  ? notice.body
+                  : '${notice.title}: ${notice.body}',
+            ),
+            duration: const Duration(seconds: 6),
+            action: SnackBarAction(label: 'View', onPressed: openAdvances),
+          ),
+        );
+      };
+  // Signing in or out of the cloud changes what this phone can do.
+  container.listen(
+    cloudProvider.select((s) => s.account?.studioId),
+    (_, __) => unawaited(push.refresh()),
+  );
+  unawaited(push.start());
 }
 
 /// StudioFlow — white-label studio management (Flutter).
@@ -102,6 +136,7 @@ class StudioFlowApp extends ConsumerWidget {
         ThemePreference.light => ThemeMode.light,
       },
       routerConfig: router,
+      scaffoldMessengerKey: rootMessengerKey,
       // App-wide status/navigation bar contrast — shell screens have
       // no AppBar to carry the style, so it is applied here, once, from
       // the brightness actually in effect (system mode included).

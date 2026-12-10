@@ -355,7 +355,7 @@ class _RequestForm extends StatelessWidget {
           Text(
             automatic
                 ? 'It is recorded straight away and taken off your salary '
-                    'this month. The owner sees it.'
+                    'this month. The owner is notified.'
                 : 'The owner approves it and gives you the money. It is '
                     'taken off your salary this month.',
             style: theme.textTheme.bodySmall,
