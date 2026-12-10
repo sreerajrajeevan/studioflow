@@ -361,31 +361,38 @@ class ServiceTile extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        Text(
-          _priceLabel(service.pricePaise),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontSize: 19,
-            fontWeight: FontWeight.w700,
-            color: inCart ? scheme.onPrimaryContainer : scheme.primary,
-          ),
-        ),
-        const SizedBox(height: 4),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
           children: [
-            Expanded(
+            Flexible(
               child: Text(
-                '${service.durationMinutes} min',
+                _priceLabel(service.pricePaise),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: inCart
-                      ? scheme.onPrimaryContainer.withValues(alpha: 0.75)
-                      : null,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                  color: inCart ? scheme.onPrimaryContainer : scheme.primary,
                 ),
               ),
             ),
+            const SizedBox(width: 8),
+            Text(
+              '${service.durationMinutes} min',
+              maxLines: 1,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: inCart
+                    ? scheme.onPrimaryContainer.withValues(alpha: 0.75)
+                    : null,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
             if (inCart) ...[
               Reveal(
                 offset: 0,
