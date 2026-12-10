@@ -226,6 +226,21 @@ class CartNotifier extends StateNotifier<CartState> {
     }
   }
 
+  /// The − on a service tile: takes one off the line at the service's
+  /// CURRENT price (the one + adds to); if the price changed mid-bill
+  /// and only older lines remain, the most recently added one. The last
+  /// unit removes the line. Does nothing if the service isn't on the bill.
+  void removeService(ServiceItem service) {
+    var index = state.lines.lastIndexWhere(
+      (l) => l.serviceId == service.id && l.pricePaise == service.pricePaise,
+    );
+    if (index == -1) {
+      index = state.lines.lastIndexWhere((l) => l.serviceId == service.id);
+    }
+    if (index == -1) return;
+    decrementLine(service.id, state.lines[index].pricePaise);
+  }
+
   /// Steps one specific (service, snapshot price) line up.
   void incrementLine(String serviceId, int pricePaise) {
     state = state.copyWith(

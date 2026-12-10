@@ -272,7 +272,7 @@ class _CatalogColumn extends ConsumerWidget {
                         crossAxisCount: gridColumns,
                         crossAxisSpacing: 14,
                         mainAxisSpacing: 14,
-                        childAspectRatio: 1.45,
+                        childAspectRatio: 1.25,
                       ),
                       itemCount: services.length,
                       // Each filter change re-deals the cards (keyed by the
@@ -318,8 +318,9 @@ class _CategoryChip extends StatelessWidget {
   }
 }
 
-/// A large, fast service tile. Tap = add one (or +1 if already on the bill).
-/// The in-cart quantity shows as a badge; selection feedback is immediate.
+/// A large, fast service tile. Tap the tile (or +) = add one; once it is
+/// on the bill a − button appears beside the quantity to take one off,
+/// so the menu works as a stepper without opening the bill.
 class ServiceTile extends ConsumerWidget {
   const ServiceTile({super.key, required this.service});
 
@@ -336,85 +337,108 @@ class ServiceTile extends ConsumerWidget {
     final radius = BorderRadius.circular(14);
     final duration = Motion.durationOf(context, Motion.standard);
 
-    final content = Stack(
+    void add() {
+      Motion.selectionHaptic();
+      // A copy of the tile is thrown into the bill.
+      FlyToCart.launch(
+        context,
+        token: FlightToken(label: _initials(service.name)),
+      );
+      ref.read(cartProvider.notifier).addService(service);
+    }
+
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Expanded(
+          child: Text(
+            service.name,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontSize: 17,
+              color: inCart ? scheme.onPrimaryContainer : null,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
           children: [
-            Expanded(
+            Flexible(
               child: Text(
-                service.name,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontSize: 17,
-                  color: inCart ? scheme.onPrimaryContainer : null,
-                ),
-                maxLines: 2,
+                _priceLabel(service.pricePaise),
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                  color: inCart ? scheme.onPrimaryContainer : scheme.primary,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               '${service.durationMinutes} min',
+              maxLines: 1,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: inCart
                     ? scheme.onPrimaryContainer.withValues(alpha: 0.75)
                     : null,
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              _priceLabel(service.pricePaise),
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                color: inCart ? scheme.onPrimaryContainer : scheme.primary,
-              ),
-            ),
           ],
         ),
-        Positioned(
-          bottom: 0,
-          right: 0,
-          child: Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: scheme.primary,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Icons.add, color: scheme.onPrimary, size: 20),
-          ),
-        ),
-        if (inCart)
-          Positioned(
-            top: 0,
-            right: 0,
-            // Arrives with a pop, and pops again on every +1.
-            child: PopOnChange(
-              key: ValueKey('qty_badge_anim_${service.id}'),
-              value: quantity,
-              child: Reveal(
+        const SizedBox(height: 2),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            if (inCart) ...[
+              Reveal(
                 offset: 0,
                 fromScale: 0.4,
-                child: Container(
-                  key: ValueKey('qty_badge_${service.id}'),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: scheme.primary,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
+                child: _TileStepButton(
+                  key: ValueKey('tile_minus_${service.id}'),
+                  icon: quantity == 1
+                      ? Icons.delete_outline_rounded
+                      : Icons.remove_rounded,
+                  tooltip: quantity == 1
+                      ? 'Remove ${service.name}'
+                      : 'One less ${service.name}',
+                  filled: false,
+                  onTap: () {
+                    Motion.selectionHaptic();
+                    ref.read(cartProvider.notifier).removeService(service);
+                  },
+                ),
+              ),
+              // Pops on every change, up or down.
+              PopOnChange(
+                key: ValueKey('qty_badge_anim_${service.id}'),
+                value: quantity,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 26),
                   child: Text(
-                    '× $quantity',
-                    style: TextStyle(
-                      color: scheme.onPrimary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
+                    '$quantity',
+                    key: ValueKey('qty_badge_${service.id}'),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: scheme.onPrimaryContainer,
                     ),
                   ),
                 ),
               ),
+            ],
+            _TileStepButton(
+              key: ValueKey('tile_plus_${service.id}'),
+              icon: Icons.add_rounded,
+              tooltip: 'Add ${service.name}',
+              filled: true,
+              onTap: add,
             ),
-          ),
+          ],
+        ),
       ],
     );
 
@@ -431,15 +455,7 @@ class ServiceTile extends ConsumerWidget {
           child: InkWell(
             key: ValueKey('service_tile_${service.id}'),
             borderRadius: radius,
-            onTap: () {
-              Motion.selectionHaptic();
-              // A copy of the tile is thrown into the bill.
-              FlyToCart.launch(
-                context,
-                token: FlightToken(label: _initials(service.name)),
-              );
-              ref.read(cartProvider.notifier).addService(service);
-            },
+            onTap: add,
             child: AnimatedContainer(
               duration: duration,
               curve: Motion.curve,
@@ -487,6 +503,61 @@ class _DraftsButton extends ConsumerWidget {
         isLabelVisible: count > 0,
         label: Text('$count'),
         child: const Icon(Icons.drafts_outlined),
+      ),
+    );
+  }
+}
+
+/// The round − / + on a service tile: 34 dp to look at, 40 dp to hit.
+class _TileStepButton extends StatelessWidget {
+  const _TileStepButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.filled,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final bool filled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 22,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Center(
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: filled ? scheme.primary : scheme.surface,
+                  shape: BoxShape.circle,
+                  border: filled
+                      ? null
+                      : Border.all(color: scheme.primary, width: 1.6),
+                ),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: filled ? scheme.onPrimary : scheme.primary,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
