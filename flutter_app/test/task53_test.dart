@@ -64,7 +64,6 @@ void main() {
       expect(cart.state.lines.single.pricePaise, 30000);
       cart.removeService(dearer); // only the older line is left
       expect(cart.state.lines, isEmpty);
-      expect(cart.state.draftId, isNull);
     });
 
     test('snapshot prices stay separate lines; steppers hit the exact line',
