@@ -7,6 +7,7 @@ import '../../branding/studio_branding.dart';
 import '../providers.dart';
 import 'cloud_api.dart';
 import 'cloud_store.dart';
+import 'google_accounts.dart';
 import 'sync_service.dart';
 import 'token_store.dart';
 
@@ -46,6 +47,22 @@ class CloudState {
       );
 }
 
+/// What "Continue with Google" led to.
+enum GoogleOutcome {
+  /// The person backed out of the account picker.
+  cancelled,
+
+  /// Signed in to their studio (as owner or team member).
+  signedIn,
+
+  /// No studio is linked to this Google account yet: offer to create one
+  /// (owner) or to join with a code (team member).
+  noAccount,
+}
+
+/// True when this device is the studio counter (see [CloudStore.counterMode]).
+final counterModeProvider = StateProvider<bool>((ref) => false);
+
 /// Secure token storage. Overridden with [MemoryTokenStore] in tests.
 final tokenStoreProvider = Provider<TokenStore>((ref) => SecureTokenStore());
 
@@ -77,6 +94,15 @@ class CloudController extends StateNotifier<CloudState> {
 
   CloudStore get _store => _ref.read(cloudStoreProvider);
 
+  GoogleAccounts get _google => _ref.read(googleAccountsProvider);
+
+  /// The Google account picked in the last [continueWithGoogle] that had
+  /// no studio yet — used by [createStudioWithGoogle].
+  GoogleToken? _pendingGoogle;
+
+  /// Set when a sync brought the studio profile from the server.
+  bool _gotStudio = false;
+
   Future<void> load() async {
     final account = await _store.account();
     if (account == null) return;
@@ -89,6 +115,7 @@ class CloudController extends StateNotifier<CloudState> {
       );
       return;
     }
+    _applyRole(account);
     state = CloudState(
       account: account,
       phase: SyncPhase.idle,
@@ -118,6 +145,77 @@ class CloudController extends StateNotifier<CloudState> {
     await _connected(api, serverUrl, email, user);
   }
 
+  /// "Continue with Google": opens the studio linked to the account, as
+  /// its owner or as a team member.
+  Future<GoogleOutcome> continueWithGoogle({required String serverUrl}) async {
+    final token = await _google.pick();
+    if (token == null) return GoogleOutcome.cancelled;
+    final api = _ref.read(cloudApiFactoryProvider)(serverUrl);
+    try {
+      final user = await api.googleSignIn(token.idToken);
+      await _connected(api, serverUrl, token.email, user, adoptServer: true);
+      return GoogleOutcome.signedIn;
+    } on CloudApiException catch (e) {
+      if (e.status == 404) {
+        _pendingGoogle = token;
+        return GoogleOutcome.noAccount;
+      }
+      rethrow;
+    }
+  }
+
+  /// Puts this device's studio online, owned by the Google account just
+  /// picked in [continueWithGoogle] (or picks one now).
+  Future<GoogleOutcome> createStudioWithGoogle({
+    required String serverUrl,
+  }) async {
+    final token = _pendingGoogle ?? await _google.pick();
+    _pendingGoogle = null;
+    if (token == null) return GoogleOutcome.cancelled;
+    final branding = _ref.read(brandingProvider);
+    final api = _ref.read(cloudApiFactoryProvider)(serverUrl);
+    final user = await api.googleRegister(
+      idToken: token.idToken,
+      studioName: branding.businessName,
+      ownerName: branding.owner.name,
+      profile: branding.toCloudJson(),
+    );
+    await _connected(api, serverUrl, token.email, user);
+    return GoogleOutcome.signedIn;
+  }
+
+  /// A team member joins their studio on this phone with the owner's code.
+  Future<GoogleOutcome> joinWithCode({
+    required String serverUrl,
+    required String code,
+  }) async {
+    final token = await _google.pick();
+    if (token == null) return GoogleOutcome.cancelled;
+    final api = _ref.read(cloudApiFactoryProvider)(serverUrl);
+    final user = await api.join(idToken: token.idToken, code: code);
+    await _connected(api, serverUrl, token.email, user, adoptServer: true);
+    return GoogleOutcome.signedIn;
+  }
+
+  /// The counter's "owner, confirm it's you": true only for the owner's
+  /// Google account of THIS studio. Doesn't change the device's session.
+  Future<bool?> confirmOwner() async {
+    final account = state.account;
+    final api = _api;
+    if (account == null || api == null) return false;
+    final token = await _google.pick();
+    if (token == null) return null;
+    try {
+      final user = await api.whoIs(token.idToken);
+      return user['role'] == 'OWNER' && '${user['studioId']}' == account.studioId;
+    } on CloudApiException catch (e) {
+      if (e.status == 404 || e.status == 403) return false;
+      rethrow;
+    } finally {
+      await _google.signOut();
+    }
+  }
+
   /// Signs this device in to an existing studio account. This device's
   /// data is merged into the account on the first sync.
   Future<void> signIn({
@@ -130,16 +228,27 @@ class CloudController extends StateNotifier<CloudState> {
     await _connected(api, serverUrl, email, user);
   }
 
+  /// [adoptServer]: this device is opening a studio that already exists
+  /// online, so the server's studio profile wins over whatever this
+  /// device has (a fresh phone must never overwrite the real studio).
   Future<void> _connected(
     CloudApi api,
     String serverUrl,
     String email,
-    Map<String, dynamic> user,
-  ) async {
+    Map<String, dynamic> user, {
+    bool adoptServer = false,
+  }) async {
     final previous = await _store.account();
     if (previous == null || previous.studioId != user['studioId']) {
       // A different studio: start bookkeeping from scratch.
       await _store.clear();
+    }
+    if (adoptServer) {
+      final hashes = await _store.pushedHashes();
+      hashes['studio'] = SyncService.hashOf(
+        SyncService.studioPayload(_ref.read(brandingProvider)),
+      );
+      await _store.savePushedHashes(hashes);
     }
     final account = CloudAccount(
       serverUrl: serverUrl.trim(),
@@ -147,12 +256,34 @@ class CloudController extends StateNotifier<CloudState> {
       studioId: '${user['studioId']}',
       studioName: '${user['studioName'] ?? ''}',
       ownerName: '${user['name'] ?? ''}',
+      role: user['role'] == 'STAFF' ? 'STAFF' : 'OWNER',
+      employeeId: '${user['employeeId'] ?? ''}',
     );
     await _store.saveAccount(account);
     _api = api;
+    _applyRole(account);
     state = CloudState(account: account, phase: SyncPhase.idle);
     _startTimer();
+    _gotStudio = false;
     await syncNow();
+    // A fresh phone that just opened its studio: no setup to do.
+    if (_gotStudio && _ref.read(setupRequiredProvider)) {
+      _ref.read(setupRequiredProvider.notifier).state = false;
+    }
+  }
+
+  /// A team member's own phone works as them; the owner's devices work
+  /// as the owner (the counter asks for the owner when needed).
+  void _applyRole(CloudAccount account) {
+    if (account.isStaff) {
+      _ref.read(roleProvider.notifier).state = AppRole.staff;
+      _ref.read(activeStaffProvider.notifier).state = ActiveUser(
+        employeeId: account.employeeId,
+        name: account.ownerName,
+      );
+      _ref.read(lockEnabledProvider.notifier).state = false;
+      _ref.read(unlockedProvider.notifier).state = true;
+    }
   }
 
   Future<void> signOut() async {
@@ -168,10 +299,21 @@ class CloudController extends StateNotifier<CloudState> {
         // Offline: the server forgets the token once FCM reports it gone.
       }
     }
+    final wasStaff = state.account?.isStaff ?? false;
     await _api?.logout();
     await _store.clear();
+    try {
+      await _google.signOut();
+    } catch (_) {
+      // Nothing to forget.
+    }
     _api = null;
     state = const CloudState();
+    if (wasStaff) {
+      // The phone goes back to being nobody's until someone signs in.
+      _ref.read(activeStaffProvider.notifier).state = null;
+      _ref.read(roleProvider.notifier).state = AppRole.owner;
+    }
   }
 
   /// The signed-in API client (null when not signed in).
@@ -213,6 +355,7 @@ class CloudController extends StateNotifier<CloudState> {
       store: _store,
       api: api,
       deviceId: await _store.deviceId(),
+      owner: !(state.account?.isStaff ?? false),
     );
     try {
       final result = await service.sync(
@@ -244,6 +387,7 @@ class CloudController extends StateNotifier<CloudState> {
   }
 
   Future<void> _applyStudio(StudioBranding remote) async {
+    _gotStudio = true;
     await _ref.read(studioConfigRepositoryProvider).save(remote);
     _ref.read(brandingProvider.notifier).state = remote;
   }

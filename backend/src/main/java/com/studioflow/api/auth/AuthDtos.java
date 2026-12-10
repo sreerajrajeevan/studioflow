@@ -31,6 +31,21 @@ public final class AuthDtos {
             @NotBlank @Pattern(regexp = "^\\d{4,6}$", message = "4-6 digits") String pin) {
     }
 
+    public record GoogleSignInRequest(@NotBlank @Size(max = 8192) String idToken) {
+    }
+
+    public record GoogleRegisterRequest(
+            @NotBlank @Size(max = 8192) String idToken,
+            @NotBlank @Size(max = 120) String studioName,
+            @Size(max = 80) String ownerName,
+            Map<String, Object> profile) {
+    }
+
+    public record JoinRequest(
+            @NotBlank @Size(max = 8192) String idToken,
+            @NotBlank @Size(max = 20) String code) {
+    }
+
     public record SessionUser(
             String id,
             String name,

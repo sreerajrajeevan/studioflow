@@ -69,10 +69,17 @@ class AuthIntegrationTest extends IntegrationTestBase {
         assertThat(staff.has("refreshToken")).isFalse();
         String staffToken = staff.get("accessToken").asText();
 
-        // Staff see the team without phone or salary.
+        // Staff see the rest of the team without phone or salary; their own
+        // record keeps its pay details (for "My pay").
+        putJson("/api/v1/employees/emp_2", owner.token(), Map.of(
+                "name", "Vijay Menon", "role", "Stylist", "phone", "9000000000",
+                "salaryType", "MONTHLY", "salaryMinor", 2000000), 200);
         JsonNode team = getJson("/api/v1/employees", staffToken, 200);
-        assertThat(team.get(0).has("salaryMinor")).isFalse();
-        assertThat(team.get(0).has("phone")).isFalse();
+        for (JsonNode e : team) {
+            boolean self = e.get("id").asText().equals("emp_1");
+            assertThat(e.has("salaryMinor")).isEqualTo(self);
+            assertThat(e.has("phone")).isEqualTo(self);
+        }
         JsonNode ownerTeam = getJson("/api/v1/employees", owner.token(), 200);
         assertThat(ownerTeam.get(0).get("salaryMinor").asLong()).isEqualTo(2800000);
 
@@ -81,7 +88,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
         putJson("/api/v1/catalog/services/svc_haircut", staffToken, Map.of(
                 "categoryId", "hair", "name", "Haircut", "priceMinor", 1), 403);
         putJson("/api/v1/studio", staffToken, Map.of("name", "Hacked"), 403);
-        putJson("/api/v1/employees/emp_2", staffToken, Map.of("name", "Ghost"), 403);
+        putJson("/api/v1/employees/emp_3", staffToken, Map.of("name", "Ghost"), 403);
     }
 
     @Test

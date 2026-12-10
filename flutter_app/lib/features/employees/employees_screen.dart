@@ -5,7 +5,9 @@ import '../../app/state.dart';
 import '../../core/format.dart';
 import '../../core/money.dart';
 import '../../core/price_parse.dart';
+import '../../data/cloud/sync_controller.dart';
 import '../../data/owner_service.dart';
+import 'phone_access_sheet.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../shared/sample_badge.dart';
@@ -133,6 +135,17 @@ class _EmployeeTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
+    // Online as the owner: each team member can be invited to their phone.
+    final account = ref.watch(cloudProvider).account;
+    final canInvite = isOwner &&
+        account != null &&
+        !account.isStaff &&
+        employee.isActive &&
+        !isStudioOwner;
+    final accessByTeam = canInvite
+        ? ref.watch(phoneAccessProvider).valueOrNull
+        : null;
+    final access = accessByTeam == null ? null : accessByTeam[employee.id];
     return Card(
       margin: const EdgeInsets.fromLTRB(20, 6, 20, 6),
       shape: isStudioOwner
@@ -176,6 +189,20 @@ class _EmployeeTile extends ConsumerWidget {
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (canInvite)
+                    IconButton(
+                      key: ValueKey('phone_access_${employee.id}'),
+                      tooltip: access?.joined ?? false
+                          ? 'On their phone'
+                          : 'Invite to their phone',
+                      onPressed: () => showPhoneAccessSheet(context, employee),
+                      icon: Icon(
+                        access?.joined ?? false
+                            ? Icons.mobile_friendly_rounded
+                            : Icons.add_to_home_screen_rounded,
+                        color: access?.joined ?? false ? scheme.primary : null,
+                      ),
+                    ),
                   IconButton(
                     icon: const Icon(Icons.edit_outlined),
                     tooltip: 'Edit',

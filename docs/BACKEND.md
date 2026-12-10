@@ -25,6 +25,9 @@ Spring Boot 3.5 · Java 21 · PostgreSQL 16 · Flyway · JWT.
   within a studio are serialized (transaction advisory lock), so the
   cursor order equals commit order and nothing is ever skipped.
 
+Google sign-in for owners and team members, invite codes and the
+counter: see [SIGN_IN.md](SIGN_IN.md).
+
 ## Endpoints
 
 | Method | Path | Who |

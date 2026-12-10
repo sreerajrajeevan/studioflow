@@ -14,6 +14,7 @@ import '../../domain/models.dart';
 import '../shared/studio_pickers.dart';
 import 'data_actions.dart';
 import 'starter_menus.dart';
+import 'welcome_screen.dart';
 
 /// How the catalog starts after setup.
 enum StartingData {
@@ -53,6 +54,10 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   /// Whether the owner also does services (and so bills as one of the
   /// team). Many owners don't, so it starts off.
   bool _ownerWorks = false;
+
+  /// On a fresh install that can sign in online, the welcome choice
+  /// (new studio / open my studio / join a team) comes first.
+  bool _welcomeDone = false;
 
   late final TextEditingController _name;
   late final TextEditingController _tagline;
@@ -238,6 +243,13 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_welcomeDone &&
+        ref.watch(setupRequiredProvider) &&
+        ref.watch(onlineSignInAvailableProvider)) {
+      return StudioWelcome(
+        onNewStudio: () => setState(() => _welcomeDone = true),
+      );
+    }
     final preview = _withTextFields(_draft);
     return BrandingThemePreview(
       branding: preview,

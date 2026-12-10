@@ -30,7 +30,8 @@ public class EmployeeController {
 
     /**
      * Staff see names and roles only; phone and salary are owner-only and
-     * are simply absent (null fields are not serialized) for staff.
+     * are simply absent (null fields are not serialized) for staff —
+     * except their OWN record, which "My pay" needs to work out earnings.
      */
     public record EmployeeDto(
             String id, String name, String role, String phone, String salaryType,
@@ -76,7 +77,7 @@ public class EmployeeController {
         CurrentUser user = CurrentUser.get();
         return employees.findByStudioIdOrderByNameAsc(user.studioId()).stream()
                 .filter(e -> user.isOwner() || e.active)
-                .map(e -> EmployeeDto.of(e, user.isOwner()))
+                .map(e -> EmployeeDto.of(e, user.isOwner() || e.clientId.equals(user.employeeId())))
                 .toList();
     }
 

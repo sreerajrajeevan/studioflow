@@ -77,6 +77,59 @@ class CloudApi {
     return _session(body);
   }
 
+  /// Google sign-in (owner or team member). Throws a 404
+  /// [CloudApiException] when no studio is linked to the account yet.
+  Future<Map<String, dynamic>> googleSignIn(String idToken) async {
+    final body = await _send('POST', '/auth/google',
+        auth: false, body: {'idToken': idToken});
+    return _session(body);
+  }
+
+  /// Creates a studio owned by the Google account.
+  Future<Map<String, dynamic>> googleRegister({
+    required String idToken,
+    required String studioName,
+    String? ownerName,
+    Map<String, Object?>? profile,
+  }) async {
+    final body = await _send('POST', '/auth/google/register', auth: false, body: {
+      'idToken': idToken,
+      'studioName': studioName,
+      if (ownerName != null && ownerName.trim().isNotEmpty)
+        'ownerName': ownerName.trim(),
+      if (profile != null) 'profile': profile,
+    });
+    return _session(body);
+  }
+
+  /// A team member joins with the owner's invite code.
+  Future<Map<String, dynamic>> join({
+    required String idToken,
+    required String code,
+  }) async {
+    final body = await _send('POST', '/auth/join',
+        auth: false, body: {'idToken': idToken, 'code': code});
+    return _session(body);
+  }
+
+  /// Checks who a Google account is WITHOUT changing this device's
+  /// session (the counter's "owner, confirm it's you"). The session the
+  /// server opened for the check is closed again.
+  Future<Map<String, dynamic>> whoIs(String idToken) async {
+    final body = await _send('POST', '/auth/google',
+        auth: false, body: {'idToken': idToken}) as Map<String, dynamic>;
+    final refresh = body['refreshToken'] as String?;
+    if (refresh != null) {
+      try {
+        await _send('POST', '/auth/logout',
+            auth: false, body: {'refreshToken': refresh});
+      } on CloudApiException {
+        // It expires on its own.
+      }
+    }
+    return (body['user'] as Map).cast<String, dynamic>();
+  }
+
   Future<void> logout() async {
     final refresh = await _tokens.readRefreshToken();
     _accessToken = null;

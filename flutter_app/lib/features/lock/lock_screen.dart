@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/state.dart';
 import '../../branding/brand_logo.dart';
+import '../../data/cloud/cloud_api.dart';
+import '../../data/cloud/google_accounts.dart';
+import '../../data/cloud/sync_controller.dart';
 import '../../data/owner_service.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
@@ -58,7 +61,43 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     return 'Wrong PIN';
   }
 
+  bool _checking = false;
+
+  void _enter({required AppRole role, ActiveUser? staff}) {
+    ref.read(roleProvider.notifier).state = role;
+    ref.read(activeStaffProvider.notifier).state = staff;
+    ref.read(unlockedProvider.notifier).state = true;
+    context.go('/billing');
+  }
+
+  /// Counter mode: the owner proves it's them with their Google account.
+  Future<void> _ownerWithGoogle() async {
+    if (_checking) return;
+    setState(() => _checking = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final ok = await ref.read(cloudProvider.notifier).confirmOwner();
+      if (!mounted || ok == null) return;
+      if (ok) {
+        _enter(role: AppRole.owner);
+      } else {
+        messenger.showSnackBar(const SnackBar(
+          content: Text('That Google account isn’t this studio’s owner.'),
+        ));
+      }
+    } on CloudApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } on GoogleSignInException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
   Future<void> _unlock({Employee? staff}) async {
+    if (staff == null && ref.read(counterModeProvider)) {
+      return _ownerWithGoogle();
+    }
     final store = ref.read(securityStoreProvider);
     final ok = await showModalBottomSheet<bool>(
       context: context,
@@ -100,6 +139,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     final terms = branding.terms;
     final team = ref.watch(staffListProvider).valueOrNull ?? const <Employee>[];
     final owner = ref.watch(ownerProvider);
+    final counter = ref.watch(counterModeProvider);
     // The owner unlocks with the owner PIN, never as one of the team.
     final unlockable = team
         .where((e) => _withPins.contains(e.id) && !owner.isOwner(e))
@@ -130,7 +170,9 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Tap your name and enter your PIN.',
+                  counter
+                      ? 'This phone is the studio counter.'
+                      : 'Tap your name and enter your PIN.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
@@ -140,8 +182,35 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                 OwnerUnlockCard(
                   key: const ValueKey('lock_owner'),
                   name: owner.name,
-                  onTap: () => _unlock(),
+                  hint: counter ? 'Confirm with Google' : 'Studio owner',
+                  onTap: _checking ? () {} : () => _unlock(),
                 ),
+                if (counter) ...[
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    height: 64,
+                    child: FilledButton.tonalIcon(
+                      key: const ValueKey('counter_start_billing'),
+                      onPressed: () => _enter(role: AppRole.staff),
+                      icon: const Icon(Icons.point_of_sale_rounded),
+                      label: const Text('Start billing'),
+                      style: FilledButton.styleFrom(
+                        textStyle: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Anyone can bill and mark attendance. Owner screens '
+                    'need the owner’s Google account.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+                if (_checking) ...[
+                  const SizedBox(height: 16),
+                  const Center(child: CircularProgressIndicator()),
+                ],
                 const SizedBox(height: 16),
                 Wrap(
                   alignment: WrapAlignment.center,
@@ -157,7 +226,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                       ),
                   ],
                 ),
-                if (unlockable.isEmpty) ...[
+                if (unlockable.isEmpty && !counter) ...[
                   const SizedBox(height: 18),
                   Text(
                     'No ${terms.staffLower} PINs yet — the owner can add them '
@@ -243,10 +312,16 @@ class _PersonTile extends StatelessWidget {
 /// The owner's way in: full width, filled with the studio colour and
 /// marked with a crown so it never looks like one of the team.
 class OwnerUnlockCard extends StatelessWidget {
-  const OwnerUnlockCard({super.key, required this.name, required this.onTap});
+  const OwnerUnlockCard({
+    super.key,
+    required this.name,
+    required this.onTap,
+    this.hint = 'Studio owner',
+  });
 
   final String name;
   final VoidCallback onTap;
+  final String hint;
 
   @override
   Widget build(BuildContext context) {
@@ -254,7 +329,7 @@ class OwnerUnlockCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Semantics(
       button: true,
-      label: '$name, owner. Unlock with the owner PIN.',
+      label: '$name, owner. $hint.',
       excludeSemantics: true,
       child: Material(
         color: scheme.primary,
@@ -287,7 +362,7 @@ class OwnerUnlockCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Studio owner',
+                        hint,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: scheme.onPrimary.withValues(alpha: 0.85),
                         ),
