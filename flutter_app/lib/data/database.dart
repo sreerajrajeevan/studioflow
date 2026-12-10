@@ -160,6 +160,17 @@ class SalaryAdvances extends Table {
   TextColumn get recordedBy => text()();
   TextColumn get reversalOfId => text().nullable()();
 
+  // v7: staff can ask for an advance themselves. A request is 'pending'
+  // until the owner approves or declines it (or 'approved' straight away
+  // when the studio lets staff take advances within their limit). Only
+  // 'approved' entries are money given, count toward limits as taken,
+  // and are deducted in payroll.
+  TextColumn get status =>
+      text().withDefault(const Constant('approved'))(); // approved|pending|declined
+  TextColumn get decidedBy => text().nullable()();
+  DateTimeColumn get decidedAt => dateTime().nullable()();
+  TextColumn get decisionNote => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -539,7 +550,7 @@ class AppDatabase extends _$AppDatabase {
       AppDatabase(executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -571,6 +582,9 @@ class AppDatabase extends _$AppDatabase {
               case 5:
                 await _migrate5To6(m);
                 version = 6;
+              case 6:
+                await _migrate6To7(m);
+                version = 7;
               default:
                 throw StateError(
                   'No migration defined from schema v$version to v$to',
@@ -687,6 +701,15 @@ class AppDatabase extends _$AppDatabase {
   /// ALTER against a table it does not have. On a production database
   /// (every table present, columns absent) this behaves exactly like a
   /// plain addColumn.
+  /// v6 -> v7: advance requests. Existing entries were all recorded by
+  /// the owner, so they become 'approved' through the column default.
+  Future<void> _migrate6To7(Migrator m) async {
+    await _addColumnIfMissing(m, salaryAdvances, salaryAdvances.status);
+    await _addColumnIfMissing(m, salaryAdvances, salaryAdvances.decidedBy);
+    await _addColumnIfMissing(m, salaryAdvances, salaryAdvances.decidedAt);
+    await _addColumnIfMissing(m, salaryAdvances, salaryAdvances.decisionNote);
+  }
+
   Future<void> _addColumnIfMissing(
     Migrator m,
     TableInfo table,

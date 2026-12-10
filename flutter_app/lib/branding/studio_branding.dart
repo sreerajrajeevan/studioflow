@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'advance_policy.dart';
 import 'business_type.dart';
 
+export 'advance_policy.dart';
 export 'business_type.dart';
 
 /// Sentinel [StudioBranding.logoAssetPath] value meaning "the embedded
@@ -63,6 +65,7 @@ class StudioBranding {
     this.defaultTaxBp = 0,
     this.phoneFormat = PhoneFormat.india,
     this.requireCustomerPhone = true,
+    this.advancePolicy = AdvancePolicy.standard,
   });
 
   static const defaultTaxRatesBp = <int>[0, 500, 1200, 1800, 2800];
@@ -119,6 +122,9 @@ class StudioBranding {
   final PhoneFormat phoneFormat;
   final bool requireCustomerPhone;
 
+  /// Rules for staff taking salary advances from "My pay".
+  final AdvancePolicy advancePolicy;
+
   ThemePreference get themePreference => followSystemTheme
       ? ThemePreference.system
       : (dark ? ThemePreference.dark : ThemePreference.light);
@@ -158,6 +164,7 @@ class StudioBranding {
     int? defaultTaxBp,
     PhoneFormat? phoneFormat,
     bool? requireCustomerPhone,
+    AdvancePolicy? advancePolicy,
   }) {
     return StudioBranding(
       businessName: businessName ?? this.businessName,
@@ -192,6 +199,7 @@ class StudioBranding {
       defaultTaxBp: defaultTaxBp ?? this.defaultTaxBp,
       phoneFormat: phoneFormat ?? this.phoneFormat,
       requireCustomerPhone: requireCustomerPhone ?? this.requireCustomerPhone,
+      advancePolicy: advancePolicy ?? this.advancePolicy,
     );
   }
 
@@ -220,6 +228,7 @@ class StudioBranding {
         'defaultTaxBp': defaultTaxBp,
         'phoneFormat': phoneFormat.name,
         'requireCustomerPhone': requireCustomerPhone,
+        'advancePolicy': advancePolicy.toJson(),
       };
 
   /// Applies a stored preferences map (unknown/invalid values fall back
@@ -269,6 +278,9 @@ class StudioBranding {
           : null,
       phoneFormat: phoneFmt,
       requireCustomerPhone: pick<bool>('requireCustomerPhone'),
+      advancePolicy: json.containsKey('advancePolicy')
+          ? AdvancePolicy.fromJson(json['advancePolicy'])
+          : null,
     );
   }
 }

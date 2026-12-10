@@ -41,8 +41,11 @@ class SyncResult {
 /// - Pull applies everything changed on the server since the stored
 ///   cursor (other devices of the studio), page by page.
 ///
-/// Payroll and salary advances stay on the device (and in backups) in
-/// this version.
+/// - Salary advances (staff requests, the owner's decisions, reversals)
+///   are pushed when they change and pulled from the studio's other
+///   devices, so a request made at the counter reaches the owner's phone.
+///
+/// Payroll runs stay on the device (and in backups) in this version.
 class SyncService {
   SyncService({
     required AppDatabase db,
@@ -120,6 +123,34 @@ class SyncService {
       }
     } finally {
       // Whatever got through stays recorded even if a later step failed.
+      await _store.savePushedHashes(hashes);
+    }
+
+    // --- Push: salary advances (requests, decisions, reversals) ---
+    // Oldest first, so an original always reaches the server before its
+    // reversal. A 409 means another device already decided differently;
+    // the pull below brings the server's answer and settles this device.
+    try {
+      final advances = await (_db.select(_db.salaryAdvances)
+            ..orderBy([(t) => OrderingTerm.asc(t.recordedAt)]))
+          .get();
+      for (final a in advances) {
+        final key = 'adv:${a.id}';
+        final payload = advancePayload(a);
+        final h = hashOf(payload);
+        if (hashes[key] == h) continue;
+        try {
+          await _api.put('/advances/${_seg(a.id)}', payload);
+          hashes[key] = h;
+          pushed++;
+        } on CloudApiException catch (e) {
+          if (e.isOffline || e.isAuth) rethrow;
+          if (e.status != 409) {
+            problems.add('Advance ${a.id}: ${e.message}');
+          }
+        }
+      }
+    } finally {
       await _store.savePushedHashes(hashes);
     }
 
@@ -336,8 +367,70 @@ class SyncService {
         await _applyBill((b as Map).cast<String, Object?>());
         count++;
       }
+      for (final a in (changes['advances'] as List? ?? const [])) {
+        final id = await _applyAdvance((a as Map).cast<String, Object?>());
+        if (id == null) continue;
+        final row = await (_db.select(_db.salaryAdvances)
+              ..where((t) => t.id.equals(id)))
+            .getSingle();
+        hashes['adv:$id'] = hashOf(advancePayload(row));
+        count++;
+      }
     });
     return count;
+  }
+
+  /// Stores an advance from the server (another device's request, or
+  /// the owner's decision on one). The server is authoritative for the
+  /// decision; amounts and people never change. Returns the id, or null
+  /// when the person isn't on this device yet.
+  Future<String?> _applyAdvance(Map<String, Object?> m) async {
+    final id = m['id'] as String;
+    final employeeId = m['employeeId'] as String;
+    final status = (m['status'] as String? ?? 'APPROVED').toLowerCase();
+    DateTime? instant(String key) => m[key] is String
+        ? DateTime.tryParse(m[key] as String)?.toLocal()
+        : null;
+    final method = (m['method'] as String? ?? 'CASH').toLowerCase();
+    final existing = await (_db.select(_db.salaryAdvances)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (existing == null) {
+      final employee = await (_db.select(_db.employees)
+            ..where((t) => t.id.equals(employeeId)))
+          .getSingleOrNull();
+      if (employee == null) return null;
+      await _db.into(_db.salaryAdvances).insert(
+            SalaryAdvancesCompanion.insert(
+              id: id,
+              employeeId: employeeId,
+              amountPaise: (m['amountMinor'] as num).toInt(),
+              businessDateKey: m['date'] as String,
+              recordedAt: instant('recordedAt') ?? DateTime.now(),
+              method: method,
+              notes: Value(m['notes'] as String?),
+              recordedBy: m['recordedBy'] as String? ?? 'Other device',
+              reversalOfId: Value(m['reversalOfId'] as String?),
+              status: Value(status),
+              decidedBy: Value(m['decidedBy'] as String?),
+              decidedAt: Value(instant('decidedAt')),
+              decisionNote: Value(m['decisionNote'] as String?),
+            ),
+          );
+      return id;
+    }
+    await (_db.update(_db.salaryAdvances)..where((t) => t.id.equals(id)))
+        .write(
+      SalaryAdvancesCompanion(
+        status: Value(status),
+        method: Value(method),
+        businessDateKey: Value(m['date'] as String),
+        decidedBy: Value(m['decidedBy'] as String?),
+        decidedAt: Value(instant('decidedAt')),
+        decisionNote: Value(m['decisionNote'] as String?),
+      ),
+    );
+    return id;
   }
 
   Future<void> _applyBill(Map<String, Object?> m) async {
@@ -494,6 +587,21 @@ class SyncService {
         'joiningDate': e.joiningDate == null
             ? null
             : StudioTime.dateKeyOf(e.joiningDate!),
+      };
+
+  static Map<String, Object?> advancePayload(AdvanceRow a) => {
+        'employeeId': a.employeeId,
+        'amountMinor': a.amountPaise,
+        'date': a.businessDateKey,
+        'recordedAt': a.recordedAt.toUtc().toIso8601String(),
+        'method': a.method.toUpperCase(),
+        'notes': a.notes,
+        'recordedBy': a.recordedBy,
+        'reversalOfId': a.reversalOfId,
+        'status': a.status.toUpperCase(),
+        'decidedBy': a.decidedBy,
+        'decidedAt': a.decidedAt?.toUtc().toIso8601String(),
+        'decisionNote': a.decisionNote,
       };
 
   static String attendanceStatusToServer(String local) => switch (local) {

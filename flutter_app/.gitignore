@@ -48,3 +48,4 @@ app.*.map.json
 .widget_preview/
 tool/shots/
 tool/frames/
+tool/advance_shots/

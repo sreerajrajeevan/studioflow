@@ -66,6 +66,9 @@ bool isLocked(Ref ref) =>
 bool roleCanSee(AppRole role, String location) {
   if (location == '/setup') return role == AppRole.owner;
   if (location == '/lock') return true;
+  // "My pay" is a staff member's own page (their earnings and advance
+  // requests); the owner manages everyone's advances in /advances.
+  if (location == '/my-pay') return role == AppRole.staff;
   if (role == AppRole.owner) return true;
   const staffAllowed = {'/billing', '/attendance', '/history', '/dashboard'};
   // The billing FLOW has sub-routes (customer details, services) — all

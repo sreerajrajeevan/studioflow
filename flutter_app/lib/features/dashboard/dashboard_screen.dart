@@ -50,6 +50,9 @@ class DashboardScreen extends ConsumerWidget {
 
     final t = today.valueOrNull;
     final w = week.valueOrNull;
+    final pendingAdvances = role == AppRole.owner
+        ? ref.watch(pendingAdvanceCountProvider).valueOrNull ?? 0
+        : 0;
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 28),
@@ -68,6 +71,41 @@ class DashboardScreen extends ConsumerWidget {
                   label: const Text('New bill'),
                 ),
         ),
+        // Staff advance requests reach the owner here first.
+        if (pendingAdvances > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: Card(
+              key: const ValueKey('dashboard_advance_requests'),
+              color: theme.colorScheme.secondaryContainer,
+              child: ListTile(
+                leading: Icon(
+                  Icons.request_quote_rounded,
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
+                title: Text(
+                  pendingAdvances == 1
+                      ? '1 advance request is waiting'
+                      : '$pendingAdvances advance requests are waiting',
+                  style: TextStyle(
+                    color: theme.colorScheme.onSecondaryContainer,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  'Approve or decline them',
+                  style: TextStyle(
+                    color: theme.colorScheme.onSecondaryContainer,
+                  ),
+                ),
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
+                onTap: () => context.go('/advances'),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
           child: StatGrid(

@@ -166,6 +166,35 @@ abstract interface class AdvanceRepository {
   /// the same id returns the stored entry instead of duplicating it.
   Future<SalaryAdvance> record(SalaryAdvance advance);
 
+  /// Approves a pending request (the money is given now). [method] and
+  /// [businessDateKey] may be set at approval — e.g. the request month's
+  /// payroll is already approved, so the advance moves to the current
+  /// month to be deducted there. Approving twice is a no-op; approving a
+  /// declined request is rejected.
+  Future<SalaryAdvance> approve(
+    String advanceId, {
+    required String actor,
+    AdvanceMethod? method,
+    String? businessDateKey,
+  });
+
+  /// Declines a pending request. It stays in the ledger, never counts.
+  Future<SalaryAdvance> decline(
+    String advanceId, {
+    required String actor,
+    String? reason,
+  });
+
+  /// Every employee's entries, newest first, optionally filtered.
+  Future<List<SalaryAdvance>> listAll({
+    String? fromKey,
+    String? toKey,
+    AdvanceStatus? status,
+  });
+
+  /// Number of requests waiting for the owner.
+  Future<int> pendingCount();
+
   /// Creates a reversal entry for an advance. The original is never
   /// modified or deleted. Reversing twice, or reversing a reversal,
   /// is rejected.
@@ -183,7 +212,8 @@ abstract interface class AdvanceRepository {
     String? toKey,
   });
 
-  /// Net advances in a business-date range (reversals subtract).
+  /// Net APPROVED advances in a business-date range (reversals
+  /// subtract; pending and declined requests don't count).
   Future<int> totalForPeriod(
     String employeeId, {
     required String fromKey,
