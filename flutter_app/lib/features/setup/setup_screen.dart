@@ -307,9 +307,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
             style: theme.textTheme.headlineMedium),
         const SizedBox(height: 6),
         Text(
-          'StudioFlow works for any studio — salons, spas, gyms, tattoo '
-          'parlours, photo studios and more. Everything here can be '
-          'changed later in Settings.',
+          'StudioFlow works for any studio — beauty parlours, spas, '
+          'gyms, tattoo parlours, photo studios and more. Everything '
+          'here can be changed later in Settings.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

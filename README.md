@@ -1,7 +1,7 @@
 # StudioFlow — Studio Management for Any Studio
 
 Offline-first billing (POS), team, attendance, payroll and reports for
-**any** appointment-and-walk-in business: hair salons, barbershops, spas,
+**any** appointment-and-walk-in business: men's, ladies' and unisex beauty parlours, spas,
 nail and makeup studios, tattoo parlours, gyms, yoga and dance studios,
 photo studios, pet groomers, clinics — or anything else. One codebase,
 Android phones and tablets now; desktop and web later.

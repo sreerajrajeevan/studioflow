@@ -31,35 +31,81 @@ class StarterCategory {
 }
 
 List<StarterCategory> starterMenuFor(BusinessType type) => switch (type) {
-      BusinessType.salon => const [
+      BusinessType.mensParlour => const [
+          StarterCategory('Hair', [
+            StarterItem('Haircut', 250, 30),
+            StarterItem('Kids Haircut', 150, 20),
+            StarterItem('Hair Wash', 100, 15),
+            StarterItem('Hair Colour', 600, 45),
+            StarterItem('Hair Spa', 700, 40),
+          ]),
+          StarterCategory('Beard', [
+            StarterItem('Beard Trim', 100, 15),
+            StarterItem('Clean Shave', 100, 20),
+            StarterItem('Beard Styling', 200, 20),
+            StarterItem('Beard Colour', 300, 30),
+          ]),
+          StarterCategory('Skin', [
+            StarterItem('Face Cleanup', 500, 30),
+            StarterItem('Facial', 1000, 45),
+            StarterItem('De-tan', 600, 30),
+          ]),
+          StarterCategory('Massage', [
+            StarterItem('Head Massage', 250, 20),
+          ]),
+        ],
+      BusinessType.ladiesParlour => const [
           StarterCategory('Hair', [
             StarterItem('Haircut', 400, 30),
             StarterItem('Hair Wash & Blow-dry', 300, 30),
             StarterItem('Hair Colour', 1800, 90),
-            StarterItem('Highlights', 2500, 120),
-            StarterItem('Hair Spa', 1200, 45),
+            StarterItem('Hair Spa', 1000, 45),
             StarterItem('Keratin Treatment', 4500, 150),
           ]),
-          StarterCategory('Styling', [
-            StarterItem('Blow-dry Styling', 500, 30),
-            StarterItem('Updo', 1200, 45),
+          StarterCategory('Threading', [
+            StarterItem('Eyebrow Threading', 50, 10),
+            StarterItem('Upper Lip Threading', 30, 5),
+            StarterItem('Full Face Threading', 200, 20),
+          ]),
+          StarterCategory('Skin', [
+            StarterItem('Cleanup', 600, 30),
+            StarterItem('Facial', 1200, 60),
+            StarterItem('De-tan', 600, 30),
+          ]),
+          StarterCategory('Waxing', [
+            StarterItem('Waxing — Full Arms', 400, 20),
+            StarterItem('Waxing — Full Legs', 600, 30),
+          ]),
+          StarterCategory('Hands & Feet', [
+            StarterItem('Manicure', 500, 30),
+            StarterItem('Pedicure', 700, 40),
+          ]),
+          StarterCategory('Bridal', [
+            StarterItem('Bridal Makeup', 12000, 180),
+            StarterItem('Saree Draping', 500, 20),
           ]),
         ],
-      BusinessType.barbershop => const [
+      BusinessType.unisexParlour => const [
           StarterCategory('Hair', [
-            StarterItem('Haircut', 300, 30),
+            StarterItem("Men's Haircut", 300, 30),
+            StarterItem("Women's Haircut", 450, 40),
             StarterItem('Kids Haircut', 200, 20),
             StarterItem('Hair Wash', 150, 15),
-            StarterItem('Hair Colour', 800, 45),
+            StarterItem('Hair Colour', 1500, 60),
+            StarterItem('Hair Spa', 1000, 45),
           ]),
           StarterCategory('Beard', [
             StarterItem('Beard Trim', 150, 15),
             StarterItem('Clean Shave', 150, 20),
-            StarterItem('Beard Styling', 250, 20),
           ]),
-          StarterCategory('Care', [
-            StarterItem('Face Cleanup', 500, 30),
-            StarterItem('Head Massage', 300, 20),
+          StarterCategory('Skin', [
+            StarterItem('Eyebrow Threading', 50, 10),
+            StarterItem('Cleanup', 600, 30),
+            StarterItem('Facial', 1200, 60),
+          ]),
+          StarterCategory('Hands & Feet', [
+            StarterItem('Manicure', 500, 30),
+            StarterItem('Pedicure', 700, 40),
           ]),
         ],
       BusinessType.beautySpa => const [

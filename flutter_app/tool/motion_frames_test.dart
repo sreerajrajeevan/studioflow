@@ -54,7 +54,7 @@ void main() {
   final salon = genericStudioBranding.copyWith(
     businessName: 'Urban Edge Salon',
     tagline: 'Hair · Beauty · Spa',
-    businessType: BusinessType.salon,
+    businessType: BusinessType.unisexParlour,
     staffTerm: 'Stylist',
     customerTerm: 'Client',
   );
