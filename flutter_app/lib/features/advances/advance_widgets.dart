@@ -17,7 +17,8 @@ String advanceStatusLabel(SalaryAdvance a, {bool reversed = false}) {
 }
 
 class AdvanceStatusPill extends StatelessWidget {
-  const AdvanceStatusPill({super.key, required this.advance, this.reversed = false});
+  const AdvanceStatusPill(
+      {super.key, required this.advance, this.reversed = false});
 
   final SalaryAdvance advance;
   final bool reversed;

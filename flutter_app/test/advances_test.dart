@@ -12,6 +12,7 @@ import 'package:studioflow/data/database.dart';
 import 'package:studioflow/data/payroll_repository.dart';
 import 'package:studioflow/data/people_repository.dart';
 import 'package:studioflow/data/providers.dart';
+import 'package:studioflow/data/repositories_impl.dart';
 import 'package:studioflow/domain/models.dart';
 
 /// Staff self-service salary advances: the allowance arithmetic, the
@@ -141,8 +142,7 @@ void main() {
           monthlySalaryPaise: 100000,
         ),
       );
-      final none =
-          await service.allowanceFor('emp_2', AdvancePolicy.standard);
+      final none = await service.allowanceFor('emp_2', AdvancePolicy.standard);
       // Unmarked days may be paid under the studio's rules; either way a
       // request is only possible against money actually earned.
       expect(none.availablePaise <= halfRoundedDown(none.earnedPaise), isTrue);
@@ -156,8 +156,7 @@ void main() {
   });
 
   group('owner decisions', () {
-    test('automatic mode records the advance as given straight away',
-        () async {
+    test('automatic mode records the advance as given straight away', () async {
       const auto = AdvancePolicy(approval: AdvanceApproval.automatic);
       final a = await ask('adv_auto', 10000, policy: auto);
       expect(a.status, AdvanceStatus.approved);
@@ -241,8 +240,8 @@ void main() {
       final draft = await payroll.getOrCreateDraft('2026-10', 'Owner');
       await payroll.approve(draft.id, 'Owner', acknowledgeIncomplete: true);
 
-      final request = (await advances.listAll(status: AdvanceStatus.pending))
-          .single;
+      final request =
+          (await advances.listAll(status: AdvanceStatus.pending)).single;
       final (approved, moved) = await service.approve(
         request,
         actor: 'Owner',
@@ -392,8 +391,7 @@ void main() {
       expect(entry.decisionNote, 'Ask again next week');
     });
 
-    testWidgets('My pay is staff-only; Advances is owner-only',
-        (tester) async {
+    testWidgets('My pay is staff-only; Advances is owner-only', (tester) async {
       expect(roleCanSee(AppRole.staff, '/my-pay'), isTrue);
       expect(roleCanSee(AppRole.owner, '/my-pay'), isFalse);
       expect(roleCanSee(AppRole.staff, '/advances'), isFalse);

@@ -87,9 +87,8 @@ class _AdvancesScreenState extends ConsumerState<AdvancesScreen> {
     final repo = ref.read(advanceRepositoryProvider);
     final service = ref.read(advanceServiceProvider);
     final policy = ref.read(brandingProvider).advancePolicy;
-    final pending = (await repo.listAll(status: AdvanceStatus.pending))
-        .reversed
-        .toList();
+    final pending =
+        (await repo.listAll(status: AdvanceStatus.pending)).reversed.toList();
     final allowances = <String, AdvanceAllowance>{};
     for (final id in {for (final p in pending) p.employeeId}) {
       allowances[id] = await service.allowanceFor(id, policy);
@@ -275,9 +274,8 @@ class _AdvancesScreenState extends ConsumerState<AdvancesScreen> {
   ) {
     final theme = Theme.of(context);
     final (y, m, _) = StudioTime.parseKey(_dateKey);
-    final given = data == null
-        ? 0
-        : data.ledger.fold(0, (sum, e) => sum + e.takenPaise);
+    final given =
+        data == null ? 0 : data.ledger.fold(0, (sum, e) => sum + e.takenPaise);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
       child: Column(
@@ -315,8 +313,7 @@ class _AdvancesScreenState extends ConsumerState<AdvancesScreen> {
                     key: ValueKey('ledger_filter_${e.id}'),
                     label: Text(e.name),
                     selected: _filterEmployeeId == e.id,
-                    onSelected: (_) =>
-                        setState(() => _filterEmployeeId = e.id),
+                    onSelected: (_) => setState(() => _filterEmployeeId = e.id),
                   ),
                 ],
               ],
@@ -751,7 +748,8 @@ class _PolicyCard extends StatelessWidget {
                   'From "My pay", after unlocking with their own PIN.',
                 ),
                 value: policy.staffCanRequest,
-                onChanged: (v) => onChanged(policy.copyWith(staffCanRequest: v)),
+                onChanged: (v) =>
+                    onChanged(policy.copyWith(staffCanRequest: v)),
               ),
               if (!lockEnabled)
                 Container(
@@ -834,7 +832,8 @@ class _PolicyCard extends StatelessWidget {
 }
 
 class _DailyCapField extends StatefulWidget {
-  const _DailyCapField({super.key, required this.paise, required this.onChanged});
+  const _DailyCapField(
+      {super.key, required this.paise, required this.onChanged});
 
   final int paise;
   final ValueChanged<int> onChanged;

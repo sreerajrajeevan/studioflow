@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/state.dart';
+import '../../branding/advance_policy.dart';
 import '../../core/format.dart';
 import '../../core/money.dart' show newDraftId;
 import '../../core/motion_kit.dart';
@@ -51,9 +52,8 @@ class _MyPayScreenState extends ConsumerState<MyPayScreen> {
 
   Future<_MyPayData> _load(String employeeId) async {
     final policy = ref.read(brandingProvider).advancePolicy;
-    final allowance = await ref
-        .read(advanceServiceProvider)
-        .allowanceFor(employeeId, policy);
+    final allowance =
+        await ref.read(advanceServiceProvider).allowanceFor(employeeId, policy);
     final today = StudioTime.todayKey();
     final entries = await ref.read(advanceRepositoryProvider).listForEmployee(
           employeeId,
@@ -192,9 +192,8 @@ class _MyPayScreenState extends ConsumerState<MyPayScreen> {
                     ),
                     MoneyRow(
                       label: 'Advances taken',
-                      value: a.takenPaise == 0
-                          ? inr(0)
-                          : '− ${inr(a.takenPaise)}',
+                      value:
+                          a.takenPaise == 0 ? inr(0) : '− ${inr(a.takenPaise)}',
                       valueKey: const ValueKey('my_pay_taken'),
                     ),
                     if (a.pendingPaise > 0)
@@ -366,8 +365,7 @@ class _RequestForm extends StatelessWidget {
             valueListenable: amount,
             builder: (context, value, _) {
               final paise = parseInrToPaise(value.text);
-              final valid =
-                  paise != null && paise > 0 && paise <= available;
+              final valid = paise != null && paise > 0 && paise <= available;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

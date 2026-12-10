@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import '../branding/advance_policy.dart';
 import '../core/format.dart';
-import '../core/payroll_engine.dart';
 import '../core/studio_time.dart';
 import '../domain/models.dart';
 import '../domain/repositories.dart';
@@ -126,7 +125,8 @@ class AdvanceService {
     for (final e in entries) {
       taken += e.takenPaise;
       if (e.isPending) pending += e.amountPaise;
-      if (e.businessDateKey == today && !e.isReversal &&
+      if (e.businessDateKey == today &&
+          !e.isReversal &&
           e.status != AdvanceStatus.declined) {
         todaySum += e.amountPaise;
       }
@@ -151,10 +151,10 @@ class AdvanceService {
       blocked = 'Nothing earned yet this month — attendance decides '
           'what you have earned.';
     } else if (available <= 0) {
-      blocked = policy.dailyLimitPaise > 0 &&
-              policy.dailyLimitPaise - todaySum <= 0
-          ? 'You have reached today\'s limit. Try again tomorrow.'
-          : 'You have reached your advance limit for this month.';
+      blocked =
+          policy.dailyLimitPaise > 0 && policy.dailyLimitPaise - todaySum <= 0
+              ? 'You have reached today\'s limit. Try again tomorrow.'
+              : 'You have reached your advance limit for this month.';
     }
 
     return AdvanceAllowance(

@@ -7255,6 +7255,31 @@ class $SalaryAdvancesTable extends SalaryAdvances
   late final GeneratedColumn<String> reversalOfId = GeneratedColumn<String>(
       'reversal_of_id', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('approved'));
+  static const VerificationMeta _decidedByMeta =
+      const VerificationMeta('decidedBy');
+  @override
+  late final GeneratedColumn<String> decidedBy = GeneratedColumn<String>(
+      'decided_by', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _decidedAtMeta =
+      const VerificationMeta('decidedAt');
+  @override
+  late final GeneratedColumn<DateTime> decidedAt = GeneratedColumn<DateTime>(
+      'decided_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _decisionNoteMeta =
+      const VerificationMeta('decisionNote');
+  @override
+  late final GeneratedColumn<String> decisionNote = GeneratedColumn<String>(
+      'decision_note', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -7265,7 +7290,11 @@ class $SalaryAdvancesTable extends SalaryAdvances
         method,
         notes,
         recordedBy,
-        reversalOfId
+        reversalOfId,
+        status,
+        decidedBy,
+        decidedAt,
+        decisionNote
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -7338,6 +7367,24 @@ class $SalaryAdvancesTable extends SalaryAdvances
           reversalOfId.isAcceptableOrUnknown(
               data['reversal_of_id']!, _reversalOfIdMeta));
     }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    }
+    if (data.containsKey('decided_by')) {
+      context.handle(_decidedByMeta,
+          decidedBy.isAcceptableOrUnknown(data['decided_by']!, _decidedByMeta));
+    }
+    if (data.containsKey('decided_at')) {
+      context.handle(_decidedAtMeta,
+          decidedAt.isAcceptableOrUnknown(data['decided_at']!, _decidedAtMeta));
+    }
+    if (data.containsKey('decision_note')) {
+      context.handle(
+          _decisionNoteMeta,
+          decisionNote.isAcceptableOrUnknown(
+              data['decision_note']!, _decisionNoteMeta));
+    }
     return context;
   }
 
@@ -7365,6 +7412,14 @@ class $SalaryAdvancesTable extends SalaryAdvances
           .read(DriftSqlType.string, data['${effectivePrefix}recorded_by'])!,
       reversalOfId: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}reversal_of_id']),
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      decidedBy: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}decided_by']),
+      decidedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}decided_at']),
+      decisionNote: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}decision_note']),
     );
   }
 
@@ -7384,6 +7439,10 @@ class AdvanceRow extends DataClass implements Insertable<AdvanceRow> {
   final String? notes;
   final String recordedBy;
   final String? reversalOfId;
+  final String status;
+  final String? decidedBy;
+  final DateTime? decidedAt;
+  final String? decisionNote;
   const AdvanceRow(
       {required this.id,
       required this.employeeId,
@@ -7393,7 +7452,11 @@ class AdvanceRow extends DataClass implements Insertable<AdvanceRow> {
       required this.method,
       this.notes,
       required this.recordedBy,
-      this.reversalOfId});
+      this.reversalOfId,
+      required this.status,
+      this.decidedBy,
+      this.decidedAt,
+      this.decisionNote});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -7409,6 +7472,16 @@ class AdvanceRow extends DataClass implements Insertable<AdvanceRow> {
     map['recorded_by'] = Variable<String>(recordedBy);
     if (!nullToAbsent || reversalOfId != null) {
       map['reversal_of_id'] = Variable<String>(reversalOfId);
+    }
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || decidedBy != null) {
+      map['decided_by'] = Variable<String>(decidedBy);
+    }
+    if (!nullToAbsent || decidedAt != null) {
+      map['decided_at'] = Variable<DateTime>(decidedAt);
+    }
+    if (!nullToAbsent || decisionNote != null) {
+      map['decision_note'] = Variable<String>(decisionNote);
     }
     return map;
   }
@@ -7427,6 +7500,16 @@ class AdvanceRow extends DataClass implements Insertable<AdvanceRow> {
       reversalOfId: reversalOfId == null && nullToAbsent
           ? const Value.absent()
           : Value(reversalOfId),
+      status: Value(status),
+      decidedBy: decidedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(decidedBy),
+      decidedAt: decidedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(decidedAt),
+      decisionNote: decisionNote == null && nullToAbsent
+          ? const Value.absent()
+          : Value(decisionNote),
     );
   }
 
@@ -7443,6 +7526,10 @@ class AdvanceRow extends DataClass implements Insertable<AdvanceRow> {
       notes: serializer.fromJson<String?>(json['notes']),
       recordedBy: serializer.fromJson<String>(json['recordedBy']),
       reversalOfId: serializer.fromJson<String?>(json['reversalOfId']),
+      status: serializer.fromJson<String>(json['status']),
+      decidedBy: serializer.fromJson<String?>(json['decidedBy']),
+      decidedAt: serializer.fromJson<DateTime?>(json['decidedAt']),
+      decisionNote: serializer.fromJson<String?>(json['decisionNote']),
     );
   }
   @override
@@ -7458,6 +7545,10 @@ class AdvanceRow extends DataClass implements Insertable<AdvanceRow> {
       'notes': serializer.toJson<String?>(notes),
       'recordedBy': serializer.toJson<String>(recordedBy),
       'reversalOfId': serializer.toJson<String?>(reversalOfId),
+      'status': serializer.toJson<String>(status),
+      'decidedBy': serializer.toJson<String?>(decidedBy),
+      'decidedAt': serializer.toJson<DateTime?>(decidedAt),
+      'decisionNote': serializer.toJson<String?>(decisionNote),
     };
   }
 
@@ -7470,7 +7561,11 @@ class AdvanceRow extends DataClass implements Insertable<AdvanceRow> {
           String? method,
           Value<String?> notes = const Value.absent(),
           String? recordedBy,
-          Value<String?> reversalOfId = const Value.absent()}) =>
+          Value<String?> reversalOfId = const Value.absent(),
+          String? status,
+          Value<String?> decidedBy = const Value.absent(),
+          Value<DateTime?> decidedAt = const Value.absent(),
+          Value<String?> decisionNote = const Value.absent()}) =>
       AdvanceRow(
         id: id ?? this.id,
         employeeId: employeeId ?? this.employeeId,
@@ -7482,6 +7577,11 @@ class AdvanceRow extends DataClass implements Insertable<AdvanceRow> {
         recordedBy: recordedBy ?? this.recordedBy,
         reversalOfId:
             reversalOfId.present ? reversalOfId.value : this.reversalOfId,
+        status: status ?? this.status,
+        decidedBy: decidedBy.present ? decidedBy.value : this.decidedBy,
+        decidedAt: decidedAt.present ? decidedAt.value : this.decidedAt,
+        decisionNote:
+            decisionNote.present ? decisionNote.value : this.decisionNote,
       );
   AdvanceRow copyWithCompanion(SalaryAdvancesCompanion data) {
     return AdvanceRow(
@@ -7502,6 +7602,12 @@ class AdvanceRow extends DataClass implements Insertable<AdvanceRow> {
       reversalOfId: data.reversalOfId.present
           ? data.reversalOfId.value
           : this.reversalOfId,
+      status: data.status.present ? data.status.value : this.status,
+      decidedBy: data.decidedBy.present ? data.decidedBy.value : this.decidedBy,
+      decidedAt: data.decidedAt.present ? data.decidedAt.value : this.decidedAt,
+      decisionNote: data.decisionNote.present
+          ? data.decisionNote.value
+          : this.decisionNote,
     );
   }
 
@@ -7516,14 +7622,30 @@ class AdvanceRow extends DataClass implements Insertable<AdvanceRow> {
           ..write('method: $method, ')
           ..write('notes: $notes, ')
           ..write('recordedBy: $recordedBy, ')
-          ..write('reversalOfId: $reversalOfId')
+          ..write('reversalOfId: $reversalOfId, ')
+          ..write('status: $status, ')
+          ..write('decidedBy: $decidedBy, ')
+          ..write('decidedAt: $decidedAt, ')
+          ..write('decisionNote: $decisionNote')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, employeeId, amountPaise, businessDateKey,
-      recordedAt, method, notes, recordedBy, reversalOfId);
+  int get hashCode => Object.hash(
+      id,
+      employeeId,
+      amountPaise,
+      businessDateKey,
+      recordedAt,
+      method,
+      notes,
+      recordedBy,
+      reversalOfId,
+      status,
+      decidedBy,
+      decidedAt,
+      decisionNote);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -7536,7 +7658,11 @@ class AdvanceRow extends DataClass implements Insertable<AdvanceRow> {
           other.method == this.method &&
           other.notes == this.notes &&
           other.recordedBy == this.recordedBy &&
-          other.reversalOfId == this.reversalOfId);
+          other.reversalOfId == this.reversalOfId &&
+          other.status == this.status &&
+          other.decidedBy == this.decidedBy &&
+          other.decidedAt == this.decidedAt &&
+          other.decisionNote == this.decisionNote);
 }
 
 class SalaryAdvancesCompanion extends UpdateCompanion<AdvanceRow> {
@@ -7549,6 +7675,10 @@ class SalaryAdvancesCompanion extends UpdateCompanion<AdvanceRow> {
   final Value<String?> notes;
   final Value<String> recordedBy;
   final Value<String?> reversalOfId;
+  final Value<String> status;
+  final Value<String?> decidedBy;
+  final Value<DateTime?> decidedAt;
+  final Value<String?> decisionNote;
   final Value<int> rowid;
   const SalaryAdvancesCompanion({
     this.id = const Value.absent(),
@@ -7560,6 +7690,10 @@ class SalaryAdvancesCompanion extends UpdateCompanion<AdvanceRow> {
     this.notes = const Value.absent(),
     this.recordedBy = const Value.absent(),
     this.reversalOfId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.decidedBy = const Value.absent(),
+    this.decidedAt = const Value.absent(),
+    this.decisionNote = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SalaryAdvancesCompanion.insert({
@@ -7572,6 +7706,10 @@ class SalaryAdvancesCompanion extends UpdateCompanion<AdvanceRow> {
     this.notes = const Value.absent(),
     required String recordedBy,
     this.reversalOfId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.decidedBy = const Value.absent(),
+    this.decidedAt = const Value.absent(),
+    this.decisionNote = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         employeeId = Value(employeeId),
@@ -7590,6 +7728,10 @@ class SalaryAdvancesCompanion extends UpdateCompanion<AdvanceRow> {
     Expression<String>? notes,
     Expression<String>? recordedBy,
     Expression<String>? reversalOfId,
+    Expression<String>? status,
+    Expression<String>? decidedBy,
+    Expression<DateTime>? decidedAt,
+    Expression<String>? decisionNote,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -7602,6 +7744,10 @@ class SalaryAdvancesCompanion extends UpdateCompanion<AdvanceRow> {
       if (notes != null) 'notes': notes,
       if (recordedBy != null) 'recorded_by': recordedBy,
       if (reversalOfId != null) 'reversal_of_id': reversalOfId,
+      if (status != null) 'status': status,
+      if (decidedBy != null) 'decided_by': decidedBy,
+      if (decidedAt != null) 'decided_at': decidedAt,
+      if (decisionNote != null) 'decision_note': decisionNote,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -7616,6 +7762,10 @@ class SalaryAdvancesCompanion extends UpdateCompanion<AdvanceRow> {
       Value<String?>? notes,
       Value<String>? recordedBy,
       Value<String?>? reversalOfId,
+      Value<String>? status,
+      Value<String?>? decidedBy,
+      Value<DateTime?>? decidedAt,
+      Value<String?>? decisionNote,
       Value<int>? rowid}) {
     return SalaryAdvancesCompanion(
       id: id ?? this.id,
@@ -7627,6 +7777,10 @@ class SalaryAdvancesCompanion extends UpdateCompanion<AdvanceRow> {
       notes: notes ?? this.notes,
       recordedBy: recordedBy ?? this.recordedBy,
       reversalOfId: reversalOfId ?? this.reversalOfId,
+      status: status ?? this.status,
+      decidedBy: decidedBy ?? this.decidedBy,
+      decidedAt: decidedAt ?? this.decidedAt,
+      decisionNote: decisionNote ?? this.decisionNote,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -7661,6 +7815,18 @@ class SalaryAdvancesCompanion extends UpdateCompanion<AdvanceRow> {
     if (reversalOfId.present) {
       map['reversal_of_id'] = Variable<String>(reversalOfId.value);
     }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (decidedBy.present) {
+      map['decided_by'] = Variable<String>(decidedBy.value);
+    }
+    if (decidedAt.present) {
+      map['decided_at'] = Variable<DateTime>(decidedAt.value);
+    }
+    if (decisionNote.present) {
+      map['decision_note'] = Variable<String>(decisionNote.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -7679,6 +7845,10 @@ class SalaryAdvancesCompanion extends UpdateCompanion<AdvanceRow> {
           ..write('notes: $notes, ')
           ..write('recordedBy: $recordedBy, ')
           ..write('reversalOfId: $reversalOfId, ')
+          ..write('status: $status, ')
+          ..write('decidedBy: $decidedBy, ')
+          ..write('decidedAt: $decidedAt, ')
+          ..write('decisionNote: $decisionNote, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -15901,6 +16071,10 @@ typedef $$SalaryAdvancesTableCreateCompanionBuilder = SalaryAdvancesCompanion
   Value<String?> notes,
   required String recordedBy,
   Value<String?> reversalOfId,
+  Value<String> status,
+  Value<String?> decidedBy,
+  Value<DateTime?> decidedAt,
+  Value<String?> decisionNote,
   Value<int> rowid,
 });
 typedef $$SalaryAdvancesTableUpdateCompanionBuilder = SalaryAdvancesCompanion
@@ -15914,6 +16088,10 @@ typedef $$SalaryAdvancesTableUpdateCompanionBuilder = SalaryAdvancesCompanion
   Value<String?> notes,
   Value<String> recordedBy,
   Value<String?> reversalOfId,
+  Value<String> status,
+  Value<String?> decidedBy,
+  Value<DateTime?> decidedAt,
+  Value<String?> decisionNote,
   Value<int> rowid,
 });
 
@@ -15971,6 +16149,18 @@ class $$SalaryAdvancesTableFilterComposer
   ColumnFilters<String> get reversalOfId => $composableBuilder(
       column: $table.reversalOfId, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get decidedBy => $composableBuilder(
+      column: $table.decidedBy, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get decidedAt => $composableBuilder(
+      column: $table.decidedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get decisionNote => $composableBuilder(
+      column: $table.decisionNote, builder: (column) => ColumnFilters(column));
+
   $$EmployeesTableFilterComposer get employeeId {
     final $$EmployeesTableFilterComposer composer = $composerBuilder(
         composer: this,
@@ -16027,6 +16217,19 @@ class $$SalaryAdvancesTableOrderingComposer
       column: $table.reversalOfId,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get decidedBy => $composableBuilder(
+      column: $table.decidedBy, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get decidedAt => $composableBuilder(
+      column: $table.decidedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get decisionNote => $composableBuilder(
+      column: $table.decisionNote,
+      builder: (column) => ColumnOrderings(column));
+
   $$EmployeesTableOrderingComposer get employeeId {
     final $$EmployeesTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -16080,6 +16283,18 @@ class $$SalaryAdvancesTableAnnotationComposer
 
   GeneratedColumn<String> get reversalOfId => $composableBuilder(
       column: $table.reversalOfId, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get decidedBy =>
+      $composableBuilder(column: $table.decidedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get decidedAt =>
+      $composableBuilder(column: $table.decidedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get decisionNote => $composableBuilder(
+      column: $table.decisionNote, builder: (column) => column);
 
   $$EmployeesTableAnnotationComposer get employeeId {
     final $$EmployeesTableAnnotationComposer composer = $composerBuilder(
@@ -16135,6 +16350,10 @@ class $$SalaryAdvancesTableTableManager extends RootTableManager<
             Value<String?> notes = const Value.absent(),
             Value<String> recordedBy = const Value.absent(),
             Value<String?> reversalOfId = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<String?> decidedBy = const Value.absent(),
+            Value<DateTime?> decidedAt = const Value.absent(),
+            Value<String?> decisionNote = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               SalaryAdvancesCompanion(
@@ -16147,6 +16366,10 @@ class $$SalaryAdvancesTableTableManager extends RootTableManager<
             notes: notes,
             recordedBy: recordedBy,
             reversalOfId: reversalOfId,
+            status: status,
+            decidedBy: decidedBy,
+            decidedAt: decidedAt,
+            decisionNote: decisionNote,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -16159,6 +16382,10 @@ class $$SalaryAdvancesTableTableManager extends RootTableManager<
             Value<String?> notes = const Value.absent(),
             required String recordedBy,
             Value<String?> reversalOfId = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<String?> decidedBy = const Value.absent(),
+            Value<DateTime?> decidedAt = const Value.absent(),
+            Value<String?> decisionNote = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               SalaryAdvancesCompanion.insert(
@@ -16171,6 +16398,10 @@ class $$SalaryAdvancesTableTableManager extends RootTableManager<
             notes: notes,
             recordedBy: recordedBy,
             reversalOfId: reversalOfId,
+            status: status,
+            decidedBy: decidedBy,
+            decidedAt: decidedAt,
+            decisionNote: decisionNote,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
