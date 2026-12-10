@@ -40,6 +40,32 @@ void main() {
       expect(cart.state.totalPaise, 15000);
     });
 
+    test('tile minus takes one off, then removes the service', () {
+      final cart = CartNotifier();
+      cart.removeService(haircut); // not on the bill: nothing happens
+      expect(cart.state.lines, isEmpty);
+      cart.addService(haircut);
+      cart.addService(haircut);
+      cart.addService(beard);
+      cart.removeService(haircut);
+      expect(cart.state.quantityOf('svc_haircut'), 1);
+      expect(cart.state.totalPaise, 30000 + 15000);
+      cart.removeService(haircut);
+      expect(cart.state.quantityOf('svc_haircut'), 0);
+      expect(cart.state.lines.single.serviceId, 'svc_beard_trim');
+    });
+
+    test('tile minus prefers the current price, then older lines', () {
+      final cart = CartNotifier();
+      final dearer = haircut.copyWith(pricePaise: 35000);
+      cart.addService(haircut); // ₹300 line
+      cart.addService(dearer); // ₹350 line
+      cart.removeService(dearer);
+      expect(cart.state.lines.single.pricePaise, 30000);
+      cart.removeService(dearer); // only the older line is left
+      expect(cart.state.lines, isEmpty);
+    });
+
     test('snapshot prices stay separate lines; steppers hit the exact line',
         () {
       final cart = CartNotifier();
@@ -135,6 +161,30 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('service_tile_svc_haircut')));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('minus on the service tile removes without opening the bill',
+        (tester) async {
+      await toServicesWithItems(tester);
+      expect(find.byKey(const ValueKey('tile_minus_svc_beard_trim')),
+          findsNothing, reason: 'no minus until the service is on the bill');
+      await tester.tap(find.byKey(const ValueKey('tile_plus_svc_haircut')));
+      await tester.pumpAndSettle();
+      expect(find.text('2 items'), findsOneWidget);
+      final qty = find.byKey(const ValueKey('qty_badge_svc_haircut'));
+      expect((tester.widget(qty) as Text).data, '2');
+
+      await tester.tap(find.byKey(const ValueKey('tile_minus_svc_haircut')));
+      await tester.pumpAndSettle();
+      expect((tester.widget(qty) as Text).data, '1');
+      expect(find.text('1 item'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('tile_minus_svc_haircut')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('tile_minus_svc_haircut')), findsNothing);
+      expect(find.byKey(const ValueKey('qty_badge_svc_haircut')), findsNothing);
+      expect(find.text('1 item'), findsNothing);
+      expect(find.text('2 items'), findsNothing);
+    });
 
     testWidgets('View Bill opens the sheet; steppers and remove work there',
         (tester) async {

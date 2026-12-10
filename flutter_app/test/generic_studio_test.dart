@@ -81,11 +81,28 @@ void main() {
     test('business types supply sensible defaults', () {
       expect(BusinessType.fitness.defaultCustomerTerm, 'Member');
       expect(BusinessType.yoga.defaultServiceTerm, 'Class');
-      expect(BusinessType.barbershop.defaultStaffTerm, 'Barber');
+      expect(BusinessType.mensParlour.defaultStaffTerm, 'Barber');
+      expect(BusinessType.ladiesParlour.defaultStaffTerm, 'Beautician');
+      expect(BusinessType.unisexParlour.defaultStaffTerm, 'Stylist');
       for (final type in BusinessType.values) {
         expect(type.label, isNotEmpty);
         expect(starterMenuFor(type), isNotEmpty, reason: type.name);
       }
+    });
+
+    test('studios saved with the old salon types still load', () {
+      expect(BusinessType.fromName('barbershop'), BusinessType.mensParlour);
+      expect(BusinessType.fromName('salon'), BusinessType.unisexParlour);
+      expect(BusinessType.fromName('ladiesParlour'),
+          BusinessType.ladiesParlour);
+      expect(BusinessType.fromName('nope'), isNull);
+      expect(BusinessType.values.map((t) => t.name),
+          isNot(containsAll(['salon', 'barbershop'])));
+      expect(
+        genericStudioBranding
+            .withPreferencesJson({'businessType': 'barbershop'}).businessType,
+        BusinessType.mensParlour,
+      );
     });
   });
 
@@ -466,9 +483,9 @@ void main() {
         'Sharp Cuts',
       );
       await tester.ensureVisible(
-        find.byKey(const ValueKey('business_type_barbershop')),
+        find.byKey(const ValueKey('business_type_mensParlour')),
       );
-      await tester.tap(find.byKey(const ValueKey('business_type_barbershop')));
+      await tester.tap(find.byKey(const ValueKey('business_type_mensParlour')));
       await tester.pumpAndSettle();
       // Look, then details.
       for (var i = 0; i < 3; i++) {
@@ -504,7 +521,7 @@ void main() {
       expect(team.single.id, saved?.owner.employeeId);
       expect(team.single.role, 'Owner');
       expect(saved?.businessName, 'Sharp Cuts');
-      expect(saved?.businessType, BusinessType.barbershop);
+      expect(saved?.businessType, BusinessType.mensParlour);
       final services = await DriftServiceRepository(db).listActive();
       expect(services.map((s) => s.name), contains('Beard Trim'));
       expect(services.map((s) => s.name), isNot(contains('Gold Facial')),

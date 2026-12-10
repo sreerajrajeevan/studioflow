@@ -216,7 +216,7 @@ class BusinessTypeGrid extends StatelessWidget {
                           const SizedBox(height: 8),
                           Text(
                             type.label,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelLarge?.copyWith(
                               color: type == selected

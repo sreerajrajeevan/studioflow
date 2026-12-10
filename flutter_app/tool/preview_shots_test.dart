@@ -43,7 +43,7 @@ void main() {
   final salon = genericStudioBranding.copyWith(
     businessName: 'Urban Edge Salon',
     tagline: 'Hair · Beauty · Spa',
-    businessType: BusinessType.salon,
+    businessType: BusinessType.unisexParlour,
     staffTerm: 'Stylist',
     customerTerm: 'Client',
   );
@@ -154,7 +154,7 @@ void main() {
     await pumpApp(tester, db, genericStudioBranding, phone, setup: true);
     await tester.enterText(
         find.byKey(const ValueKey('setup_name_field')), 'Urban Edge Salon');
-    await tester.tap(find.byKey(const ValueKey('business_type_salon')));
+    await tester.tap(find.byKey(const ValueKey('business_type_unisexParlour')));
     await shot(tester, '01_setup_studio');
     await tester.tap(find.byKey(const ValueKey('setup_next')));
     await shot(tester, '02_setup_look');
