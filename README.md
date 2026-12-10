@@ -31,6 +31,10 @@ available as an optional demo preset.
 - **Services, Team, Attendance, Advances, Salary** — owner-managed
   catalog, team, daily attendance with audit, salary advances ledger,
   monthly payroll runs.
+- **My pay (staff)** — each person sees what they have earned so far
+  this month and takes or asks for a salary advance within the studio's
+  limit; requests reach the owner (dashboard, badge, Advances) to
+  approve or decline. See [docs/ADVANCES.md](docs/ADVANCES.md).
 - **Settings** — identity, appearance (accent palette + presets +
   theme mode, live preview), wording, currency (22 two-decimal
   currencies), tax name/registration label/quick rates/default rate,
@@ -74,8 +78,9 @@ GitHub Actions runs both on every push (`flutter-ci.yml`,
 
 ## Not yet implemented
 
-Payment-provider verification (soundbox/PSP webhooks), payroll and
-salary advances in the cloud (they stay on the device and in backups),
+Payment-provider verification (soundbox/PSP webhooks), payroll runs in
+the cloud (they stay on the device and in backups), push notifications
+to the owner's phone (requests show in the app),
 iOS/web builds, and SMS/WhatsApp receipts.
 
 ## Money rule

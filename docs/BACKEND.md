@@ -42,7 +42,9 @@ Spring Boot 3.5 · Java 21 · PostgreSQL 16 · Flyway · JWT.
 | GET | `/api/v1/bills?from&to&q&limit`, `/api/v1/bills/{id}` | all |
 | POST | `/api/v1/bills/{id}/payments/{paymentId}/confirm` | all |
 | POST | `/api/v1/bills/{id}/void` `{reason}` | owner |
-| GET | `/api/v1/sync/changes?since&limit` | all |
+| GET | `/api/v1/advances?status&employeeId` | owner: all; staff: own |
+| PUT | `/api/v1/advances/{id}` (create a request / record, approve, decline, reverse) | owner; staff: own requests only |
+| GET | `/api/v1/sync/changes?since&limit` | all (staff: own advances only) |
 | GET | `/actuator/health`, `/actuator/health/liveness`, `/readiness` | public |
 
 Errors are RFC 7807 problem documents (`detail` is safe to show).
@@ -90,6 +92,8 @@ Schema changes are new Flyway files in
 
 ## Not in this version
 
-Payroll and salary advances stay on the device (and in its backups);
+Payroll runs stay on the device (and in its backups); salary advances
+sync (see `AdvanceController` for the rules: amounts never change, a
+request is decided once and only by the owner, staff see only their own);
 payment-provider webhooks (soundbox/PSP verification) are not wired yet —
 payments are confirmed manually by staff.
