@@ -12,6 +12,8 @@ import 'package:studioflow/data/database.dart';
 import 'package:studioflow/data/providers.dart';
 import 'package:studioflow/data/repositories_impl.dart';
 import 'package:studioflow/data/security_store.dart';
+import 'package:studioflow/data/cloud/sync_controller.dart';
+import 'package:studioflow/features/setup/welcome_screen.dart';
 import 'package:studioflow/domain/models.dart';
 import 'package:studioflow/domain/repositories.dart';
 import 'package:studioflow/features/billing/cart.dart';
@@ -216,6 +218,44 @@ void main() {
     );
     await tester.pumpAndSettle();
     await shot(tester, '18_phone_lock_owner');
+  });
+
+  testWidgets('19 welcome and counter', (tester) async {
+    tester.view.physicalSize = phone;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider
+              .overrideWithValue(AppDatabase.forTesting(NativeDatabase.memory())),
+          brandingProvider.overrideWith((ref) => dpoiseDemoBranding),
+          setupRequiredProvider.overrideWith((ref) => true),
+          onlineSignInAvailableProvider.overrideWithValue(true),
+        ],
+        child: const StudioFlowApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await shot(tester, '19_phone_welcome');
+
+    final db = await seeded(bills: false);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          brandingProvider.overrideWith(
+              (ref) => dpoiseDemoBranding.copyWith(owner: ownerArun)),
+          setupRequiredProvider.overrideWith((ref) => false),
+          lockEnabledProvider.overrideWith((ref) => true),
+          counterModeProvider.overrideWith((ref) => true),
+        ],
+        child: const StudioFlowApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await shot(tester, '20_phone_counter');
   });
 
   testWidgets('07 phone billing', (tester) async {
