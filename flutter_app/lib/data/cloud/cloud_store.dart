@@ -69,10 +69,10 @@ class CloudStore {
   /// with the account on sign-out, like the server registration).
   static const _pushKey = 'cloud.push';
 
-  Future<String?> _get(String key) async => (await (_db.select(_db.syncMetadata)
-            ..where((t) => t.key.equals(key)))
-          .getSingleOrNull())
-      ?.value;
+  Future<String?> _get(String key) async =>
+      (await (_db.select(_db.syncMetadata)..where((t) => t.key.equals(key)))
+              .getSingleOrNull())
+          ?.value;
 
   Future<void> _put(String key, String value) =>
       _db.into(_db.syncMetadata).insertOnConflictUpdate(
@@ -88,7 +88,8 @@ class CloudStore {
     final existing = await _get(_deviceIdKey);
     if (existing != null && existing.isNotEmpty) return existing;
     final r = Random.secure();
-    final id = 'dev-${List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
+    final id =
+        'dev-${List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
     await _put(_deviceIdKey, id);
     return id;
   }
@@ -111,9 +112,8 @@ class CloudStore {
       _put(_accountKey, jsonEncode(account.toJson()));
 
   /// Forgets the account and all sync bookkeeping (local data stays).
-  Future<void> clear() => (_db.delete(_db.syncMetadata)
-        ..where((t) => t.key.like('cloud.%')))
-      .go();
+  Future<void> clear() =>
+      (_db.delete(_db.syncMetadata)..where((t) => t.key.like('cloud.%'))).go();
 
   Future<int> cursor() async => int.tryParse(await _get(_cursorKey) ?? '') ?? 0;
 

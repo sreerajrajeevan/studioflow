@@ -42,8 +42,7 @@ Future<void> main() async {
   final container = ProviderContainer();
   var needsSetup = false;
   try {
-    final profile =
-        await container.read(studioConfigRepositoryProvider).load();
+    final profile = await container.read(studioConfigRepositoryProvider).load();
     if (profile != null) {
       container.read(brandingProvider.notifier).state = profile;
     } else {
@@ -90,18 +89,20 @@ void _startNotifications(ProviderContainer container) {
   final push = container.read(pushProvider.notifier);
   void openAdvances() => container.read(routerProvider).go('/advances');
   push
-    ..onOpened = (_) => openAdvances()
-    ..onForegroundNotice = (notice) {
-      rootMessengerKey.currentState?.showSnackBar(
-        SnackBar(
-          content: Text(
-            notice.title.isEmpty ? notice.body : '${notice.title}: ${notice.body}',
+    ..onOpened = ((_) => openAdvances())
+      ..onForegroundNotice = (notice) {
+        rootMessengerKey.currentState?.showSnackBar(
+          SnackBar(
+            content: Text(
+              notice.title.isEmpty
+                  ? notice.body
+                  : '${notice.title}: ${notice.body}',
+            ),
+            duration: const Duration(seconds: 6),
+            action: SnackBarAction(label: 'View', onPressed: openAdvances),
           ),
-          duration: const Duration(seconds: 6),
-          action: SnackBarAction(label: 'View', onPressed: openAdvances),
-        ),
-      );
-    };
+        );
+      };
   // Signing in or out of the cloud changes what this phone can do.
   container.listen(
     cloudProvider.select((s) => s.account?.studioId),

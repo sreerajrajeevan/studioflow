@@ -123,9 +123,11 @@ class SyncService {
           .get();
       for (final a in marks) {
         final payload = {'status': attendanceStatusToServer(a.status)};
-        await pushIfChanged('att:${a.employeeId}:${a.dateKey}', payload,
-            () => _api.put('/attendance/${a.dateKey}/${_seg(a.employeeId)}',
-                payload));
+        await pushIfChanged(
+            'att:${a.employeeId}:${a.dateKey}',
+            payload,
+            () => _api.put(
+                '/attendance/${a.dateKey}/${_seg(a.employeeId)}', payload));
       }
     } finally {
       // Whatever got through stays recorded even if a later step failed.
@@ -425,8 +427,7 @@ class SyncService {
           );
       return id;
     }
-    await (_db.update(_db.salaryAdvances)..where((t) => t.id.equals(id)))
-        .write(
+    await (_db.update(_db.salaryAdvances)..where((t) => t.id.equals(id))).write(
       SalaryAdvancesCompanion(
         status: Value(status),
         method: Value(method),
@@ -445,7 +446,8 @@ class SyncService {
           ..where((t) => t.id.equals(id)))
         .getSingleOrNull();
     final status = (m['status'] as String) == 'VOIDED' ? 'voided' : 'finalized';
-    final paymentStatus = _paymentStatusFromServer(m['paymentStatus'] as String);
+    final paymentStatus =
+        _paymentStatusFromServer(m['paymentStatus'] as String);
     final payments = (m['payments'] as List? ?? const [])
         .map((p) => (p as Map).cast<String, Object?>())
         .toList();
@@ -453,9 +455,10 @@ class SyncService {
         m[k] is String ? DateTime.tryParse(m[k] as String)?.toLocal() : null;
 
     if (existing == null) {
-      final snapshot = (m['studioSnapshot'] as Map? ?? const {})
-          .cast<String, Object?>();
-      String? snap(String k) => snapshot[k] is String ? snapshot[k] as String : null;
+      final snapshot =
+          (m['studioSnapshot'] as Map? ?? const {}).cast<String, Object?>();
+      String? snap(String k) =>
+          snapshot[k] is String ? snapshot[k] as String : null;
       final createdAt = time('createdAt') ?? DateTime.now();
       await _db.into(_db.bills).insert(
             BillsCompanion.insert(
@@ -590,9 +593,8 @@ class SyncService {
         'salaryType': e.salaryType == 'daily' ? 'DAILY' : 'MONTHLY',
         'salaryMinor': e.monthlySalaryPaise,
         'active': e.isActive,
-        'joiningDate': e.joiningDate == null
-            ? null
-            : StudioTime.dateKeyOf(e.joiningDate!),
+        'joiningDate':
+            e.joiningDate == null ? null : StudioTime.dateKeyOf(e.joiningDate!),
       };
 
   /// Pending requests and advances taken under the automatic rule were

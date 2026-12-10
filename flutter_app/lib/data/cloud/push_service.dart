@@ -87,7 +87,8 @@ class PushController extends StateNotifier<PushState> {
     if (_started) return;
     _started = true;
     final options = firebaseOptionsFromEnvironment();
-    if (options == null || kIsWeb ||
+    if (options == null ||
+        kIsWeb ||
         defaultTargetPlatform != TargetPlatform.android) {
       state = const PushState(PushPhase.unavailable);
       return;
@@ -185,7 +186,8 @@ class PushController extends StateNotifier<PushState> {
     try {
       final store = _ref.read(cloudStoreProvider);
       if (api != null) {
-        await api.delete('/devices/${Uri.encodeComponent(await store.deviceId())}');
+        await api
+            .delete('/devices/${Uri.encodeComponent(await store.deviceId())}');
       }
       await store.setPushEnabled(false);
       await _tokenRefresh?.cancel();
