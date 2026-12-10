@@ -353,7 +353,7 @@ class ThemeConfig {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: dark ? darkContainerHighest : lightText,
-        contentTextStyle: TextStyle(
+        contentTextStyle: text.bodyMedium?.copyWith(
           color: dark ? darkText : Colors.white,
           fontWeight: FontWeight.w500,
         ),
