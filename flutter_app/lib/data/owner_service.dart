@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/state.dart';
 import '../branding/studio_branding.dart';
+
+export '../branding/owner_profile.dart';
 import '../core/money.dart' show newDraftId;
 import '../domain/models.dart';
 import 'providers.dart';
