@@ -334,6 +334,8 @@ void main() {
             )
             .first,
       );
+      await tester.ensureVisible(swipe);
+      await tester.pumpAndSettle();
       await tester.drag(swipe, const Offset(600, 0));
       await tester.pumpAndSettle();
 

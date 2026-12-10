@@ -482,39 +482,16 @@ class _AdvancesScreenState extends ConsumerState<AdvancesScreen> {
     SalaryAdvance request,
     Map<String, String> names,
   ) async {
-    final reason = TextEditingController();
-    final confirmed = await showDialog<bool>(
+    // The dialog owns its text field, so nothing is disposed while its
+    // closing animation still shows it. Null = cancelled.
+    final text = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Decline ${inr(request.amountPaise)} for '
-          '${names[request.employeeId] ?? 'them'}?',
-        ),
-        content: TextField(
-          key: const ValueKey('decline_reason'),
-          controller: reason,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(
-            labelText: 'Reason (they will see it)',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const ValueKey('confirm_decline'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Decline'),
-          ),
-        ],
+      builder: (_) => _DeclineDialog(
+        title: 'Decline ${inr(request.amountPaise)} for '
+            '${names[request.employeeId] ?? 'them'}?',
       ),
     );
-    final text = reason.text;
-    reason.dispose();
-    if (confirmed != true || !mounted) return;
+    if (text == null || !mounted) return;
     try {
       await ref
           .read(advanceServiceProvider)
@@ -637,6 +614,52 @@ class _RequestCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _DeclineDialog extends StatefulWidget {
+  const _DeclineDialog({required this.title});
+
+  final String title;
+
+  @override
+  State<_DeclineDialog> createState() => _DeclineDialogState();
+}
+
+class _DeclineDialogState extends State<_DeclineDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        key: const ValueKey('decline_reason'),
+        controller: _reason,
+        autofocus: true,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(
+          labelText: 'Reason (they will see it)',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('confirm_decline'),
+          onPressed: () => Navigator.of(context).pop(_reason.text),
+          child: const Text('Decline'),
+        ),
+      ],
     );
   }
 }
