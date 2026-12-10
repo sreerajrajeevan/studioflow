@@ -1,0 +1,35 @@
+name: Advance screens preview
+
+# Temporary review job (removed before merge): renders the advance
+# screens from the real widgets and prints them (base64) to the log.
+on:
+  push:
+    branches: [feature/staff-advances]
+    paths:
+      - 'flutter_app/**'
+      - '.github/workflows/advance-shots.yml'
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Render
+        run: flutter test --update-goldens tool/advances_shots_test.dart
+      - name: Print
+        run: |
+          cd tool/advance_shots
+          for f in *.png; do
+            echo "BEGIN64 $f"
+            base64 -w 4000 "$f"
+            echo "END64"
+          done
