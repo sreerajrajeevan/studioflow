@@ -9,6 +9,7 @@ import '../../core/motion_kit.dart';
 import '../../core/price_parse.dart';
 import '../../core/studio_time.dart';
 import '../../data/advance_service.dart';
+import '../../data/cloud/push_service.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../shared/sample_badge.dart';
@@ -790,34 +791,28 @@ class _PolicyCard extends StatelessWidget {
                   ),
                 ),
               if (policy.staffCanRequest) ...[
-                const SizedBox(height: 4),
-                Text('Approval', style: theme.textTheme.labelLarge),
-                const SizedBox(height: 6),
-                SegmentedButton<AdvanceApproval>(
-                  key: const ValueKey('policy_approval'),
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(
-                      value: AdvanceApproval.ownerApproves,
-                      label: Text('I approve each'),
+                SwitchListTile(
+                  key: const ValueKey('policy_require_approval'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Ask me to approve each advance'),
+                  subtitle: Text(
+                    policy.approval == AdvanceApproval.ownerApproves
+                        ? 'Requests wait for you. Your phone asks you to '
+                            'approve or decline.'
+                        : 'Off: they take it themselves within the limit. '
+                            'Your phone tells you each time, and you can '
+                            'reverse it.',
+                  ),
+                  value: policy.approval == AdvanceApproval.ownerApproves,
+                  onChanged: (v) => onChanged(
+                    policy.copyWith(
+                      approval: v
+                          ? AdvanceApproval.ownerApproves
+                          : AdvanceApproval.automatic,
                     ),
-                    ButtonSegment(
-                      value: AdvanceApproval.automatic,
-                      label: Text('Automatic'),
-                    ),
-                  ],
-                  selected: {policy.approval},
-                  onSelectionChanged: (s) =>
-                      onChanged(policy.copyWith(approval: s.first)),
+                  ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  policy.approval == AdvanceApproval.automatic
-                      ? 'Advances within the limit are recorded straight '
-                          'away. You see every one and can reverse it.'
-                      : 'Requests wait here until you approve or decline.',
-                  style: theme.textTheme.bodySmall,
-                ),
+                const _NotifyThisPhone(),
                 const SizedBox(height: 16),
                 Text(
                   'Limit: up to ${policy.limitPercent}% of what they have '
@@ -850,6 +845,60 @@ class _PolicyCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Notify me on this phone" — the owner's phone hears when staff take
+/// or ask for an advance.
+class _NotifyThisPhone extends ConsumerWidget {
+  const _NotifyThisPhone();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final push = ref.watch(pushProvider);
+    final controller = ref.read(pushProvider.notifier);
+    final (subtitle, enabled) = switch (push.phase) {
+      PushPhase.unavailable => (
+          'Phone notifications aren\'t set up in this version of the app '
+              '(see docs/NOTIFICATIONS.md). Requests still show on your '
+              'dashboard.',
+          false,
+        ),
+      PushPhase.needsCloud => (
+          'Sign in to your cloud account on this phone first '
+              '(Settings → Cloud), so notifications can reach it.',
+          false,
+        ),
+      PushPhase.busy => ('Just a moment…', false),
+      PushPhase.on => (
+          'This phone is notified when staff take or ask for an advance.',
+          true,
+        ),
+      PushPhase.off => (
+          'Turn on to get a notification on this phone when staff take or '
+              'ask for an advance.',
+          true,
+        ),
+      PushPhase.denied || PushPhase.error => (push.message ?? '', true),
+    };
+    return SwitchListTile(
+      key: const ValueKey('notify_this_phone'),
+      contentPadding: EdgeInsets.zero,
+      secondary: const Icon(Icons.notifications_active_outlined),
+      title: const Text('Notify me on this phone'),
+      subtitle: Text(
+        subtitle,
+        style: push.phase == PushPhase.denied || push.phase == PushPhase.error
+            ? theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.error)
+            : null,
+      ),
+      value: push.phase == PushPhase.on,
+      onChanged: !enabled
+          ? null
+          : (v) => v ? controller.enable() : controller.disable(),
     );
   }
 }

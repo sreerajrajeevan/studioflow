@@ -44,6 +44,7 @@ Spring Boot 3.5 · Java 21 · PostgreSQL 16 · Flyway · JWT.
 | POST | `/api/v1/bills/{id}/void` `{reason}` | owner |
 | GET | `/api/v1/advances?status&employeeId` | owner: all; staff: own |
 | PUT | `/api/v1/advances/{id}` (create a request / record, approve, decline, reverse) | owner; staff: own requests only |
+| PUT / DELETE | `/api/v1/devices/{deviceId}` `{fcmToken, notifyAdvances}`: owner phones that get notifications | owner |
 | GET | `/api/v1/sync/changes?since&limit` | all (staff: own advances only) |
 | GET | `/actuator/health`, `/actuator/health/liveness`, `/readiness` | public |
 
@@ -66,6 +67,7 @@ Configuration (environment variables):
 | `DATABASE_URL` | yes | `jdbc:postgresql://host:5432/studioflow` |
 | `DATABASE_USERNAME` / `DATABASE_PASSWORD` | yes | |
 | `PORT` | no | default 8080 |
+| `STUDIOFLOW_FCM_CREDENTIALS` | no | Firebase service-account key (JSON or base64) for owner notifications ([NOTIFICATIONS.md](NOTIFICATIONS.md)). Empty = no notifications. A secret. |
 
 ## Production checklist
 

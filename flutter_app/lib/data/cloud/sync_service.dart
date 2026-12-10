@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 
 import '../../branding/studio_branding.dart';
 import '../../core/studio_time.dart';
+import '../advance_service.dart';
 import '../database.dart';
 import 'cloud_api.dart';
 import 'cloud_store.dart';
@@ -51,6 +52,7 @@ class SyncService {
     required AppDatabase db,
     required CloudStore store,
     required CloudApi api,
+    this.deviceId,
   })  : _db = db,
         _store = store,
         _api = api;
@@ -58,6 +60,10 @@ class SyncService {
   final AppDatabase _db;
   final CloudStore _store;
   final CloudApi _api;
+
+  /// This installation, sent with advances so the phone a request was
+  /// made on isn't notified about it.
+  final String? deviceId;
 
   static String hashOf(Object payload) =>
       sha1.convert(utf8.encode(jsonEncode(payload))).toString();
@@ -136,7 +142,7 @@ class SyncService {
           .get();
       for (final a in advances) {
         final key = 'adv:${a.id}';
-        final payload = advancePayload(a);
+        final payload = advancePayload(a, deviceId: deviceId);
         final h = hashOf(payload);
         if (hashes[key] == h) continue;
         try {
@@ -373,7 +379,7 @@ class SyncService {
         final row = await (_db.select(_db.salaryAdvances)
               ..where((t) => t.id.equals(id)))
             .getSingle();
-        hashes['adv:$id'] = hashOf(advancePayload(row));
+        hashes['adv:$id'] = hashOf(advancePayload(row, deviceId: deviceId));
         count++;
       }
     });
@@ -589,7 +595,19 @@ class SyncService {
             : StudioTime.dateKeyOf(e.joiningDate!),
       };
 
-  static Map<String, Object?> advancePayload(AdvanceRow a) => {
+  /// Pending requests and advances taken under the automatic rule were
+  /// made by staff (from My pay): the owner's phone is notified.
+  static bool madeByStaff(AdvanceRow a) =>
+      a.reversalOfId == null &&
+      (a.status == 'pending' || a.decidedBy == AdvanceService.automaticDecider);
+
+  static Map<String, Object?> advancePayload(
+    AdvanceRow a, {
+    String? deviceId,
+  }) =>
+      {
+        'source': madeByStaff(a) ? 'STAFF' : 'OWNER',
+        'originDeviceId': deviceId,
         'employeeId': a.employeeId,
         'amountMinor': a.amountPaise,
         'date': a.businessDateKey,

@@ -49,3 +49,4 @@ app.*.map.json
 tool/shots/
 tool/frames/
 tool/advance_shots/
+firebase.json

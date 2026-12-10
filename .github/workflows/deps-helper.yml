@@ -1,0 +1,43 @@
+name: Dependency helper
+
+# Temporary (removed before merge): resolves new packages and prints the
+# lockfile / plugin-registrant / format changes (base64) for the review
+# sandbox, which cannot reach pub.dev.
+on:
+  push:
+    branches: [feature/advance-notifications]
+    paths:
+      - 'flutter_app/**'
+      - '.github/workflows/deps-helper.yml'
+
+jobs:
+  deps:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Diff
+        run: |
+          dart format lib/data/cloud/push_service.dart lib/features/advances test/advances_test.dart lib/main.dart lib/data/cloud > /dev/null
+          git add -N . || true
+          git diff > /tmp/deps.patch || true
+          git diff --stat
+          echo "BEGIN64 deps.patch"
+          base64 -w 4000 /tmp/deps.patch
+          echo "END64"
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Advance tests
+        run: flutter test test/advances_test.dart test/cloud_sync_test.dart
+      - name: Build debug APK (with a dummy Firebase project)
+        run: |
+          echo '{"FIREBASE_API_KEY":"AIzaDummyKey","FIREBASE_APP_ID":"1:1:android:1","FIREBASE_SENDER_ID":"1","FIREBASE_PROJECT_ID":"dummy"}' > /tmp/d.json
+          flutter build apk --debug --dart-define-from-file=/tmp/d.json

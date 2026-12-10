@@ -25,6 +25,10 @@ dependencies:
   flutter_secure_storage: '>=9.2.0 <12.0.0'
   # 12.x API: static FilePicker.pickFile(); files may be content:// URIs.
   file_picker: '>=12.3.0 <13.0.0'
+  # Owner notifications (staff advances). Inactive unless the build is
+  # given the studio's Firebase project — see docs/NOTIFICATIONS.md.
+  firebase_core: '>=3.6.0 <8.0.0'
+  firebase_messaging: '>=15.1.0 <20.0.0'
 
 dev_dependencies:
   flutter_test:

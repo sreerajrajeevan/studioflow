@@ -157,11 +157,23 @@ class CloudController extends StateNotifier<CloudState> {
   Future<void> signOut() async {
     _periodic?.cancel();
     _debounce?.cancel();
+    // This phone stops getting the studio's notifications.
+    final api = _api;
+    if (api != null && await _store.pushEnabled()) {
+      try {
+        await api.delete('/devices/${Uri.encodeComponent(await _store.deviceId())}');
+      } catch (_) {
+        // Offline: the server forgets the token once FCM reports it gone.
+      }
+    }
     await _api?.logout();
     await _store.clear();
     _api = null;
     state = const CloudState();
   }
+
+  /// The signed-in API client (null when not signed in).
+  CloudApi? get api => _api;
 
   void _startTimer() {
     _periodic?.cancel();
@@ -198,6 +210,7 @@ class CloudController extends StateNotifier<CloudState> {
       db: _ref.read(appDatabaseProvider),
       store: _store,
       api: api,
+      deviceId: await _store.deviceId(),
     );
     try {
       final result = await service.sync(
