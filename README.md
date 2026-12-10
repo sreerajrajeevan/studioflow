@@ -96,3 +96,5 @@ from the moment it was added. These are release-blocking rules.
 - `backend/` — the Spring Boot API (accounts, sync, invoice numbers).
 - `docs/` — `RELEASE.md` (signing, Play), `BACKEND.md` (API, deploy),
   `GENERIC_STUDIO.md` (customisation model) and earlier design records.
+
+Sign-in (Google for the owner and team, invite codes, counter mode): [docs/SIGN_IN.md](docs/SIGN_IN.md).

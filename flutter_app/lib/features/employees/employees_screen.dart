@@ -142,9 +142,10 @@ class _EmployeeTile extends ConsumerWidget {
         !account.isStaff &&
         employee.isActive &&
         !isStudioOwner;
-    final access = canInvite
-        ? ref.watch(phoneAccessProvider).valueOrNull?[employee.id]
+    final accessByTeam = canInvite
+        ? ref.watch(phoneAccessProvider).valueOrNull
         : null;
+    final access = accessByTeam == null ? null : accessByTeam[employee.id];
     return Card(
       margin: const EdgeInsets.fromLTRB(20, 6, 20, 6),
       shape: isStudioOwner
