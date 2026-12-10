@@ -18,5 +18,5 @@ jobs:
       - run: flutter test --update-goldens tool/preview_shots_test.dart --plain-name "01 setup"
       - run: |
           for f in 01_setup_studio 04_setup_start; do
-            echo "BEGIN $f"; base64 -w0 tool/shots/$f.png; echo; echo "END $f"
+            echo "BEGIN $f"; ls -la tool/shots/ | head -3; base64 -w 76 tool/shots/$f.png; echo; echo "END $f"
           done
