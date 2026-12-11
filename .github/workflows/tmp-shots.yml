@@ -1,0 +1,22 @@
+name: tmp shots
+on: push
+jobs:
+  shots:
+    if: github.ref == 'refs/heads/tmp/lock-shots'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test --update-goldens tool/preview_shots_test.dart --name "21 gate"
+      - run: |
+          for f in 21_phone_locked 22_phone_turn_on_internet 23_phone_admin; do
+            echo "BEGIN $f"; base64 -w 76 tool/shots/$f.png; echo "END $f"
+          done
