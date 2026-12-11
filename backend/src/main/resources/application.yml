@@ -48,6 +48,14 @@ studioflow:
   staff-pin:
     max-attempts: 5
     lockout: 5m
+  admin:
+    # Google emails (comma-separated) that control every studio: list,
+    # lock and unlock. Sign in through "Admin sign-in" in the app.
+    super-admin-emails: ${STUDIOFLOW_SUPER_ADMIN_EMAILS:}
+    # Shown on a locked studio's screen ("Contact admin: …").
+    contact: ${STUDIOFLOW_ADMIN_CONTACT:}
+    # A device that hasn't reached the server for this long must go online.
+    max-offline-hours: ${STUDIOFLOW_MAX_OFFLINE_HOURS:24}
   firebase:
     # Firebase project whose Google sign-ins are accepted (owners and team
     # members). Must match the app's FIREBASE_PROJECT_ID.

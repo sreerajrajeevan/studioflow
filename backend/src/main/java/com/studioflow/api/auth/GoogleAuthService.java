@@ -30,11 +30,14 @@ public class GoogleAuthService {
     private final RefreshTokenRepository refreshTokens;
     private final TokenService tokens;
     private final LoginRateLimiter rateLimiter;
+    private final com.studioflow.api.admin.StudioLocks locks;
 
     public GoogleAuthService(GoogleTokenVerifier verifier, UserAccountRepository users,
                              StudioRepository studios, EmployeeRepository employees,
                              StaffInviteRepository invites, RefreshTokenRepository refreshTokens,
-                             TokenService tokens, LoginRateLimiter rateLimiter) {
+                             TokenService tokens, LoginRateLimiter rateLimiter,
+                             com.studioflow.api.admin.StudioLocks locks) {
+        this.locks = locks;
         this.verifier = verifier;
         this.users = users;
         this.studios = studios;
@@ -59,6 +62,7 @@ public class GoogleAuthService {
                         .filter(u -> !u.isStaff() && u.googleUid == null))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
                         "No studio is linked to " + who.email() + " yet."));
+        locks.ensureOpen(user.studioId);
         if (user.isStaff() && !activeEmployee(user.studioId, user.employeeClientId)) {
             throw new ApiException(HttpStatus.FORBIDDEN,
                     "You're no longer on this studio's team. Ask the owner for a new invite.");
@@ -114,6 +118,7 @@ public class GoogleAuthService {
             throw ApiException.badRequest(
                     "That code isn't valid or has expired. Ask the owner for a new one.");
         }
+        locks.ensureOpen(invite.studioId);
         Employee employee = employees.findByStudioIdAndClientId(invite.studioId, invite.employeeClientId)
                 .filter(e -> e.active)
                 .orElseThrow(() -> ApiException.badRequest(
@@ -161,6 +166,19 @@ public class GoogleAuthService {
         invite.usedAt = now;
         rateLimiter.recordSuccess(key);
         return tokens.session(member, studioName(invite.studioId));
+    }
+
+    /** The platform admin's console session (12 hours, no refresh). */
+    public record AdminSession(String accessToken, long expiresInSeconds, String email) {
+    }
+
+    public AdminSession adminSignIn(String idToken) {
+        GoogleIdentity who = verifier.verify(idToken);
+        if (!locks.admin().isSuperAdmin(who.email())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, who.email() + " isn't an admin.");
+        }
+        java.time.Duration ttl = java.time.Duration.ofHours(12);
+        return new AdminSession(tokens.superAdminToken(who.email(), ttl), ttl.toSeconds(), who.email());
     }
 
     private boolean activeEmployee(UUID studioId, String clientId) {

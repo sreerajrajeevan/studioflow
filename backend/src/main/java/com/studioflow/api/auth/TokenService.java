@@ -49,6 +49,12 @@ public class TokenService {
                 new SessionUser(user.id.toString(), user.name, "OWNER", user.studioId, studioName, null));
     }
 
+    /** The platform admin's token: no studio, no refresh (sign in again with Google). */
+    public String superAdminToken(String email, Duration ttl) {
+        return encode("admin:" + email, com.studioflow.api.common.CurrentUser.NO_STUDIO,
+                "SUPER_ADMIN", email, null, ttl);
+    }
+
     /** The right session for a signed-in account (owner or team member). */
     public TokenResponse session(UserAccount user, String studioName) {
         if (!user.isStaff()) {

@@ -42,6 +42,12 @@ public class AuthController {
                 request.profile());
     }
 
+    /** The platform admin signs in to the console. */
+    @PostMapping("/admin")
+    public GoogleAuthService.AdminSession admin(@Valid @RequestBody GoogleSignInRequest request) {
+        return google.adminSignIn(request.idToken());
+    }
+
     /** A team member links their Google account with the owner's invite code. */
     @PostMapping("/join")
     public TokenResponse join(@Valid @RequestBody JoinRequest request) {

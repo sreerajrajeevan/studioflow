@@ -1,3 +1,7 @@
 studioflow:
   jwt:
     secret: test-secret-that-is-long-enough-for-hs256-signing-0123456789
+  admin:
+    super-admin-emails: boss@studioflow.test, second@studioflow.test
+    contact: "+91 90000 00000"
+    max-offline-hours: 24

@@ -16,4 +16,6 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> 
     Optional<UserAccount> findByStudioIdAndEmployeeClientId(UUID studioId, String employeeClientId);
 
     List<UserAccount> findByStudioIdAndRole(UUID studioId, String role);
+
+    List<UserAccount> findByStudioId(UUID studioId);
 }

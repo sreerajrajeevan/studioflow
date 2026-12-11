@@ -15,4 +15,6 @@ public interface EmployeeRepository extends JpaRepository<Employee, UUID> {
 
     @Query("select e from Employee e where e.studioId = ?1 and e.changeSeq > ?2 order by e.changeSeq")
     List<Employee> changedSince(UUID studioId, long since, Pageable page);
+
+    long countByStudioIdAndActiveTrue(UUID studioId);
 }

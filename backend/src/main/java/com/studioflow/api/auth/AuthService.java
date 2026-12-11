@@ -35,11 +35,14 @@ public class AuthService {
     private final LoginRateLimiter rateLimiter;
     private final int pinMaxAttempts;
     private final Duration pinLockout;
+    private final com.studioflow.api.admin.StudioLocks locks;
 
     public AuthService(UserAccountRepository users, StudioRepository studios,
                        EmployeeRepository employees, RefreshTokenRepository refreshTokens,
                        TokenService tokens, PasswordEncoder passwords,
-                       LoginRateLimiter rateLimiter, AppProperties properties) {
+                       LoginRateLimiter rateLimiter, AppProperties properties,
+                       com.studioflow.api.admin.StudioLocks locks) {
+        this.locks = locks;
         this.users = users;
         this.studios = studios;
         this.employees = employees;
@@ -92,6 +95,7 @@ public class AuthService {
         }
         rateLimiter.recordSuccess(email);
         user.lastLoginAt = Instant.now();
+        locks.ensureOpen(user.studioId);
         return tokens.ownerSession(user, studioName(user.studioId));
     }
 
@@ -121,6 +125,7 @@ public class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED,
                     "You're no longer on this studio's team. Ask the owner for a new invite.");
         }
+        locks.ensureOpen(user.studioId);
         return tokens.session(user, studioName(user.studioId));
     }
 
@@ -159,6 +164,7 @@ public class AuthService {
         }
         employee.pinFailedAttempts = 0;
         employee.pinLockedUntil = null;
+        locks.ensureOpen(device.studioId());
         return tokens.staffSession(device.studioId(), studioName(device.studioId()),
                 employee.clientId, employee.name);
     }
