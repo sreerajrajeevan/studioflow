@@ -216,17 +216,19 @@ class _NeedsInternetScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final hours = ref.read(deviceGateProvider.notifier).lease.maxOfflineHours;
-    final limit = hours % 24 == 0
-        ? (hours == 24 ? 'a day' : '${hours ~/ 24} days')
-        : '$hours hours';
+    final limit = hours == 24
+        ? 'once a day'
+        : hours % 24 == 0
+            ? 'once every ${hours ~/ 24} days'
+            : 'once every $hours hours';
     return _GateScaffold(
       icon: Icons.wifi_off_rounded,
       title: 'Turn on the internet',
       body: [
         Text(
-          'StudioFlow needs to check in with the server at least once every '
-          '$limit. Turn on Wi-Fi or mobile data and keep it on until this '
-          'screen closes.',
+          'StudioFlow needs to check in with the server at least $limit. '
+          'Turn on Wi-Fi or mobile data and keep it on until this screen '
+          'closes.',
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyLarge,
         ),
