@@ -16,6 +16,7 @@ import '../features/reports/reports_screen.dart';
 import '../features/services/services_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/setup/setup_screen.dart';
+import '../features/admin/admin_console_screen.dart';
 import '../features/lock/lock_screen.dart';
 import 'app_shell.dart';
 import 'splash_screen.dart';
@@ -30,7 +31,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       final role = ref.read(roleProvider);
       final location = state.matchedLocation;
       // Device lock: nobody reaches the app until they unlock.
-      const lockFree = {'/splash', '/setup', '/lock'};
+      const lockFree = {'/splash', '/setup', '/lock', '/admin'};
       if (isLocked(ref) && !lockFree.contains(location)) return '/lock';
       if (!roleCanSee(role, location) && location != '/checkout') {
         return '/billing';
@@ -49,6 +50,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/lock',
         builder: (context, state) => const LockScreen(),
+      ),
+      GoRoute(
+        path: '/admin',
+        builder: (context, state) => const AdminConsoleScreen(),
       ),
       ShellRoute(
         builder: (context, state, child) =>

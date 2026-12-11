@@ -81,3 +81,40 @@ with "Open my studio" and "Join my studio's team".
 The ID token is a Firebase Authentication token; the server checks its
 signature against Google's keys, the issuer and audience (the project id),
 expiry, and that the email is verified.
+
+## Platform admin: locking a studio
+
+The platform admin (the emails in `STUDIOFLOW_SUPER_ADMIN_EMAILS` on the
+server) taps **Admin sign-in** (welcome screen, or Settings → Cloud
+account), signs in with Google and sees every studio with **Lock** /
+**Unlock** and the message the studio will see (default: "This studio is
+locked. Contact admin to continue using the app.").
+
+How a lock reaches every phone of the studio, the owner's included:
+
+- **Online**: every request from the studio is refused (423
+  `STUDIO_LOCKED`) and the app checks in every 5 minutes, so it locks
+  within minutes, at once on its next sync or bill.
+- **Offline**: an app must get an answer from the server at least once
+  every `STUDIOFLOW_MAX_OFFLINE_HOURS` (default 24). Past that it shows
+  **Turn on the internet** and can't be used until the server answers, and
+  that answer carries the lock.
+- **Switching data on and straight off** doesn't help: the offline timer
+  resets only when the server's answer actually arrives, and that same
+  answer brings the lock. A request cut off early resets nothing.
+- **Setting the phone's clock back** is caught (the app remembers the
+  latest time it has seen, and while open it measures real elapsed time).
+- The lock state is kept in the phone's secure storage, so restarting the
+  app doesn't clear it; only the server can unlock.
+
+Once a build has a server address, every studio must be online (signed in
+with Google once); a studio that never goes online could not be locked.
+
+Limits: within the offline allowance an offline phone keeps working, and
+a rooted phone can tamper with anything stored on it.
+
+| Server setting | Meaning |
+|---|---|
+| `STUDIOFLOW_SUPER_ADMIN_EMAILS` | Google emails with the admin console (comma-separated) |
+| `STUDIOFLOW_ADMIN_CONTACT` | Shown on a locked studio's screen, e.g. `+91 98xxxxxx · admin@…` |
+| `STUDIOFLOW_MAX_OFFLINE_HOURS` | How long a device may go without the server (default 24) |

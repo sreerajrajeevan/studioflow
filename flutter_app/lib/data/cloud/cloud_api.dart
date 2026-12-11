@@ -4,10 +4,19 @@ import 'token_store.dart';
 
 /// A server error with a message that is safe to show.
 class CloudApiException implements Exception {
-  CloudApiException(this.message, {this.status});
+  CloudApiException(this.message, {this.status, this.code, this.contact});
 
   final String message;
   final int? status;
+
+  /// Machine-readable reason, e.g. STUDIO_LOCKED.
+  final String? code;
+
+  /// For a locked studio: how to reach the admin.
+  final String? contact;
+
+  /// The platform admin locked this studio.
+  bool get isStudioLocked => status == 423 || code == 'STUDIO_LOCKED';
 
   /// No connection / timeout — retry later, nothing is wrong with the data.
   bool get isOffline => status == null;
@@ -228,6 +237,12 @@ class CloudApi {
     final detail = data is Map && data['detail'] is String
         ? data['detail'] as String
         : 'Request failed ($status).';
-    throw CloudApiException(detail, status: status);
+    throw CloudApiException(
+      detail,
+      status: status,
+      code: data is Map && data['code'] is String ? data['code'] as String : null,
+      contact:
+          data is Map && data['contact'] is String ? data['contact'] as String : null,
+    );
   }
 }

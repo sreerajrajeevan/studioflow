@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -189,6 +190,12 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
             spacing: 10,
             runSpacing: 10,
             children: [
+              TextButton.icon(
+                key: const ValueKey('cloud_admin'),
+                onPressed: () => context.push('/admin'),
+                icon: const Icon(Icons.admin_panel_settings_outlined),
+                label: const Text('Admin sign-in'),
+              ),
               TextButton.icon(
                 key: const ValueKey('cloud_create'),
                 onPressed: () => _openForm(create: true),
