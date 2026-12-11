@@ -14,6 +14,8 @@ import 'package:studioflow/data/repositories_impl.dart';
 import 'package:studioflow/data/security_store.dart';
 import 'package:studioflow/data/cloud/sync_controller.dart';
 import 'package:studioflow/features/setup/welcome_screen.dart';
+import 'package:studioflow/data/cloud/device_gate.dart';
+import 'package:studioflow/features/admin/admin_console_screen.dart';
 import 'package:studioflow/domain/models.dart';
 import 'package:studioflow/domain/repositories.dart';
 import 'package:studioflow/features/billing/cart.dart';
@@ -258,6 +260,47 @@ void main() {
     await shot(tester, '20_phone_counter');
   });
 
+  testWidgets('21 gate and admin', (tester) async {
+    tester.view.physicalSize = phone;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    Future<void> gate(GateState state, String name) async {
+      final db = await seeded(bills: false);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            brandingProvider.overrideWith((ref) => dpoiseDemoBranding),
+            setupRequiredProvider.overrideWith((ref) => false),
+            deviceGateProvider.overrideWith((ref) => _FixedGate(ref, state)),
+          ],
+          child: const StudioFlowApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await shot(tester, name);
+    }
+
+    await gate(GateState.locked, '21_phone_locked');
+    await gate(GateState.needsInternet, '22_phone_turn_on_internet');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider
+              .overrideWithValue(AppDatabase.forTesting(NativeDatabase.memory())),
+          brandingProvider.overrideWith((ref) => dpoiseDemoBranding),
+          adminApiProvider.overrideWithValue(_FakeAdminApi()),
+        ],
+        child: const MaterialApp(home: AdminConsoleScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await shot(tester, '23_phone_admin');
+  });
+
   testWidgets('07 phone billing', (tester) async {
     await pumpApp(tester, await seeded(), salon, phone);
     await toServices(tester);
@@ -314,4 +357,47 @@ void main() {
     await tester.tap(find.text('History').first);
     await shot(tester, '16_tablet_history');
   });
+}
+
+/// Shows one gate screen, whatever happens.
+class _FixedGate extends DeviceGateController {
+  _FixedGate(super.ref, GateState fixed) {
+    state = fixed;
+  }
+
+  @override
+  DeviceLease get lease => const DeviceLease(
+        locked: true,
+        message: 'This studio is locked. Contact admin to continue using the app.',
+        contact: '+91 98470 12345 · sree@studioflow.app',
+      );
+
+  @override
+  void evaluate() {}
+}
+
+class _FakeAdminApi extends AdminApi {
+  _FakeAdminApi() : super(baseUrl: 'https://api.example.com') {
+    email = 'sree@studioflow.app';
+  }
+
+  @override
+  bool get signedIn => true;
+
+  @override
+  Future<List<AdminStudio>> studios() async => [
+        AdminStudio(
+          id: '1', name: 'D POISE Groom Studio', ownerName: 'Arun Kumar',
+          ownerEmail: 'arun.dpoise@gmail.com', activeTeam: 4,
+          createdAt: DateTime(2026, 11, 2), lastSignIn: DateTime(2026, 12, 11)),
+        AdminStudio(
+          id: '2', name: 'Glow Ladies Parlour', ownerName: 'Priya Nair',
+          ownerEmail: 'priya.glow@gmail.com', activeTeam: 3,
+          createdAt: DateTime(2026, 11, 20), lastSignIn: DateTime(2026, 12, 9),
+          locked: true, lockReason: 'Subscription unpaid. Contact admin to continue using the app.'),
+        AdminStudio(
+          id: '3', name: 'Sharp Cuts Unisex', ownerName: 'Rahul Menon',
+          ownerEmail: 'rahul.sharp@gmail.com', activeTeam: 6,
+          createdAt: DateTime(2026, 12, 1), lastSignIn: DateTime(2026, 12, 12)),
+      ];
 }

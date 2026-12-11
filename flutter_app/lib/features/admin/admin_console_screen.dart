@@ -145,6 +145,15 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
 
   AdminApi get _api => ref.read(adminApiProvider);
 
+  @override
+  void initState() {
+    super.initState();
+    // Still signed in from earlier in this session: show the list.
+    if (ref.read(adminApiProvider).signedIn) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _run(_load));
+    }
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
     setState(() {
