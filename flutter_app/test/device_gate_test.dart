@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studioflow/app/state.dart';
+import 'package:studioflow/branding/studio_branding.dart';
 import 'package:studioflow/data/cloud/cloud_api.dart';
 import 'package:studioflow/data/cloud/device_gate.dart';
 import 'package:studioflow/data/cloud/google_accounts.dart';

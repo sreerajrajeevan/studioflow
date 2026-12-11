@@ -193,8 +193,8 @@ class DeviceGateController extends StateNotifier<GateState>
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.resumed) unawaited(tick(force: true));
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(tick(force: true));
   }
 
   @override

@@ -115,9 +115,12 @@ public class AuthService {
         if (stored.expiresAt.isBefore(now)) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Session expired. Sign in again.");
         }
-        stored.revokedAt = now;
         UserAccount user = users.findById(stored.userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Session expired. Sign in again."));
+        // A locked studio is refused BEFORE the token is used up, so the
+        // device resumes normally once the admin unlocks it.
+        locks.ensureOpen(user.studioId);
+        stored.revokedAt = now;
         if (user.isStaff() && employees.findByStudioIdAndClientId(user.studioId, user.employeeClientId)
                 .filter(e -> e.active).isEmpty()) {
             // Removed from the team: their phone is signed out.
@@ -125,7 +128,6 @@ public class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED,
                     "You're no longer on this studio's team. Ask the owner for a new invite.");
         }
-        locks.ensureOpen(user.studioId);
         return tokens.session(user, studioName(user.studioId));
     }
 

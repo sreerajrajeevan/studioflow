@@ -129,6 +129,8 @@ class StudioLockIntegrationTest extends IntegrationTestBase {
         postJson("/api/v1/auth/join", null, Map.of("idToken", ravi,
                 "code", postJson("/api/v1/employees/emp_1/invite", owner.token(), null, 200)
                         .get("code").asText()), 200);
+        putJson("/api/v1/employees/emp_2", owner.token(),
+                Map.of("name", "Vijay", "role", "Stylist"), 200);
         String nextCode = postJson("/api/v1/employees/emp_2/invite", owner.token(), null, 200)
                 .get("code").asText();
 
