@@ -165,6 +165,7 @@ class DeviceGateController extends StateNotifier<GateState>
   /// The gate does nothing until [start] (the app's main does it; widget
   /// tests that don't care about it never start it).
   bool _started = false;
+  bool _observing = false;
 
   /// Real time since the last answer while the app stays open, which the
   /// phone's clock setting can't change.
@@ -188,6 +189,7 @@ class DeviceGateController extends StateNotifier<GateState>
     evaluate();
     if (!timers) return;
     WidgetsBinding.instance.addObserver(this);
+    _observing = true;
     _timer = Timer.periodic(const Duration(seconds: 30), (_) => tick());
     unawaited(tick(force: true));
   }
@@ -200,7 +202,7 @@ class DeviceGateController extends StateNotifier<GateState>
   @override
   void dispose() {
     _timer?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
+    if (_observing) WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
