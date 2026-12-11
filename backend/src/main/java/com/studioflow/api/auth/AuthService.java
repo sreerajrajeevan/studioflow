@@ -35,11 +35,14 @@ public class AuthService {
     private final LoginRateLimiter rateLimiter;
     private final int pinMaxAttempts;
     private final Duration pinLockout;
+    private final com.studioflow.api.admin.StudioLocks locks;
 
     public AuthService(UserAccountRepository users, StudioRepository studios,
                        EmployeeRepository employees, RefreshTokenRepository refreshTokens,
                        TokenService tokens, PasswordEncoder passwords,
-                       LoginRateLimiter rateLimiter, AppProperties properties) {
+                       LoginRateLimiter rateLimiter, AppProperties properties,
+                       com.studioflow.api.admin.StudioLocks locks) {
+        this.locks = locks;
         this.users = users;
         this.studios = studios;
         this.employees = employees;
@@ -92,6 +95,7 @@ public class AuthService {
         }
         rateLimiter.recordSuccess(email);
         user.lastLoginAt = Instant.now();
+        locks.ensureOpen(user.studioId);
         return tokens.ownerSession(user, studioName(user.studioId));
     }
 
@@ -111,9 +115,12 @@ public class AuthService {
         if (stored.expiresAt.isBefore(now)) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Session expired. Sign in again.");
         }
-        stored.revokedAt = now;
         UserAccount user = users.findById(stored.userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Session expired. Sign in again."));
+        // A locked studio is refused BEFORE the token is used up, so the
+        // device resumes normally once the admin unlocks it.
+        locks.ensureOpen(user.studioId);
+        stored.revokedAt = now;
         if (user.isStaff() && employees.findByStudioIdAndClientId(user.studioId, user.employeeClientId)
                 .filter(e -> e.active).isEmpty()) {
             // Removed from the team: their phone is signed out.
@@ -159,6 +166,7 @@ public class AuthService {
         }
         employee.pinFailedAttempts = 0;
         employee.pinLockedUntil = null;
+        locks.ensureOpen(device.studioId());
         return tokens.staffSession(device.studioId(), studioName(device.studioId()),
                 employee.clientId, employee.name);
     }

@@ -131,6 +131,14 @@ class _StudioWelcomeState extends ConsumerState<StudioWelcome> {
                   const SizedBox(height: 24),
                   const Center(child: CircularProgressIndicator()),
                 ],
+                const SizedBox(height: 28),
+                Center(
+                  child: TextButton(
+                    key: const ValueKey('welcome_admin'),
+                    onPressed: _busy ? null : () => context.push('/admin'),
+                    child: const Text('Admin sign-in'),
+                  ),
+                ),
               ],
             ),
           ),

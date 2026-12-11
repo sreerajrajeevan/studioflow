@@ -40,4 +40,15 @@ public class Studio {
 
     @Column(name = "change_seq", insertable = false, updatable = false)
     public Long changeSeq;
+
+    /** Set by the platform admin: the studio's devices stop working. */
+    @Column(name = "locked_at")
+    public Instant lockedAt;
+
+    @Column(name = "lock_reason")
+    public String lockReason;
+
+    public boolean isLocked() {
+        return lockedAt != null;
+    }
 }

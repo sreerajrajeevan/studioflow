@@ -29,7 +29,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/logout",
                                 "/api/v1/auth/google",
                                 "/api/v1/auth/google/register",
-                                "/api/v1/auth/join").permitAll()
+                                "/api/v1/auth/join",
+                                "/api/v1/auth/admin").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/health").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())

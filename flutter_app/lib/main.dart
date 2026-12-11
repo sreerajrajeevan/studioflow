@@ -11,10 +11,12 @@ import 'core/error_reporting.dart';
 import 'core/studio_time.dart';
 import 'core/theme.dart';
 import 'data/backup.dart';
+import 'data/cloud/device_gate.dart';
 import 'data/cloud/push_service.dart';
 import 'data/cloud/sync_controller.dart';
 import 'data/providers.dart';
 import 'features/billing/cart.dart';
+import 'features/gate/device_gate_view.dart';
 
 /// Startup sequence:
 /// 1. Open the database.
@@ -87,6 +89,14 @@ Future<void> main() async {
     }),
   );
   _startNotifications(container);
+  // Account first, then the gate: a locked or long-offline device must
+  // never show the app, not even for a moment.
+  try {
+    await container.read(cloudProvider.notifier).load();
+  } catch (_) {
+    // Offline or storage trouble: the gate decides from what it has.
+  }
+  await container.read(deviceGateProvider.notifier).start();
   runApp(
     UncontrolledProviderScope(
       container: container,
@@ -158,7 +168,8 @@ class StudioFlowApp extends ConsumerWidget {
       // the brightness actually in effect (system mode included).
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: ThemeConfig.overlayStyle(Theme.of(context).brightness),
-        child: child ?? const SizedBox.shrink(),
+        // Locked studio / offline too long / not online yet: covers it all.
+        child: DeviceGateView(child: child ?? const SizedBox.shrink()),
       ),
     );
   }

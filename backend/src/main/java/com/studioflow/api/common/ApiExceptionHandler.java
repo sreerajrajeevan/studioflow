@@ -17,7 +17,13 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ProblemDetail> api(ApiException e) {
-        return problem(e.status(), e.getMessage());
+        ResponseEntity<ProblemDetail> response = problem(e.status(), e.getMessage());
+        if (e instanceof com.studioflow.api.admin.StudioLockedException locked) {
+            // Apps show the lock screen on this code, with the contact.
+            response.getBody().setProperty("code", com.studioflow.api.admin.StudioLockedException.CODE);
+            response.getBody().setProperty("contact", locked.contact());
+        }
+        return response;
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

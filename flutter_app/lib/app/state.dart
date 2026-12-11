@@ -66,6 +66,8 @@ bool isLocked(Ref ref) =>
 bool roleCanSee(AppRole role, String location) {
   if (location == '/setup') return role == AppRole.owner;
   if (location == '/lock') return true;
+  // The platform admin console: its own Google sign-in, any device.
+  if (location == '/admin') return true;
   // "My pay" is a staff member's own page (their earnings and advance
   // requests); the owner manages everyone's advances in /advances.
   if (location == '/my-pay') return role == AppRole.staff;

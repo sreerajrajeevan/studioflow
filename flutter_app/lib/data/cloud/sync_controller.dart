@@ -96,6 +96,9 @@ class CloudController extends StateNotifier<CloudState> {
 
   GoogleAccounts get _google => _ref.read(googleAccountsProvider);
 
+  /// Called when the server says the studio is locked (set by the gate).
+  void Function(CloudApiException e)? onStudioLocked;
+
   /// The Google account picked in the last [continueWithGoogle] that had
   /// no studio yet — used by [createStudioWithGoogle].
   GoogleToken? _pendingGoogle;
@@ -103,7 +106,12 @@ class CloudController extends StateNotifier<CloudState> {
   /// Set when a sync brought the studio profile from the server.
   bool _gotStudio = false;
 
-  Future<void> load() async {
+  Future<void>? _loading;
+
+  /// Resumes the saved account. Safe to call more than once.
+  Future<void> load() => _loading ??= _load();
+
+  Future<void> _load() async {
     final account = await _store.account();
     if (account == null) return;
     _api = _ref.read(cloudApiFactoryProvider)(account.serverUrl);
@@ -373,6 +381,10 @@ class CloudController extends StateNotifier<CloudState> {
             : '${result.problems.length} item(s) could not be synced',
       );
     } on CloudApiException catch (e) {
+      if (e.isStudioLocked) {
+        // Locked by the platform admin: the gate takes over at once.
+        onStudioLocked?.call(e);
+      }
       if (!mounted) return;
       state = state.copyWith(
         phase: e.isOffline ? SyncPhase.offline : SyncPhase.error,

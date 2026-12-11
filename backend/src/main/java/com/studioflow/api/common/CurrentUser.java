@@ -12,7 +12,14 @@ import org.springframework.security.oauth2.jwt.Jwt;
  */
 public record CurrentUser(UUID studioId, String subject, Role role, String employeeId, String name) {
 
-    public enum Role { OWNER, STAFF }
+    public enum Role { OWNER, STAFF, SUPER_ADMIN }
+
+    /** The platform admin's token carries this (no real studio). */
+    public static final UUID NO_STUDIO = new UUID(0, 0);
+
+    public boolean isSuperAdmin() {
+        return role == Role.SUPER_ADMIN;
+    }
 
     public static CurrentUser get() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
