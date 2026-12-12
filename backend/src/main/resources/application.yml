@@ -5,6 +5,12 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/studioflow}
     username: ${DATABASE_USERNAME:studioflow}
     password: ${DATABASE_PASSWORD:studioflow}
+    hikari:
+      # The Postgres schema the server uses. A separate schema lets
+      # StudioFlow share a database with other apps without touching them.
+      schema: ${DATABASE_SCHEMA:public}
+      # Small hosted databases allow few connections.
+      maximum-pool-size: ${DATABASE_POOL_SIZE:5}
   jpa:
     open-in-view: false
     hibernate:
@@ -14,6 +20,8 @@ spring:
       hibernate.jdbc.time_zone: UTC
   flyway:
     enabled: true
+    schemas: ${DATABASE_SCHEMA:public}
+    default-schema: ${DATABASE_SCHEMA:public}
   jackson:
     default-property-inclusion: non_null
     serialization:
