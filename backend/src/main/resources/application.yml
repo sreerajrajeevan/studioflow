@@ -73,3 +73,6 @@ studioflow:
     # used to send phone notifications to the owner. Empty = no push;
     # everything else works. See docs/NOTIFICATIONS.md.
     fcm-credentials: ${STUDIOFLOW_FCM_CREDENTIALS:}
+    # On Google Cloud Run in the Firebase project: send with the server's
+    # own identity instead of a key file.
+    use-default-credentials: ${STUDIOFLOW_FCM_DEFAULT_CREDENTIALS:false}

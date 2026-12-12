@@ -20,8 +20,9 @@ import org.springframework.web.client.RestClientResponseException;
 /**
  * Firebase Cloud Messaging (HTTP v1). Configured with the project's
  * service-account key in {@code studioflow.push.fcm-credentials} (raw
- * JSON or base64). Without it {@link #enabled()} is false and nothing is
- * sent.
+ * JSON or base64), or, on Google Cloud, with the server's own identity
+ * ({@code studioflow.push.use-default-credentials=true}). Without either,
+ * {@link #enabled()} is false and nothing is sent.
  */
 @Component
 public class FcmPushSender implements PushSender {
@@ -33,7 +34,10 @@ public class FcmPushSender implements PushSender {
     private final String projectId;
     private final RestClient http;
 
-    public FcmPushSender(@Value("${studioflow.push.fcm-credentials:}") String raw, ObjectMapper json) {
+    public FcmPushSender(@Value("${studioflow.push.fcm-credentials:}") String raw,
+                         @Value("${studioflow.push.use-default-credentials:false}") boolean useDefault,
+                         @Value("${studioflow.firebase.project-id:}") String firebaseProject,
+                         ObjectMapper json) {
         GoogleCredentials creds = null;
         String project = null;
         if (raw != null && !raw.isBlank()) {
@@ -50,6 +54,18 @@ public class FcmPushSender implements PushSender {
                 // A broken key must not stop the API: notifications stay off.
                 log.error("Push notifications disabled: STUDIOFLOW_FCM_CREDENTIALS is not a valid "
                         + "service-account key ({})", e.getMessage());
+                creds = null;
+            }
+        }
+        if (creds == null && useDefault && firebaseProject != null && !firebaseProject.isBlank()) {
+            // On Google Cloud (Cloud Run in the Firebase project) the
+            // server's own identity can send: no key file to manage.
+            try {
+                creds = GoogleCredentials.getApplicationDefault().createScoped(List.of(SCOPE));
+                project = firebaseProject.trim();
+            } catch (Exception e) {
+                log.error("Push notifications disabled: no Google default credentials ({})",
+                        e.getMessage());
                 creds = null;
             }
         }
