@@ -4,6 +4,7 @@ name: Flutter CI
 # this is where the Android APK build is verified (the dev sandbox cannot
 # run Gradle; see docs/TASK1_7_NOTES.md).
 on:
+  workflow_dispatch:
   push:
     paths:
       - 'flutter_app/**'
@@ -56,7 +57,7 @@ jobs:
           # gradle-wrapper.jar and the launcher icons are binary files
           # that cannot travel the text-only snapshot push, so they are
           # absent from this repo. Regenerate them here, only when
-          # missing \u2014 real files in the repo always win. Uses only
+          # missing — real files in the repo always win. Uses only
           # python3 / curl / unzip, which every ubuntu runner has.
           python3 - <<'PYEOF'
           import struct, zlib, os
@@ -74,7 +75,7 @@ jobs:
               path = f'android/app/src/main/res/mipmap-{name}/ic_launcher.png'
               if not os.path.exists(path):
                   # The mipmap-* folders held ONLY these PNGs, so they
-                  # do not exist in a git checkout \u2014 create them.
+                  # do not exist in a git checkout — create them.
                   os.makedirs(os.path.dirname(path), exist_ok=True)
                   open(path, 'wb').write(png(size))
                   print('generated', path)
@@ -93,7 +94,7 @@ jobs:
             echo "generating gradle-wrapper.jar in a clean directory"
             mkdir -p /tmp/wrapgen
             # Gradle 9 refuses to run any task, wrapper included, in a
-            # directory with no settings file \u2014 give it a minimal one.
+            # directory with no settings file — give it a minimal one.
             printf "rootProject.name = 'wrapgen'\n" > /tmp/wrapgen/settings.gradle
             (cd /tmp/wrapgen && gradle wrapper --gradle-version 9.5.0)
             cp /tmp/wrapgen/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
