@@ -76,6 +76,10 @@ call('employee','/'+invite)
 call('employee','/invites',denied=True)
 call('employee','/'+slot,denied=True)
 call('','/'+s,denied=True)
+call('','/'+emp+'e1',denied=True)
+call('owner','/'+emp+'e1')
+call('other','/'+emp+'e1',denied=True)
+call('other','/accounts/owner',denied=True)
 commit('employee',write('accounts/employee',**link),denied=True)
 commit('other',write('accounts/other',role='OWNER',studioId='owner',employeeId=''),denied=True)
 
@@ -118,8 +122,30 @@ commit('employee',write(records+'bill_b',**dict(bill,status='VOIDED')),denied=Tr
 commit('employee',write(records+'bill_b',**dict(bill,confirmed={'cash':dict(by='staff')})),marker)
 query = {'from':[dict(collectionId='records')], 'where':{'fieldFilter':dict(
     field=dict(fieldPath='employeeId'),op='EQUAL',value=encode('e1'))}}
+def records_since(uid, employee, denied=False):
+    filters = [dict(fieldFilter=dict(field=dict(fieldPath='updated'),op='GREATER_THAN',
+                                     value={'timestampValue':'1970-01-01T00:00:00Z'}))]
+    if employee:
+        filters.append(dict(fieldFilter=dict(field=dict(fieldPath='employeeId'),
+                                              op='EQUAL',value=encode(employee))))
+    sync = {'from':query['from'], 'where':dict(compositeFilter=dict(op='AND', filters=filters)),
+            'orderBy':[dict(field=dict(fieldPath='updated'),direction='ASCENDING')], 'limit':250}
+    return call(uid,'/'+s+':runQuery',dict(structuredQuery=sync),denied)
+
+
 call('employee','/'+s+':runQuery',dict(structuredQuery=query))
+commit('owner',write(records+'att_2026-12-25_e2',employeeId='e2',**att),marker)
+def ids(rows):
+    return {row['document']['name'].rsplit('/',1)[-1] for row in rows if 'document' in row}
+
+
+mine = {'att_2026-12-25_e1','bill_b','adv_req'}
+assert ids(records_since('employee','e1')) == mine
+assert ids(records_since('owner',None)) == mine | {'att_2026-12-25_e2'}
+records_since('employee','e2',denied=True)
+records_since('other','e1',denied=True)
 call('employee','/'+records.rstrip('/'),denied=True)
 commit('owner',drop('accounts/employee'),drop(slot))
+records_since('employee','e1',denied=True)
 call('employee','/'+s,denied=True)
 print('PASS: studio isolation, invite claim and replay, staff scope, pay, billing, serials, revocation')
