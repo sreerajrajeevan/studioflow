@@ -10,6 +10,7 @@ import '../../core/price_parse.dart';
 import '../../core/studio_time.dart';
 import '../../data/advance_service.dart';
 import '../../data/cloud/push_service.dart';
+import '../../data/cloud/cloud_store.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../shared/sample_badge.dart';
@@ -767,15 +768,15 @@ class _PolicyCard extends StatelessWidget {
               SwitchListTile(
                 key: const ValueKey('policy_staff_can_request'),
                 contentPadding: EdgeInsets.zero,
-                title: Text('Let $staffWord take advances themselves'),
+                title: Text(usingFirestore ? 'Let $staffWord request advances' : 'Let $staffWord take advances themselves'),
                 subtitle: const Text(
-                  'From "My pay", after unlocking with their own PIN.',
+                  usingFirestore ? 'Requests appear here for your approval after sync.' : 'From "My pay", after unlocking with their own PIN.',
                 ),
                 value: policy.staffCanRequest,
                 onChanged: (v) =>
                     onChanged(policy.copyWith(staffCanRequest: v)),
               ),
-              if (!lockEnabled)
+              if (!lockEnabled && !usingFirestore)
                 Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.all(12),
@@ -791,7 +792,7 @@ class _PolicyCard extends StatelessWidget {
                   ),
                 ),
               if (policy.staffCanRequest) ...[
-                SwitchListTile(
+                if (!usingFirestore) SwitchListTile(
                   key: const ValueKey('policy_require_approval'),
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Ask me to approve each advance'),
@@ -812,7 +813,7 @@ class _PolicyCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const _NotifyThisPhone(),
+                if (!usingFirestore) const _NotifyThisPhone(),
                 const SizedBox(height: 16),
                 Text(
                   'Limit: up to ${policy.limitPercent}% of what they have '

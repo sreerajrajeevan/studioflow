@@ -11,7 +11,8 @@ import '../../data/cloud/sync_controller.dart';
 /// True when this build can sign in online (a server and Google sign-in).
 final onlineSignInAvailableProvider = Provider<bool>(
   (ref) =>
-      defaultServerUrl.isNotEmpty && ref.watch(googleAccountsProvider).available,
+      defaultServerUrl.isNotEmpty &&
+      ref.watch(googleAccountsProvider).available,
 );
 
 /// First screen of a fresh install when the studio can be online:
@@ -28,11 +29,14 @@ class StudioWelcome extends ConsumerStatefulWidget {
 class _StudioWelcomeState extends ConsumerState<StudioWelcome> {
   bool _busy = false;
 
-  void _say(String message) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(message)));
+  void _say(String message) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
 
-  Future<void> _run(Future<GoogleOutcome> Function() action,
-      {String? noAccount}) async {
+  Future<void> _run(
+    Future<GoogleOutcome> Function() action, {
+    String? noAccount,
+  }) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
@@ -45,8 +49,10 @@ class _StudioWelcomeState extends ConsumerState<StudioWelcome> {
           _say(noAccount ?? 'No studio is linked to that Google account.');
         case GoogleOutcome.signedIn:
           if (ref.read(setupRequiredProvider)) {
-            _say('Signed in, but the studio didn’t download. Check the '
-                'internet connection and try again.');
+            _say(
+              'Signed in, but the studio didn’t download. Check the '
+              'internet connection and try again.',
+            );
           } else {
             context.go('/billing');
           }
@@ -61,12 +67,13 @@ class _StudioWelcomeState extends ConsumerState<StudioWelcome> {
   }
 
   Future<void> _openExisting() => _run(
-        () => ref
-            .read(cloudProvider.notifier)
-            .continueWithGoogle(serverUrl: defaultServerUrl),
-        noAccount: 'No studio is linked to that Google account. Set up a new '
-            'studio, or ask your owner for an invite code.',
-      );
+    () => ref
+        .read(cloudProvider.notifier)
+        .continueWithGoogle(serverUrl: defaultServerUrl),
+    noAccount:
+        'No studio is linked to that Google account. Set up a new '
+        'studio, or ask your owner for an invite code.',
+  );
 
   Future<void> _join() async {
     final code = await showDialog<String>(
@@ -74,9 +81,11 @@ class _StudioWelcomeState extends ConsumerState<StudioWelcome> {
       builder: (_) => const JoinCodeDialog(),
     );
     if (code == null || !mounted) return;
-    await _run(() => ref
-        .read(cloudProvider.notifier)
-        .joinWithCode(serverUrl: defaultServerUrl, code: code));
+    await _run(
+      () => ref
+          .read(cloudProvider.notifier)
+          .joinWithCode(serverUrl: defaultServerUrl, code: code),
+    );
   }
 
   @override
@@ -93,13 +102,16 @@ class _StudioWelcomeState extends ConsumerState<StudioWelcome> {
               children: [
                 Icon(Icons.storefront_rounded, size: 44, color: scheme.primary),
                 const SizedBox(height: 16),
-                Text('Welcome to StudioFlow',
-                    style: theme.textTheme.headlineMedium),
+                Text(
+                  'Welcome to StudioFlow',
+                  style: theme.textTheme.headlineMedium,
+                ),
                 const SizedBox(height: 6),
                 Text(
                   'Billing, team, attendance and pay for your studio.',
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: scheme.onSurfaceVariant),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 28),
                 _Choice(
@@ -115,7 +127,8 @@ class _StudioWelcomeState extends ConsumerState<StudioWelcome> {
                   key: const ValueKey('welcome_existing'),
                   icon: Icons.login_rounded,
                   title: 'Open my studio',
-                  subtitle: 'Already set up on another phone? Continue with '
+                  subtitle:
+                      'Already set up on another phone? Continue with '
                       'Google.',
                   onTap: _busy ? null : _openExisting,
                 ),
@@ -131,14 +144,15 @@ class _StudioWelcomeState extends ConsumerState<StudioWelcome> {
                   const SizedBox(height: 24),
                   const Center(child: CircularProgressIndicator()),
                 ],
-                const SizedBox(height: 28),
-                Center(
-                  child: TextButton(
-                    key: const ValueKey('welcome_admin'),
-                    onPressed: _busy ? null : () => context.push('/admin'),
-                    child: const Text('Admin sign-in'),
+                if (!usingFirestore) const SizedBox(height: 28),
+                if (!usingFirestore)
+                  Center(
+                    child: TextButton(
+                      key: const ValueKey('welcome_admin'),
+                      onPressed: _busy ? null : () => context.push('/admin'),
+                      child: const Text('Admin sign-in'),
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -189,13 +203,20 @@ class _Choice extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                            color: ink, fontWeight: FontWeight.w700)),
+                    Text(
+                      title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: 2),
-                    Text(subtitle,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                            color: ink.withValues(alpha: 0.8))),
+                    Text(
+                      subtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: ink.withValues(alpha: 0.8),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -227,9 +248,16 @@ class _JoinCodeDialogState extends State<JoinCodeDialog> {
   }
 
   void _submit() {
-    final cleaned = _code.text.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
-    if (cleaned.length != 8) {
-      setState(() => _error = 'The code has 8 letters and numbers.');
+    final cleaned = _code.text.toUpperCase().replaceAll(
+      RegExp('[^A-Z0-9]'),
+      '',
+    );
+    if (cleaned.length != (usingFirestore ? 16 : 8)) {
+      setState(
+        () => _error = usingFirestore
+            ? 'Enter the 16 letters and numbers from your invite.'
+            : 'The code has 8 letters and numbers.',
+      );
       return;
     }
     Navigator.of(context).pop(cleaned);
@@ -243,8 +271,10 @@ class _JoinCodeDialogState extends State<JoinCodeDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Enter the code from your owner, then pick your Google '
-              'account.'),
+          const Text(
+            'Enter the code from your owner, then pick your Google '
+            'account.',
+          ),
           const SizedBox(height: 14),
           TextField(
             key: const ValueKey('join_code_field'),
@@ -253,9 +283,12 @@ class _JoinCodeDialogState extends State<JoinCodeDialog> {
             textCapitalization: TextCapitalization.characters,
             onSubmitted: (_) => _submit(),
             style: const TextStyle(
-                fontSize: 22, letterSpacing: 3, fontWeight: FontWeight.w700),
+              fontSize: 22,
+              letterSpacing: 3,
+              fontWeight: FontWeight.w700,
+            ),
             decoration: InputDecoration(
-              hintText: 'K7QM-3XPA',
+              hintText: usingFirestore ? 'Paste the invite code' : 'K7QM-3XPA',
               errorText: _error,
             ),
           ),

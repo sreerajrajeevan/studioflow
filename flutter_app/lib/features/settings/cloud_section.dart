@@ -22,8 +22,9 @@ class CloudSection extends ConsumerStatefulWidget {
 }
 
 class _CloudSectionState extends ConsumerState<CloudSection> {
-  late final TextEditingController _server =
-      TextEditingController(text: defaultServerUrl);
+  late final TextEditingController _server = TextEditingController(
+    text: defaultServerUrl,
+  );
 
   @override
   void dispose() {
@@ -32,14 +33,18 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
   }
 
   bool _validServer() {
+    if (usingFirestore) return true;
     final uri = Uri.tryParse(_server.text.trim());
-    final ok = uri != null &&
+    final ok =
+        uri != null &&
         (uri.scheme == 'https' || uri.scheme == 'http') &&
         uri.host.isNotEmpty;
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Enter the server address, e.g. https://api.yourstudio.com'),
+          content: Text(
+            'Enter the server address, e.g. https://api.yourstudio.com',
+          ),
         ),
       );
     }
@@ -50,7 +55,8 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
     if (!_validServer()) return;
     await showDialog<void>(
       context: context,
-      builder: (_) => _AccountDialog(create: create, serverUrl: _server.text.trim()),
+      builder: (_) =>
+          _AccountDialog(create: create, serverUrl: _server.text.trim()),
     );
   }
 
@@ -112,9 +118,11 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
     ref.read(lockEnabledProvider.notifier).state = on || pinLock;
     // Whoever turned it on is the owner and stays in for now.
     ref.read(unlockedProvider.notifier).state = true;
-    _say(on
-        ? 'Counter mode on. Lock the phone to hand it to the team.'
-        : 'Counter mode off.');
+    _say(
+      on
+          ? 'Counter mode on. Lock the phone to hand it to the team.'
+          : 'Counter mode off.',
+    );
   }
 
   Future<void> _signOut() async {
@@ -160,16 +168,17 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 14),
-          TextField(
-            key: const ValueKey('cloud_server_field'),
-            controller: _server,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
-              labelText: 'Server address',
-              hintText: 'https://api.yourstudio.com',
-              prefixIcon: Icon(Icons.dns_outlined),
+          if (!usingFirestore)
+            TextField(
+              key: const ValueKey('cloud_server_field'),
+              controller: _server,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'Server address',
+                hintText: 'https://api.yourstudio.com',
+                prefixIcon: Icon(Icons.dns_outlined),
+              ),
             ),
-          ),
           const SizedBox(height: 12),
           if (ref.watch(googleAccountsProvider).available) ...[
             FilledButton.icon(
@@ -186,30 +195,31 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
             ),
             const SizedBox(height: 4),
           ],
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              TextButton.icon(
-                key: const ValueKey('cloud_admin'),
-                onPressed: () => context.push('/admin'),
-                icon: const Icon(Icons.admin_panel_settings_outlined),
-                label: const Text('Admin sign-in'),
-              ),
-              TextButton.icon(
-                key: const ValueKey('cloud_create'),
-                onPressed: () => _openForm(create: true),
-                icon: const Icon(Icons.alternate_email_rounded),
-                label: const Text('Create with email'),
-              ),
-              TextButton.icon(
-                key: const ValueKey('cloud_sign_in'),
-                onPressed: () => _openForm(create: false),
-                icon: const Icon(Icons.login_rounded),
-                label: const Text('Sign in with email'),
-              ),
-            ],
-          ),
+          if (!usingFirestore)
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                TextButton.icon(
+                  key: const ValueKey('cloud_admin'),
+                  onPressed: () => context.push('/admin'),
+                  icon: const Icon(Icons.admin_panel_settings_outlined),
+                  label: const Text('Admin sign-in'),
+                ),
+                TextButton.icon(
+                  key: const ValueKey('cloud_create'),
+                  onPressed: () => _openForm(create: true),
+                  icon: const Icon(Icons.alternate_email_rounded),
+                  label: const Text('Create with email'),
+                ),
+                TextButton.icon(
+                  key: const ValueKey('cloud_sign_in'),
+                  onPressed: () => _openForm(create: false),
+                  icon: const Icon(Icons.login_rounded),
+                  label: const Text('Sign in with email'),
+                ),
+              ],
+            ),
         ],
       );
     }
@@ -217,23 +227,23 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
     final (icon, color, status) = switch (cloud.phase) {
       SyncPhase.syncing => (Icons.sync_rounded, scheme.primary, 'Syncing…'),
       SyncPhase.offline => (
-          Icons.cloud_off_outlined,
-          palette.warning,
-          cloud.message ?? 'Offline',
-        ),
+        Icons.cloud_off_outlined,
+        palette.warning,
+        cloud.message ?? 'Offline',
+      ),
       SyncPhase.error => (
-          Icons.error_outline_rounded,
-          scheme.error,
-          cloud.message ?? 'Sync problem',
-        ),
+        Icons.error_outline_rounded,
+        scheme.error,
+        cloud.message ?? 'Sync problem',
+      ),
       _ => (
-          Icons.cloud_done_outlined,
-          palette.success,
-          cloud.lastSync == null
-              ? 'Connected'
-              : 'Synced ${formatShortDate(cloud.lastSync!)} '
+        Icons.cloud_done_outlined,
+        palette.success,
+        cloud.lastSync == null
+            ? 'Connected'
+            : 'Synced ${formatShortDate(cloud.lastSync!)} '
                   '${formatTime(cloud.lastSync!)}',
-        ),
+      ),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -268,12 +278,14 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
         ],
         const SizedBox(height: 6),
         Text(
-          account.serverUrl,
+          account.serverUrl == firebaseEndpoint
+              ? 'Firebase · Cloud Firestore'
+              : account.serverUrl,
           style: theme.textTheme.bodySmall,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        if (!account.isStaff) ...[
+        if (!account.isStaff && account.serverUrl != firebaseEndpoint) ...[
           const SizedBox(height: 6),
           SwitchListTile(
             key: const ValueKey('counter_mode_switch'),
@@ -305,14 +317,15 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
               OutlinedButton(
                 onPressed: () {
                   _server.text = account.serverUrl;
-                  _openForm(create: false);
+                  if (account.serverUrl == firebaseEndpoint) {
+                    _google();
+                  } else {
+                    _openForm(create: false);
+                  }
                 },
                 child: const Text('Sign in again'),
               ),
-            TextButton(
-              onPressed: _signOut,
-              child: const Text('Sign out'),
-            ),
+            TextButton(onPressed: _signOut, child: const Text('Sign out')),
           ],
         ),
       ],
@@ -421,16 +434,20 @@ class _AccountDialogState extends ConsumerState<_AccountDialog> {
               controller: _password,
               obscureText: _obscure,
               autofillHints: [
-                widget.create ? AutofillHints.newPassword : AutofillHints.password,
+                widget.create
+                    ? AutofillHints.newPassword
+                    : AutofillHints.password,
               ],
               decoration: InputDecoration(
                 labelText: 'Password',
                 helperText: widget.create ? 'At least 8 characters' : null,
                 suffixIcon: IconButton(
                   onPressed: () => setState(() => _obscure = !_obscure),
-                  icon: Icon(_obscure
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined),
+                  icon: Icon(
+                    _obscure
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
                 ),
               ),
             ),
@@ -459,9 +476,11 @@ class _AccountDialogState extends ConsumerState<_AccountDialog> {
         FilledButton(
           key: const ValueKey('cloud_submit'),
           onPressed: _busy ? null : _submit,
-          child: Text(_busy
-              ? 'Please wait…'
-              : (widget.create ? 'Create account' : 'Sign in')),
+          child: Text(
+            _busy
+                ? 'Please wait…'
+                : (widget.create ? 'Create account' : 'Sign in'),
+          ),
         ),
       ],
     );

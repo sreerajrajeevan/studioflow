@@ -8,6 +8,7 @@ import '../providers.dart';
 import 'cloud_api.dart';
 import 'cloud_store.dart';
 import 'google_accounts.dart';
+import 'firestore_api.dart';
 import 'sync_service.dart';
 import 'token_store.dart';
 
@@ -37,14 +38,13 @@ class CloudState {
     String? message,
     List<String>? problems,
     bool clearMessage = false,
-  }) =>
-      CloudState(
-        account: account ?? this.account,
-        phase: phase ?? this.phase,
-        lastSync: lastSync ?? this.lastSync,
-        message: clearMessage ? null : (message ?? this.message),
-        problems: problems ?? this.problems,
-      );
+  }) => CloudState(
+    account: account ?? this.account,
+    phase: phase ?? this.phase,
+    lastSync: lastSync ?? this.lastSync,
+    message: clearMessage ? null : (message ?? this.message),
+    problems: problems ?? this.problems,
+  );
 }
 
 /// What "Continue with Google" led to.
@@ -73,7 +73,9 @@ final cloudStoreProvider = Provider<CloudStore>(
 /// Builds the API client for a server URL. Overridable in tests.
 final cloudApiFactoryProvider = Provider<CloudApi Function(String url)>(
   (ref) =>
-      (url) => CloudApi(baseUrl: url, tokens: ref.read(tokenStoreProvider)),
+      (url) => url == firebaseEndpoint
+      ? FirestoreApi(ref.read(cloudStoreProvider))
+      : CloudApi(baseUrl: url, tokens: ref.read(tokenStoreProvider)),
 );
 
 /// The studio's cloud account and sync state. Runs a sync shortly after
@@ -116,6 +118,7 @@ class CloudController extends StateNotifier<CloudState> {
     if (account == null) return;
     _api = _ref.read(cloudApiFactoryProvider)(account.serverUrl);
     if (!await _api!.hasSession()) {
+      if (_api is FirestoreApi) _api = null;
       state = CloudState(
         account: account,
         phase: SyncPhase.error,
@@ -156,6 +159,7 @@ class CloudController extends StateNotifier<CloudState> {
   /// "Continue with Google": opens the studio linked to the account, as
   /// its owner or as a team member.
   Future<GoogleOutcome> continueWithGoogle({required String serverUrl}) async {
+    _pendingGoogle = null;
     final token = await _google.pick();
     if (token == null) return GoogleOutcome.cancelled;
     final api = _ref.read(cloudApiFactoryProvider)(serverUrl);
@@ -197,6 +201,7 @@ class CloudController extends StateNotifier<CloudState> {
     required String serverUrl,
     required String code,
   }) async {
+    _pendingGoogle = null;
     final token = await _google.pick();
     if (token == null) return GoogleOutcome.cancelled;
     final api = _ref.read(cloudApiFactoryProvider)(serverUrl);
@@ -215,7 +220,8 @@ class CloudController extends StateNotifier<CloudState> {
     if (token == null) return null;
     try {
       final user = await api.whoIs(token.idToken);
-      return user['role'] == 'OWNER' && '${user['studioId']}' == account.studioId;
+      return user['role'] == 'OWNER' &&
+          '${user['studioId']}' == account.studioId;
     } on CloudApiException catch (e) {
       if (e.status == 404 || e.status == 403) return false;
       rethrow;
@@ -246,6 +252,13 @@ class CloudController extends StateNotifier<CloudState> {
     Map<String, dynamic> user, {
     bool adoptServer = false,
   }) async {
+    if (api is FirestoreApi) {
+      await api.bindLocal(
+        user,
+        fresh: _ref.read(setupRequiredProvider),
+        opening: adoptServer,
+      );
+    }
     final previous = await _store.account();
     if (previous == null || previous.studioId != user['studioId']) {
       // A different studio: start bookkeeping from scratch.
@@ -275,7 +288,9 @@ class CloudController extends StateNotifier<CloudState> {
     _gotStudio = false;
     await syncNow();
     // A fresh phone that just opened its studio: no setup to do.
-    if (_gotStudio && _ref.read(setupRequiredProvider)) {
+    if (_gotStudio &&
+        state.phase == SyncPhase.idle &&
+        _ref.read(setupRequiredProvider)) {
       _ref.read(setupRequiredProvider.notifier).state = false;
     }
   }
@@ -301,8 +316,9 @@ class CloudController extends StateNotifier<CloudState> {
     final api = _api;
     if (api != null && await _store.pushEnabled()) {
       try {
-        await api
-            .delete('/devices/${Uri.encodeComponent(await _store.deviceId())}');
+        await api.delete(
+          '/devices/${Uri.encodeComponent(await _store.deviceId())}',
+        );
       } catch (_) {
         // Offline: the server forgets the token once FCM reports it gone.
       }
@@ -371,6 +387,11 @@ class CloudController extends StateNotifier<CloudState> {
         onStudio: _applyStudio,
       );
       await _reloadCaches(result);
+      if (api is FirestoreApi &&
+          _gotStudio &&
+          _ref.read(setupRequiredProvider)) {
+        _ref.read(setupRequiredProvider.notifier).state = false;
+      }
       if (!mounted) return;
       state = state.copyWith(
         phase: SyncPhase.idle,
@@ -388,13 +409,16 @@ class CloudController extends StateNotifier<CloudState> {
       if (!mounted) return;
       state = state.copyWith(
         phase: e.isOffline ? SyncPhase.offline : SyncPhase.error,
-        message:
-            e.isOffline ? 'Offline — will sync when connected.' : e.message,
+        message: e.isOffline
+            ? 'Offline — will sync when connected.'
+            : e.message,
       );
     } catch (e) {
       if (!mounted) return;
-      state =
-          state.copyWith(phase: SyncPhase.error, message: 'Sync failed: $e');
+      state = state.copyWith(
+        phase: SyncPhase.error,
+        message: 'Sync failed: $e',
+      );
     }
   }
 
