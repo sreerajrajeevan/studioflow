@@ -7,7 +7,6 @@ service cloud.firestore {
     }
     function me() { return request.auth.uid; }
     function owner(s) { return signed() && me() == s; }
-    function link(u) { return /databases/$(database)/documents/accounts/$(u); }
     function slot(s,e) { return /databases/$(database)/documents/studios/$(s)/access/$(e); }
     function employee(s,e) { return /databases/$(database)/documents/studios/$(s)/employees/$(e); }
     function invitation(code) { return /databases/$(database)/documents/invites/$(code); }
@@ -15,11 +14,14 @@ service cloud.firestore {
       return get(slot(s,e)).data.uid == me() && get(employee(s,e)).data.active == true;
     }
     function staff(s) {
-      let a = get(link(me())).data;
-      return signed() && a.studioId == s && a.role == 'STAFF' && active(s,a.employeeId);
+      return signed() && exists(/databases/$(database)/documents/accounts/$(request.auth.uid))
+        && staffAccount(s,get(/databases/$(database)/documents/accounts/$(request.auth.uid)).data);
+    }
+    function staffAccount(s,a) {
+      return a.studioId == s && a.role == 'STAFF' && active(s,a.employeeId);
     }
     function mine(s,e) {
-      return owner(s) || (staff(s) && get(link(me())).data.employeeId == e);
+      return owner(s) || (staff(s) && get(/databases/$(database)/documents/accounts/$(request.auth.uid)).data.employeeId == e);
     }
     function joining(s,e) {
       let before = get(slot(s,e)).data;
@@ -29,7 +31,7 @@ service cloud.firestore {
         && request.time < before.issued + duration.value(7,'d')
         && get(employee(s,e)).data.active == true
         && getAfter(slot(s,e)).data.uid == me()
-        && getAfter(link(me())).data == {'role':'STAFF','studioId':s,'employeeId':e};
+        && getAfter(/databases/$(database)/documents/accounts/$(request.auth.uid)).data == {'role':'STAFF','studioId':s,'employeeId':e};
     }
     match /accounts/{u} {
       allow get: if signed() && u == me();
@@ -56,7 +58,7 @@ service cloud.firestore {
       function member() { return owner(s) || staff(s); }
       function stamped() { return request.resource.data.updated == request.time; }
       allow get: if member();
-      allow create, update: if owner(s) && stamped() && getAfter(link(s)).data.role == 'OWNER';
+      allow create, update: if owner(s) && stamped() && getAfter(/databases/$(database)/documents/accounts/$(s)).data.role == 'OWNER';
 
       match /access/{e} {
         allow read, delete: if owner(s);
@@ -137,7 +139,7 @@ service cloud.firestore {
                   && d.status == 'VOIDED'))));
         }
         allow get: if owner(s) || (staff(s) && (resource == null ||
-          get(link(me())).data.employeeId == resource.data.employeeId));
+          get(/databases/$(database)/documents/accounts/$(request.auth.uid)).data.employeeId == resource.data.employeeId));
         allow list: if mine(s,resource.data.employeeId);
         allow create: if stamped() && mine(s,request.resource.data.employeeId)
           && (marked(request.resource.data) || advance(request.resource.data)
