@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/state.dart';
-import '../../branding/studio_branding.dart';
 import '../../core/breakpoints.dart';
 import '../../core/format.dart';
 import '../../core/motion_kit.dart';
