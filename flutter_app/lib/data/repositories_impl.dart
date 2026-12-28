@@ -506,6 +506,7 @@ class DriftDraftStore implements DraftStore {
                 quantity: line.quantity,
                 employeeId: Value(line.employeeId),
                 employeeName: Value(line.employeeName),
+                customReason: Value(line.customReason),
                 position: i,
               ),
             );
@@ -543,6 +544,7 @@ class DriftDraftStore implements DraftStore {
             quantity: line.quantity,
             employeeId: line.employeeId,
             employeeName: line.employeeName,
+            customReason: line.customReason,
           ),
       ],
     );

@@ -187,7 +187,8 @@ class SyncService {
         if (known == null) {
           final response = await _api.post(
             '/bills',
-            billPayload(bill, lines, payments, branding.currencyCode),
+            billPayload(bill, lines, payments, branding.currencyCode,
+                  deviceId: deviceId),
           ) as Map;
           final number = response['invoiceNumber'] as String;
           await (_db.update(_db.bills)..where((t) => t.id.equals(bill.id)))
@@ -519,6 +520,7 @@ class SyncService {
                 quantity: (l['quantity'] as num).toInt(),
                 employeeId: Value(l['employeeId'] as String?),
                 employeeName: Value(l['employeeName'] as String?),
+                customReason: Value(l['customReason'] as String?),
                 position: i,
               ),
             );
@@ -679,8 +681,9 @@ class SyncService {
     BillRow bill,
     List<BillLineRow> lines,
     List<PaymentRow> payments,
-    String currency,
-  ) =>
+    String currency, {
+    String? deviceId,
+  }) =>
       {
         'id': bill.id,
         'customerName': bill.customerName,
@@ -698,6 +701,7 @@ class SyncService {
               'durationMinutes': l.durationMinutes,
               'employeeId': l.employeeId,
               'employeeName': l.employeeName,
+              'customReason': l.customReason,
             },
         ],
         'discountPercent': bill.discountPercent,
@@ -719,6 +723,9 @@ class SyncService {
         ],
         'totalMinor': bill.totalPaise,
         'currency': currency,
+        // Lets the server skip notifying this phone about its own
+        // custom-amount bills (owner notification, docs/NOTIFICATIONS.md).
+        'originDeviceId': deviceId,
         'createdAt': bill.createdAt.toUtc().toIso8601String(),
         'studioSnapshot': {
           'businessName': bill.snapshotBusinessName,
