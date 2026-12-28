@@ -28,10 +28,12 @@ void main() {
   }
 
 
-  /// Drives the Task 5.1 flow from startup to the services screen:
-  /// splash forwards to employee selection, pick the first employee,
-  /// enter a valid customer, continue to billing.
+  /// Drives the billing flow from startup to the services screen:
+  /// splash forwards to the simple home, New Bill opens employee
+  /// selection, pick the first employee, enter a valid customer,
+  /// continue to billing.
   Future<void> driveToServices(WidgetTester tester) async {
+    await startNewBill(tester);
     expect(find.text("Who's billing?"), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('employee_card_emp_1')));
     await tester.pumpAndSettle();

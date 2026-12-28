@@ -121,16 +121,6 @@ class _CustomerDetailsScreenState extends ConsumerState<CustomerDetailsScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Padding(
-              padding: const EdgeInsets.only(left: 52),
-              child: Text(
-                "Enter the ${terms.customerLower}'s information.",
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
             if (cart.billingEmployeeName != null) ...[
               const SizedBox(height: 18),
               Card(
@@ -186,15 +176,12 @@ class _CustomerDetailsScreenState extends ConsumerState<CustomerDetailsScreen> {
               ),
             ),
             const SizedBox(height: 24),
+            // One clear primary action; the back arrow above is the
+            // way back (it preserves the employee selection).
             FilledButton(
               key: const ValueKey('continue_to_billing'),
               onPressed: _continue,
               child: const Text('Continue to Billing  →'),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: () => context.go('/billing'),
-              child: const Text('Back'),
             ),
           ]),
         ),

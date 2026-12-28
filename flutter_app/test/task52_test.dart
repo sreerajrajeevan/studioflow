@@ -47,6 +47,7 @@ void main() {
     testWidgets('phone: header clears the status bar, bar clears the '
         'gesture area', (tester) async {
       await pumpApp(tester, const Size(390, 844), topInset: 48, bottomInset: 34);
+      await startNewBill(tester);
       // The topmost shell control (drafts button in the header) must
       // start below the 48dp status-bar inset — this is the exact
       // overlap Sree photographed on his phone.
@@ -72,6 +73,7 @@ void main() {
     testWidgets('no insets: layout is unchanged (no double padding)',
         (tester) async {
       await pumpApp(tester, const Size(390, 844), topInset: 0, bottomInset: 0);
+      await startNewBill(tester);
       final draftsTop =
           tester.getTopLeft(find.byKey(const ValueKey('drafts_button'))).dy;
       // Only the design spacing (14) + IconButton centring — no phantom
@@ -90,6 +92,7 @@ void main() {
         ProviderScope(overrides: [dbOverride], child: const StudioFlowApp()),
       );
       await tester.pumpAndSettle();
+      await startNewBill(tester);
       final height =
           tester.getSize(find.byKey(const ValueKey('employee_card_emp_1'))).height;
       expect(height, inInclusiveRange(76, 92));
@@ -179,6 +182,7 @@ void main() {
         ProviderScope(overrides: [dbOverride], child: const StudioFlowApp()),
       );
       await tester.pumpAndSettle();
+      await startNewBill(tester);
       await tester.tap(find.byKey(const ValueKey('employee_card_emp_1')));
       await tester.pumpAndSettle();
       tester.view.viewInsets = const FakeViewPadding(bottom: 336);
