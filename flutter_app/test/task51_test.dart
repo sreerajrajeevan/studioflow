@@ -234,9 +234,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('startup lands on employee selection, not the dashboard',
-        (tester) async {
+    testWidgets('startup lands on the simple home; New Bill opens '
+        'employee selection', (tester) async {
       await pumpApp(tester, const Size(390, 844));
+      // One-button home: no employee list until New Bill is tapped.
+      expect(find.byKey(const ValueKey('home_new_bill_button')),
+          findsOneWidget);
+      expect(find.text("Who's billing?"), findsNothing);
+      await startNewBill(tester);
       expect(find.text("Who's billing?"), findsOneWidget);
       expect(find.text('Arun Kumar'), findsOneWidget);
     });
@@ -244,6 +249,7 @@ void main() {
     testWidgets('customer validation blocks bad input with clear errors',
         (tester) async {
       await pumpApp(tester, const Size(390, 844));
+      await startNewBill(tester);
       await tester.tap(find.byKey(const ValueKey('employee_card_emp_1')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('continue_to_billing')));
@@ -264,6 +270,7 @@ void main() {
     testWidgets('back from customer details preserves the employee',
         (tester) async {
       await pumpApp(tester, const Size(390, 844));
+      await startNewBill(tester);
       await tester.tap(find.byKey(const ValueKey('employee_card_emp_2')));
       await tester.pumpAndSettle();
       expect(find.text('Billing: Vijay Menon'), findsOneWidget);
@@ -278,6 +285,7 @@ void main() {
         'full flow: bill completes and New Bill returns to employee selection',
         (tester) async {
       await pumpApp(tester, const Size(1280, 800));
+      await startNewBill(tester);
       await tester.tap(find.byKey(const ValueKey('employee_card_emp_1')));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -312,6 +320,7 @@ void main() {
     testWidgets('phone: checkout fits and finalizes with a swipe',
         (tester) async {
       await pumpApp(tester, const Size(390, 844));
+      await startNewBill(tester);
       await tester.tap(find.byKey(const ValueKey('employee_card_emp_1')));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -355,6 +364,7 @@ void main() {
     testWidgets('long employee and customer names do not overflow',
         (tester) async {
       await pumpApp(tester, const Size(390, 844));
+      await startNewBill(tester);
       await tester.tap(find.byKey(const ValueKey('employee_card_emp_1')));
       await tester.pumpAndSettle();
       await tester.enterText(

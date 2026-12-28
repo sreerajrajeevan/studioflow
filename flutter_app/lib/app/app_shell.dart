@@ -18,6 +18,7 @@ class NavDestinationDef {
     required this.icon,
     required this.selectedIcon,
     this.inMoreMenu = false,
+    this.moreGroup,
   });
 
   final String location;
@@ -28,18 +29,29 @@ class NavDestinationDef {
   /// Secondary destinations live under "More" to keep the counter
   /// workflow one tap away and the navigation uncluttered.
   final bool inMoreMenu;
+
+  /// Heading this destination sits under in the More sheet
+  /// ('People', 'Money' or 'Studio'). Null for the four tabs.
+  final String? moreGroup;
 }
+
+/// The More sheet's group headings, in display order.
+const moreGroupOrder = ['People', 'Money', 'Studio'];
 
 /// The app's destinations, labelled in the studio's own words (an owner
 /// who calls their people "Stylists" sees "Stylists", not "Employees").
+///
+/// Four tabs only (approved 2026-12-27): Home, Attendance, History and
+/// More. The billing flow starts from Home's New Bill button, and
+/// everything else lives in the grouped More sheet.
 List<NavDestinationDef> destinationsFor(StudioBranding branding) {
   final terms = branding.terms;
   return [
     const NavDestinationDef(
-      location: '/billing',
-      label: 'New Bill',
-      icon: Icons.add_card_outlined,
-      selectedIcon: Icons.add_card_rounded,
+      location: '/home',
+      label: 'Home',
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
     ),
     const NavDestinationDef(
       location: '/attendance',
@@ -53,32 +65,23 @@ List<NavDestinationDef> destinationsFor(StudioBranding branding) {
       icon: Icons.receipt_long_outlined,
       selectedIcon: Icons.receipt_long_rounded,
     ),
-    const NavDestinationDef(
-      location: '/dashboard',
-      label: 'Dashboard',
-      icon: Icons.space_dashboard_outlined,
-      selectedIcon: Icons.space_dashboard_rounded,
-    ),
-    NavDestinationDef(
-      location: '/services',
-      label: terms.servicePlural,
-      icon: branding.businessType.serviceIcon,
-      selectedIcon: branding.businessType.serviceIcon,
-      inMoreMenu: true,
-    ),
+    // People
     NavDestinationDef(
       location: '/employees',
       label: terms.staffPlural,
       icon: Icons.groups_outlined,
       selectedIcon: Icons.groups_rounded,
       inMoreMenu: true,
+      moreGroup: 'People',
     ),
+    // Money
     const NavDestinationDef(
-      location: '/my-pay',
-      label: 'My pay',
+      location: '/salary',
+      label: 'Salary',
       icon: Icons.account_balance_wallet_outlined,
       selectedIcon: Icons.account_balance_wallet_rounded,
       inMoreMenu: true,
+      moreGroup: 'Money',
     ),
     const NavDestinationDef(
       location: '/advances',
@@ -86,20 +89,33 @@ List<NavDestinationDef> destinationsFor(StudioBranding branding) {
       icon: Icons.request_quote_outlined,
       selectedIcon: Icons.request_quote_rounded,
       inMoreMenu: true,
+      moreGroup: 'Money',
     ),
     const NavDestinationDef(
-      location: '/salary',
-      label: 'Salary',
+      location: '/my-pay',
+      label: 'My pay',
       icon: Icons.account_balance_wallet_outlined,
       selectedIcon: Icons.account_balance_wallet_rounded,
       inMoreMenu: true,
+      moreGroup: 'Money',
+    ),
+    // Studio. Dashboard and Reports share one entry: the dashboard
+    // already links through to Reports for the owner.
+    NavDestinationDef(
+      location: '/services',
+      label: terms.servicePlural,
+      icon: branding.businessType.serviceIcon,
+      selectedIcon: branding.businessType.serviceIcon,
+      inMoreMenu: true,
+      moreGroup: 'Studio',
     ),
     const NavDestinationDef(
-      location: '/reports',
-      label: 'Reports',
-      icon: Icons.insights_outlined,
-      selectedIcon: Icons.insights_rounded,
+      location: '/dashboard',
+      label: 'Dashboard & Reports',
+      icon: Icons.space_dashboard_outlined,
+      selectedIcon: Icons.space_dashboard_rounded,
       inMoreMenu: true,
+      moreGroup: 'Studio',
     ),
     const NavDestinationDef(
       location: '/settings',
@@ -107,6 +123,7 @@ List<NavDestinationDef> destinationsFor(StudioBranding branding) {
       icon: Icons.tune_outlined,
       selectedIcon: Icons.tune_rounded,
       inMoreMenu: true,
+      moreGroup: 'Studio',
     ),
   ];
 }
@@ -121,7 +138,23 @@ List<NavDestinationDef> visibleDestinations(
 
 bool _matches(NavDestinationDef d, String location) =>
     d.location == location ||
-    (d.location == '/billing' && location.startsWith('/billing/'));
+    // The billing flow belongs to the Home tab: New Bill starts there.
+    (d.location == '/home' &&
+        (location == '/billing' || location.startsWith('/billing/'))) ||
+    // Reports is reached through the Dashboard & Reports entry.
+    (d.location == '/dashboard' && location == '/reports');
+
+/// Stagger beat where [groupIndex]'s heading lands in the More sheet:
+/// every earlier group's heading and tiles come first.
+int _moreBeat(List<NavDestinationDef> moreDests, int groupIndex) {
+  var beat = 0;
+  for (var g = 0; g < groupIndex; g++) {
+    final count =
+        moreDests.where((d) => d.moreGroup == moreGroupOrder[g]).length;
+    if (count > 0) beat += 1 + count;
+  }
+  return beat;
+}
 
 /// Typographic brand mark — used until a studio uploads a real logo.
 /// Never an invented pictorial logo.
@@ -245,49 +278,76 @@ class AppShell extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('More', style: theme.textTheme.titleLarge),
-                const SizedBox(height: 14),
                 if (moreDests.isNotEmpty) ...[
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final columns = constraints.maxWidth >= 520 ? 5 : 3;
-                      const spacing = 10.0;
-                      final width =
-                          (constraints.maxWidth - spacing * (columns - 1)) /
-                              columns;
-                      return Wrap(
-                        spacing: spacing,
-                        runSpacing: spacing,
-                        children: [
-                          for (final (i, d) in moreDests.indexed)
-                            SizedBox(
-                              width: width,
-                              // Tiles deal in as the sheet rises.
-                              child: Reveal(
-                                index: i,
-                                child: Pressable(
-                                  child: _MoreTile(
-                                    destination: d,
-                                    selected: _matches(d, location),
-                                    badge: d.location == '/advances'
-                                        ? ref
-                                                .read(
-                                                  pendingAdvanceCountProvider,
-                                                )
-                                                .valueOrNull ??
-                                            0
-                                        : 0,
-                                    onTap: () {
-                                      Navigator.of(sheetContext).pop();
-                                      context.go(d.location);
-                                    },
+                  // Grouped so the sheet scans in one glance: People,
+                  // Money, Studio. Groups with nothing visible to this
+                  // role are skipped entirely.
+                  for (final (groupIndex, group) in moreGroupOrder.indexed)
+                    if (moreDests.any((d) => d.moreGroup == group)) ...[
+                      const SizedBox(height: 18),
+                      // Headings and tiles deal in top to bottom as
+                      // the sheet rises: one running stagger across
+                      // all three groups, never blocking a tap.
+                      Reveal(
+                        index: _moreBeat(moreDests, groupIndex),
+                        offset: 10,
+                        child: Text(
+                          group.toUpperCase(),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.4,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final columns = constraints.maxWidth >= 520 ? 5 : 3;
+                          const spacing = 10.0;
+                          final width =
+                              (constraints.maxWidth - spacing * (columns - 1)) /
+                                  columns;
+                          final groupDests = moreDests
+                              .where((d) => d.moreGroup == group)
+                              .toList();
+                          return Wrap(
+                            spacing: spacing,
+                            runSpacing: spacing,
+                            children: [
+                              for (final (i, d) in groupDests.indexed)
+                                SizedBox(
+                                  width: width,
+                                  // Tiles deal in as the sheet rises.
+                                  child: Reveal(
+                                    index: _moreBeat(moreDests, groupIndex) +
+                                        1 +
+                                        i,
+                                    child: Pressable(
+                                      child: _MoreTile(
+                                        destination: d,
+                                        selected: _matches(d, location),
+                                        badge: d.location == '/advances'
+                                            ? ref
+                                                    .read(
+                                                      pendingAdvanceCountProvider,
+                                                    )
+                                                    .valueOrNull ??
+                                                0
+                                            : 0,
+                                        onTap: () {
+                                          Navigator.of(sheetContext).pop();
+                                          context.go(d.location);
+                                        },
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
                   const SizedBox(height: 18),
                 ],
                 _LockPanel(
@@ -637,10 +697,14 @@ class _SideNavItem extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      Badge(
-                        isLabelVisible: alert,
-                        smallSize: 8,
-                        child: Icon(icon, size: 22, color: fg),
+                      PopOnChange(
+                        value: selected,
+                        peak: 1.18,
+                        child: Badge(
+                          isLabelVisible: alert,
+                          smallSize: 8,
+                          child: Icon(icon, size: 22, color: fg),
+                        ),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -670,10 +734,14 @@ class _SideNavItem extends StatelessWidget {
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: Badge(
-                          isLabelVisible: alert,
-                          smallSize: 8,
-                          child: Icon(icon, size: 22, color: fg),
+                        child: PopOnChange(
+                          value: selected,
+                          peak: 1.18,
+                          child: Badge(
+                            isLabelVisible: alert,
+                            smallSize: 8,
+                            child: Icon(icon, size: 22, color: fg),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -793,14 +861,21 @@ class _BarItem extends StatelessWidget {
                         selected ? scheme.primaryContainer : Colors.transparent,
                     borderRadius: BorderRadius.circular(15),
                   ),
-                  child: Badge(
-                    isLabelVisible: alert,
-                    smallSize: 8,
-                    child: Icon(
-                      icon,
-                      size: 22,
-                      color:
-                          selected ? scheme.primary : scheme.onSurfaceVariant,
+                  // The icon pops as its tab becomes active, so the
+                  // switch is felt as well as seen. Never blocks the
+                  // tap; collapses under reduced motion.
+                  child: PopOnChange(
+                    value: selected,
+                    peak: 1.18,
+                    child: Badge(
+                      isLabelVisible: alert,
+                      smallSize: 8,
+                      child: Icon(
+                        icon,
+                        size: 22,
+                        color:
+                            selected ? scheme.primary : scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),

@@ -110,8 +110,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           style: theme.textTheme.titleLarge,
                         ),
                         Text(
-                          'Saved on this device right away; the official '
-                          'invoice number is issued when it syncs.',
+                          'Official invoice number is issued when it '
+                          'syncs.',
                           style: theme.textTheme.bodySmall,
                         ),
                       ],
@@ -157,9 +157,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               Text('Payment', style: theme.textTheme.titleMedium),
               const SizedBox(height: 4),
               Text(
-                'Record how the customer paid. Confirm each payment only '
-                'when the money is actually received — confirmations are '
-                'manual and recorded with your name and the time.',
+                'Confirm a payment only when the money is received.',
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 10),
@@ -206,7 +204,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     ? ''
                     : 'Confirmed ${inr(confirmedTotal)} of '
                         '${inr(cart.totalPaise)}'
-                        '${fullyConfirmed ? '' : ' — the invoice will show PAYMENT PENDING until the rest is confirmed (here or later, from History).'}',
+                        '${fullyConfirmed ? '' : ' — invoice will show PAYMENT PENDING until confirmed.'}',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: fullyConfirmed
                       ? theme.colorScheme.primary
@@ -240,9 +238,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Finalizing saves the invoice, its payments and an audit '
-                'record in one step. It cannot be edited afterwards — '
-                'only voided, with a reason.',
+                'Cannot be edited after finalizing — only voided, '
+                'with a reason.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall,
               ),
