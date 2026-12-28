@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'test_database.dart';
 import 'package:studioflow/app/splash_screen.dart';
+import 'package:studioflow/app/state.dart';
 import 'package:studioflow/branding/studio_branding.dart';
 import 'package:studioflow/core/theme.dart';
 import 'package:studioflow/main.dart';
@@ -31,8 +32,8 @@ void main() {
         final f = File('$fontsDir/$file');
         if (await f.exists()) {
           final loader = FontLoader(family)
-            ..addFont(Future.value(ByteData.view(
-                (await f.readAsBytes()).buffer)));
+            ..addFont(
+                Future.value(ByteData.view((await f.readAsBytes()).buffer)));
           await loader.load();
         }
       }
@@ -49,13 +50,21 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      ProviderScope(overrides: [dbOverride], child: const StudioFlowApp()),
+      ProviderScope(
+        overrides: [
+          dbOverride,
+          // Deliverable renders show the D POISE black & gold look.
+          brandingProvider.overrideWith((ref) => dpoiseDemoBranding),
+        ],
+        child: const StudioFlowApp(),
+      ),
     );
     await tester.pumpAndSettle();
   }
 
-  /// Drives the Task 5.1 flow to the services screen.
+  /// Drives the billing flow to the services screen.
   Future<void> driveToServices(WidgetTester tester) async {
+    await startNewBill(tester);
     await tester.tap(find.byKey(const ValueKey('employee_card_emp_1')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -113,14 +122,20 @@ void main() {
     await expectGoldenFile(tester, '../screenshots/01_splash.png');
   });
 
+  testWidgets('shot: home', (tester) async {
+    await pumpAt(tester, const Size(390, 844));
+    await expectGoldenFile(tester, '../screenshots/00_home.png');
+  });
+
   testWidgets('shot: employee selection', (tester) async {
     await pumpAt(tester, const Size(390, 844));
-    await expectGoldenFile(
-        tester, '../screenshots/02_employee_selection.png');
+    await startNewBill(tester);
+    await expectGoldenFile(tester, '../screenshots/02_employee_selection.png');
   });
 
   testWidgets('shot: customer details', (tester) async {
     await pumpAt(tester, const Size(390, 844));
+    await startNewBill(tester);
     await tester.tap(find.byKey(const ValueKey('employee_card_emp_1')));
     await tester.pumpAndSettle();
     await expectGoldenFile(tester, '../screenshots/03_customer_details.png');
@@ -190,7 +205,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('view_bill_button')));
     await tester.pumpAndSettle();
-    await expectGoldenFile(tester, '../screenshots/11_mobile_bill_expanded.png');
+    await expectGoldenFile(
+        tester, '../screenshots/11_mobile_bill_expanded.png');
   });
 
   testWidgets('shot: settings', (tester) async {

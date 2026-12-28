@@ -47,8 +47,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               Text('Billing history', style: theme.textTheme.headlineSmall),
               const SizedBox(height: 4),
               Text(
-                'Finalized invoices on this device. Synced bills show '
-                'their official invoice number.',
+                'Finalized invoices on this device.',
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 12),

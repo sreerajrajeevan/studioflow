@@ -68,7 +68,7 @@ class DashboardScreen extends ConsumerWidget {
                   key: const ValueKey('dashboard_new_bill'),
                   onPressed: () => context.go('/billing'),
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('New bill'),
+                  label: const Text('New Bill'),
                 ),
         ),
         // Staff advance requests reach the owner here first.
@@ -187,48 +187,8 @@ class DashboardScreen extends ConsumerWidget {
             ),
           ),
         ),
-        const SectionTitle('Quick actions'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final columns = constraints.maxWidth >= 700 ? 4 : 2;
-              const spacing = 12.0;
-              final width =
-                  (constraints.maxWidth - spacing * (columns - 1)) / columns;
-              final actions = <(IconData, String, String)>[
-                (Icons.add_card_outlined, 'New bill', '/billing'),
-                (
-                  Icons.event_available_outlined,
-                  'Mark attendance',
-                  '/attendance'
-                ),
-                (Icons.receipt_long_outlined, 'Billing history', '/history'),
-                if (role == AppRole.owner)
-                  (
-                    branding.businessType.serviceIcon,
-                    'Edit ${terms.servicePluralLower}',
-                    '/services'
-                  ),
-              ];
-              return Wrap(
-                spacing: spacing,
-                runSpacing: spacing,
-                children: [
-                  for (final (icon, label, path) in actions)
-                    SizedBox(
-                      width: width,
-                      child: _QuickAction(
-                        icon: icon,
-                        label: label,
-                        onTap: () => context.go(path),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
+        // No quick-actions row: New bill is in the header, and
+        // Attendance / History are tabs — duplicates only clutter.
         const SectionTitle('Recent bills'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -260,56 +220,6 @@ class DashboardScreen extends ConsumerWidget {
           ),
         ),
       ]),
-    );
-  }
-}
-
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Pressable(
-      child: Card(
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(icon, color: scheme.primary, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelLarge,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

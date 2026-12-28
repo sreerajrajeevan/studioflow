@@ -285,6 +285,11 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('counter_start_billing')));
     await tester.pumpAndSettle();
+    // Counter start lands on the simple home; New Bill opens billing.
+    expect(find.byKey(const ValueKey('home_new_bill_button')),
+        findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home_new_bill_button')));
+    await tester.pumpAndSettle();
     expect(find.text("Who's billing?"), findsOneWidget);
     final c = ProviderScope.containerOf(
         tester.element(find.text("Who's billing?")));

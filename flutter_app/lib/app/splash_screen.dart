@@ -9,7 +9,7 @@ import 'state.dart';
 /// Branded startup view (Task 5.1). Shown as the first route; [main]
 /// has already completed initialization (database, profile, draft
 /// recovery) before the first frame, so this view adds NO artificial
-/// delay — it forwards to the billing flow on the first post-frame
+/// delay — it forwards to the home screen on the first post-frame
 /// callback.
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -31,7 +31,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
           !ref.read(unlockedProvider)) {
         next = '/lock';
       } else {
-        next = '/billing';
+        next = '/home';
       }
       context.go(next);
     });

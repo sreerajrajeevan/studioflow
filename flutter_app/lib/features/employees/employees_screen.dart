@@ -53,7 +53,7 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
         ScreenHeader(
           title: termsOf(context).staffPlural,
           subtitle: isOwner
-              ? 'Your studio team — stored on this device.'
+              ? 'Your studio team.'
               : 'Your studio team. Only the owner can see salaries and '
                   'make changes.',
         ),
