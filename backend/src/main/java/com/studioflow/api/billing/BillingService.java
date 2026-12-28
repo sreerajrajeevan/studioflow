@@ -11,6 +11,7 @@ import com.studioflow.api.common.ApiException;
 import com.studioflow.api.common.CurrentUser;
 import com.studioflow.api.common.MoneyEngine;
 import com.studioflow.api.common.StudioWriteLock;
+import com.studioflow.api.notify.CustomAmountNotifier;
 import com.studioflow.api.studio.Studio;
 import com.studioflow.api.studio.StudioRepository;
 import java.time.Instant;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,14 +45,16 @@ public class BillingService {
     private final StudioWriteLock lock;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final ApplicationEventPublisher events;
 
     public BillingService(BillRepository bills, StudioRepository studios, StudioWriteLock lock,
-                          JdbcTemplate jdbc, ObjectMapper json) {
+                          JdbcTemplate jdbc, ObjectMapper json, ApplicationEventPublisher events) {
         this.bills = bills;
         this.studios = studios;
         this.lock = lock;
         this.jdbc = jdbc;
         this.json = json;
+        this.events = events;
     }
 
     /**
@@ -126,6 +130,24 @@ public class BillingService {
                 ? now : request.createdAt();
         bill.finalizedAt = now;
         bills.save(bill);
+        // Owner heads-up for typed custom amounts (special prices).
+        // Published only on first creation — the idempotent replay
+        // above returns early — so the owner is told exactly once,
+        // when the bill first reaches the server (offline bills sync
+        // later and notify then). Delivery is after-commit and
+        // fire-and-forget; it can never block or fail the bill.
+        var customLines = request.lines().stream()
+                .filter(l -> l.serviceId() != null && l.serviceId().startsWith("custom:"))
+                .map(l -> new CustomAmountNotifier.CustomLine(
+                        l.serviceName(), l.priceMinor() * l.quantity(),
+                        l.customReason()))
+                .toList();
+        if (!customLines.isEmpty()) {
+            events.publishEvent(new CustomAmountNotifier.CustomAmountBilled(
+                    studioId, bill.clientId, bill.invoiceNumber,
+                    bill.billingEmployeeName, customLines, bill.totalMinor,
+                    bill.currency, request.originDeviceId()));
+        }
         return new CreateResult(toDto(bill), true);
     }
 

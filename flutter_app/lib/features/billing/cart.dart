@@ -2,6 +2,49 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/money.dart';
 import '../../domain/models.dart';
 
+/// Custom-amount lines (2026-12-28): a one-off amount typed at the
+/// counter — e.g. a special price for a regular — instead of a catalog
+/// service. They ride the exact same line machinery as services: the
+/// line snapshots its label in [CartLine.serviceName] and the typed
+/// amount in [CartLine.pricePaise], and [CartLine.serviceId] carries a
+/// sentinel `custom:<hash>` id (plain text, never a catalog foreign
+/// key), so drafts, finalized bills, cloud sync and the backend all
+/// store them with no schema change. The hash is of the display label,
+/// so the same label at the same amount merges into one line (quantity
+/// grows, like re-tapping a service) while different labels at the
+/// same amount stay separate, auditable lines.
+const customLineIdPrefix = 'custom:';
+
+bool isCustomLineId(String serviceId) =>
+    serviceId.startsWith(customLineIdPrefix);
+
+/// The name frozen onto the bill for a custom line. Always starts with
+/// "Custom" so invoice, history and reports show plainly that the
+/// amount was typed at the counter, never hidden inside a service.
+String customLineName(String label) {
+  final clean = label.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (clean.isEmpty || clean.toLowerCase() == 'custom') {
+    return 'Custom';
+  }
+  return 'Custom · $clean';
+}
+
+/// Deterministic sentinel id for a custom line (FNV-1a, hex). The
+/// owner-facing [reason] is part of the identity: the same label and
+/// amount with a different reason is a separate, auditable line,
+/// while an exact repeat merges and grows quantity. Short enough for
+/// the backend's serviceId cap.
+String customLineId(String name, [String? reason]) {
+  var hash = 0x811c9dc5;
+  final key =
+      '${name.toLowerCase()}\u0000${(reason ?? '').trim().toLowerCase()}';
+  for (final unit in key.codeUnits) {
+    hash ^= unit;
+    hash = (hash * 0x01000193) & 0xffffffff;
+  }
+  return '$customLineIdPrefix${hash.toRadixString(16).padLeft(8, '0')}';
+}
+
 /// One bill line in the live cart.
 ///
 /// PRICE SNAPSHOT RULE: [pricePaise] and [serviceName] are copied from the
@@ -17,6 +60,7 @@ class CartLine {
     required this.quantity,
     this.employeeId,
     this.employeeName,
+    this.customReason,
   });
 
   final String serviceId;
@@ -33,7 +77,16 @@ class CartLine {
   final String? employeeId;
   final String? employeeName;
 
+  /// Owner-facing reason for a custom amount ("its my relative").
+  /// Sent to the owner in the notification and kept with the bill for
+  /// audit — NEVER printed on the customer invoice. Null for catalog
+  /// services and when no reason was given.
+  final String? customReason;
+
   int get totalPaise => pricePaise * quantity;
+
+  /// True for a typed custom-amount line (see [customLineIdPrefix]).
+  bool get isCustom => isCustomLineId(serviceId);
 
   CartLine copyWith({
     int? quantity,
@@ -50,6 +103,7 @@ class CartLine {
         employeeId: clearEmployee ? null : (employeeId ?? this.employeeId),
         employeeName:
             clearEmployee ? null : (employeeName ?? this.employeeName),
+        customReason: customReason,
       );
 }
 
@@ -223,6 +277,53 @@ class CartNotifier extends StateNotifier<CartState> {
       );
     } else {
       incrementLine(service.id, service.pricePaise);
+    }
+  }
+
+  /// Adds a typed custom amount (special price) as its own bill line.
+  /// Behaves exactly like a service line from here on: steppers,
+  /// remove, discounts, tax, draft autosave and the invoice all treat
+  /// it the same, and the billing-session employee is assigned by
+  /// default. Re-adding the same label at the same amount grows that
+  /// line's quantity; a different amount or label is a separate line.
+  void addCustomAmount({
+    required int amountPaise,
+    String label = '',
+    String reason = '',
+  }) {
+    if (amountPaise <= 0) {
+      throw ArgumentError.value(
+        amountPaise,
+        'amountPaise',
+        'custom amount must be more than zero',
+      );
+    }
+    MoneyEngine.validateLine(amountPaise, 1);
+    final name = customLineName(label);
+    final cleanReason = reason.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final id = customLineId(name, cleanReason);
+    final index = state.lines.indexWhere(
+      (l) => l.serviceId == id && l.pricePaise == amountPaise,
+    );
+    if (index == -1) {
+      state = state.copyWith(
+        draftId: state.draftId ?? newDraftId(),
+        lines: [
+          ...state.lines,
+          CartLine(
+            serviceId: id,
+            serviceName: name,
+            pricePaise: amountPaise,
+            durationMinutes: 0,
+            quantity: 1,
+            employeeId: state.billingEmployeeId,
+            employeeName: state.billingEmployeeName,
+            customReason: cleanReason.isEmpty ? null : cleanReason,
+          ),
+        ],
+      );
+    } else {
+      incrementLine(id, amountPaise);
     }
   }
 

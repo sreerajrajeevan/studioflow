@@ -11,6 +11,7 @@ import '../../domain/models.dart';
 import '../../data/providers.dart';
 import '../shared/sample_badge.dart';
 import 'bill_panel.dart';
+import 'custom_amount.dart';
 import 'drafts_sheet.dart';
 import 'cart.dart';
 
@@ -235,14 +236,22 @@ class _CatalogColumn extends ConsumerWidget {
                             'Settings — and it appears here, ready to bill.'
                         : 'Ask the owner to add ${terms.servicePluralLower} '
                             'before billing.',
-                    action: role == AppRole.owner
-                        ? FilledButton.icon(
+                    action: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (role == AppRole.owner) ...[
+                          FilledButton.icon(
                             key: const ValueKey('empty_catalog_add'),
                             onPressed: () => context.go('/services'),
                             icon: const Icon(Icons.add_rounded),
                             label: Text('Add ${terms.servicePluralLower}'),
-                          )
-                        : null,
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        // A custom amount needs no catalog at all.
+                        const CustomAmountButton(),
+                      ],
+                    ),
                   ),
                 )
               : services.isEmpty
@@ -260,6 +269,8 @@ class _CatalogColumn extends ConsumerWidget {
                             'No ${terms.servicePluralLower} match your search.',
                             style: theme.textTheme.bodyMedium,
                           ),
+                          const SizedBox(height: 16),
+                          const CustomAmountButton(),
                         ],
                       ),
                     )
@@ -274,16 +285,33 @@ class _CatalogColumn extends ConsumerWidget {
                         mainAxisSpacing: 14,
                         childAspectRatio: 1.25,
                       ),
-                      itemCount: services.length,
+                      // The custom-amount tile leads the grid on the
+                      // unfiltered menu; search/category views stay
+                      // pure catalog (the no-match state offers it too).
+                      itemCount: services.length +
+                          (category == null && query.trim().isEmpty ? 1 : 0),
                       // Each filter change re-deals the cards (keyed by the
                       // filter), so search results visibly reflow in.
-                      itemBuilder: (context, index) => Reveal(
-                        key: ValueKey(
-                          'reveal_${services[index].id}_${category ?? ''}_$query',
-                        ),
-                        index: index,
-                        child: ServiceTile(service: services[index]),
-                      ),
+                      itemBuilder: (context, index) {
+                        final showCustom =
+                            category == null && query.trim().isEmpty;
+                        if (showCustom && index == 0) {
+                          return const Reveal(
+                            key: ValueKey('reveal_custom_amount'),
+                            index: 0,
+                            child: CustomAmountTile(),
+                          );
+                        }
+                        final service =
+                            services[index - (showCustom ? 1 : 0)];
+                        return Reveal(
+                          key: ValueKey(
+                            'reveal_${service.id}_${category ?? ''}_$query',
+                          ),
+                          index: index,
+                          child: ServiceTile(service: service),
+                        );
+                      },
                     ),
         ),
       ],

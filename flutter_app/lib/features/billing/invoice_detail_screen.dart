@@ -328,15 +328,33 @@ class _ReceiptCard extends ConsumerWidget {
             for (final line in doc.lines)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        '${line.serviceName} × ${line.quantity}'
-                        '${line.employeeName != null ? ' · ${line.employeeName}' : ''}',
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${line.serviceName} × ${line.quantity}'
+                            '${line.employeeName != null ? ' · ${line.employeeName}' : ''}',
+                          ),
+                        ),
+                        Text(inr(line.lineTotalPaise)),
+                      ],
                     ),
-                    Text(inr(line.lineTotalPaise)),
+                    // Owner audit only: the custom-amount reason is
+                    // never on the customer invoice document.
+                    if (line.customReason != null &&
+                        ref.watch(roleProvider) == AppRole.owner)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          'Reason for owner: ${line.customReason}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
