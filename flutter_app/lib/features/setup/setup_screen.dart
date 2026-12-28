@@ -231,7 +231,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       ref.read(setupRequiredProvider.notifier).state = false;
       await reloadStudioData(ref);
       if (!mounted) return;
-      context.go('/billing');
+      context.go('/home');
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);

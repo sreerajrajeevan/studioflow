@@ -225,9 +225,7 @@ class _PreviewSection extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Calculated live from attendance and advances. '
-                  'Nothing is final until you create a draft and the '
-                  'owner approves it.',
+                  'Nothing is final until the owner approves a draft.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -258,9 +256,7 @@ class _PreviewSection extends ConsumerWidget {
               subtitle: Text(
                 '${line.employee.salaryType == SalaryType.daily ? 'Daily' : 'Monthly'} '
                 '· ${inr(line.employee.monthlySalaryPaise)}'
-                ' · P ${line.counts.present} · H ${line.counts.halfDays}'
-                ' · L ${line.counts.leave} · A ${line.counts.absent}'
-                ' · Unmarked ${line.counts.unmarked}'
+                ' · ${_countsLabel(line.counts)}'
                 '${line.advancesPaise != 0 ? ' · Advances ${inr(line.advancesPaise)}' : ''}'
                 '${line.incompleteAttendance ? '\n⚠ Attendance incomplete' : ''}'
                 '${line.missingRate ? '\n⚠ No salary set for this employee' : ''}',
@@ -406,9 +402,7 @@ class _RunSection extends ConsumerWidget {
               subtitle: Text(
                 '${line.salaryType == SalaryType.daily ? 'Daily' : 'Monthly'} '
                 '· ${inr(line.ratePaise)}'
-                ' · P ${line.counts.present} · H ${line.counts.halfDays}'
-                ' · L ${line.counts.leave} · A ${line.counts.absent}'
-                ' · Unmarked ${line.counts.unmarked}'
+                ' · ${_countsLabel(line.counts)}'
                 '${line.counts.unmarked > 0 ? ' ⚠' : ''}',
               ),
               trailing: Column(
@@ -881,4 +875,17 @@ class _LineDetailSheetState extends ConsumerState<_LineDetailSheet> {
       ),
     );
   }
+}
+
+/// Attendance counts in plain words, zero categories left out so the
+/// row reads at a glance: "Present 20 · Leave 2 · Unmarked 3".
+String _countsLabel(PayrollCounts counts) {
+  final parts = <String>[
+    if (counts.present > 0) 'Present ${counts.present}',
+    if (counts.halfDays > 0) 'Half day ${counts.halfDays}',
+    if (counts.leave > 0) 'Leave ${counts.leave}',
+    if (counts.absent > 0) 'Absent ${counts.absent}',
+    if (counts.unmarked > 0) 'Unmarked ${counts.unmarked}',
+  ];
+  return parts.isEmpty ? 'No attendance yet' : parts.join(' · ');
 }
