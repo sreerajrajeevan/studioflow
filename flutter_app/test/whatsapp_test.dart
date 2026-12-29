@@ -132,6 +132,12 @@ void main() {
     test('a historical bill has no messaging permission', () async {
       expect(await store.forBill(await finalize()), isNull);
     });
+    test('a bill voided before its first sync cannot request a receipt',
+        () async {
+      await save();
+      final bill = await finalize();
+      expect(await store.forBill(bill.copyWith(status: 'voided')), isNull);
+    });
     test('original Firebase bill upload carries the saved permission once',
         () async {
       await save(offers: 'optIn');

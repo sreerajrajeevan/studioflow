@@ -195,7 +195,7 @@ function deliveryState(current, incoming) {
   if (incoming === 'failed') return ['delivered','read'].includes(current) ? current : 'failed';
   return rank[incoming] > (rank[current] ?? -1) ? incoming : current;
 }
-const isStop = text => /^(stop|unsubscribe|cancel|stop all|നിർത്തുക)[.!\s]*$/iu.test(String(text || '').trim());
+const isStop = text => /^(stop|unsubscribe|cancel|stop all|stop messages|നിർത്തുക)[.!\s]*$/iu.test(String(text || '').trim());
 
 function offerImage(base64) {
   if (typeof base64!=='string' || base64.length>7*1024*1024 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) fail('Choose a JPEG or PNG image up to 5 MB.');

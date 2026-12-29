@@ -391,7 +391,9 @@ exports.whatsappWebhook = onRequest({secrets:[appSecret,verifyToken],maxInstance
         const ref = s.collection('whatsappContacts').doc(phone);
         await db.runTransaction(async tx=>{
           const previous = (await tx.get(ref)).data();
-          const at = new Date(Number(message.timestamp)*1000);
+          // WhatsApp timestamps have second precision. An opt-out wins over
+          // a checkout permission captured in that same second.
+          const at = new Date(Number(message.timestamp)*1000+999);
           if (!Number.isFinite(at.getTime()) || at.getTime() <= (Date.parse(previous?.preferenceAt || '') || 0)) return;
           tx.set(ref,{phone,name:previous?.name || '',...previous,marketing:false,blocked:true,
             preferenceAt:at.toISOString(),preferenceSource:'whatsapp-stop',updatedAt:iso()});

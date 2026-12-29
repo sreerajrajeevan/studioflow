@@ -89,6 +89,7 @@ class WhatsappConsentStore {
   }
 
   Future<Map<String, dynamic>?> forBill(BillRow bill) async {
+    if (bill.status != 'finalized') return null;
     final consent = await load(bill.draftId);
     if (consent == null) return null;
     final phone =

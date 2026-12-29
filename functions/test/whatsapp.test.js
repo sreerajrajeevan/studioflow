@@ -118,7 +118,7 @@ test('tokens round-trip only for their studio using the configured encryption ke
   assert.notEqual(w.sealToken('fake-test-token','studio-a',key).iv,record.iv);
 });
 test('STOP commands include quick-reply payloads and Malayalam',()=>{
-  for (const text of ['STOP','stop.',' Unsubscribe ','Cancel','നിർത്തുക']) assert.equal(w.isStop(text),true);
+  for (const text of ['STOP','stop.',' Unsubscribe ','Cancel','Stop messages','നിർത്തുക']) assert.equal(w.isStop(text),true);
   for (const text of ['Do not stop','Please stop by','Great service']) assert.equal(w.isStop(text),false);
 });
 
