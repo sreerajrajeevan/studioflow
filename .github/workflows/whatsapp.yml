@@ -1,0 +1,35 @@
+name: WhatsApp integration tests
+on:
+  push:
+    paths: ['functions/**', '.github/workflows/whatsapp.yml']
+  pull_request:
+    paths: ['functions/**', '.github/workflows/whatsapp.yml']
+permissions:
+  contents: read
+jobs:
+  whatsapp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci --ignore-scripts
+        working-directory: functions
+      - run: npm run check && npm test
+        working-directory: functions
+      - name: Integration tests against the Firestore emulator with a fake Meta API
+        run: |
+          curl --retry 3 -fsSL https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar -o /tmp/firestore.jar
+          echo "9d43599ed6151199e8d604dc87fac51218e49e5f3a48519b1ae560bbe5e3382d  /tmp/firestore.jar" | sha256sum -c -
+          java -jar /tmp/firestore.jar --project_id demo-studioflow --host 127.0.0.1 --port 8891 --rules firestore.rules > /tmp/whatsapp-emulator.log 2>&1 &
+          trap 'kill $! || true' EXIT
+          for n in {1..40}; do curl -s http://127.0.0.1:8891/ && break || sleep 1; done
+          FIRESTORE_EMULATOR_HOST=127.0.0.1:8891 GCLOUD_PROJECT=demo-studioflow node --test functions/integration/*.test.js
