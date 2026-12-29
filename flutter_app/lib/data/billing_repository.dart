@@ -182,6 +182,7 @@ class DriftBillingRepository implements BillingRepository {
                 quantity: Value(line.quantity),
                 employeeId: Value(line.employeeId),
                 employeeName: Value(line.employeeName),
+                customReason: Value(line.customReason),
                 position: Value(i),
               ),
             );
@@ -284,6 +285,7 @@ class DriftBillingRepository implements BillingRepository {
             employeeId: l.employeeId,
             employeeName: l.employeeName,
             durationMinutes: l.durationMinutes,
+            customReason: l.customReason,
           ),
       ],
       payments: [

@@ -48,7 +48,7 @@ class _StudioWelcomeState extends ConsumerState<StudioWelcome> {
             _say('Signed in, but the studio didn’t download. Check the '
                 'internet connection and try again.');
           } else {
-            context.go('/billing');
+            context.go('/home');
           }
       }
     } on CloudApiException catch (e) {

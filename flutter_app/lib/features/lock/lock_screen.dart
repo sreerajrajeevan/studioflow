@@ -67,7 +67,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     ref.read(roleProvider.notifier).state = role;
     ref.read(activeStaffProvider.notifier).state = staff;
     ref.read(unlockedProvider.notifier).state = true;
-    context.go('/billing');
+    context.go('/home');
   }
 
   /// Counter mode: the owner proves it's them with their Google account.
@@ -130,7 +130,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
         ? null
         : ActiveUser(employeeId: staff.id, name: staff.name);
     ref.read(unlockedProvider.notifier).state = true;
-    context.go('/billing');
+    context.go('/home');
   }
 
   @override

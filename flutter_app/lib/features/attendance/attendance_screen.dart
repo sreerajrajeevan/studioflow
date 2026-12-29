@@ -45,10 +45,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       children: [
         const ScreenHeader(
           title: 'Attendance',
-          subtitle:
-              'Tap a status to mark — '
-              'it saves immediately. Unmarked staff are never auto-marked '
-              'absent.',
+          subtitle: 'Tap a status to mark. Unmarked is never '
+              'auto-absent.',
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),

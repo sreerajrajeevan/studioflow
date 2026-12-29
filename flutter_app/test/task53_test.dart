@@ -150,6 +150,7 @@ void main() {
         ProviderScope(overrides: [dbOverride], child: const StudioFlowApp()),
       );
       await tester.pumpAndSettle();
+      await startNewBill(tester);
       await tester.tap(find.byKey(const ValueKey('employee_card_emp_1')));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -278,6 +279,7 @@ void main() {
         ProviderScope(overrides: [dbOverride], child: const StudioFlowApp()),
       );
       await tester.pumpAndSettle();
+      await startNewBill(tester);
       await tester.tap(find.byKey(const ValueKey('employee_card_emp_1')));
       await tester.pumpAndSettle();
       await tester.enterText(

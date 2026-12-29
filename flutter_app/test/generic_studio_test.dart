@@ -19,6 +19,7 @@ import 'package:studioflow/features/reports/reports_screen.dart';
 import 'package:studioflow/features/settings/settings_screen.dart';
 import 'package:studioflow/features/setup/starter_menus.dart';
 import 'package:studioflow/main.dart';
+import 'test_database.dart';
 
 /// Generic-studio release: customisation model, currencies, terminology,
 /// starter menus, first-run setup, real dashboard/report figures.
@@ -454,7 +455,7 @@ void main() {
   });
 
   group('first-run setup', () {
-    testWidgets('a new studio is configured and lands on billing',
+    testWidgets('a new studio is configured and lands on home',
         (tester) async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
@@ -508,8 +509,12 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('setup_next')));
       await tester.pumpAndSettle();
 
-      // Landed on billing with the new studio's people and menu; the
-      // owner also works, so they are listed, marked as the owner.
+      // Landed on the simple home; New Bill opens billing with the
+      // new studio's people and menu; the owner also works, so they
+      // are listed, marked as the owner.
+      expect(find.byKey(const ValueKey('home_new_bill_button')),
+          findsOneWidget);
+      await startNewBill(tester);
       expect(find.text("Who's billing?"), findsOneWidget);
       expect(find.text('Sam Owner'), findsOneWidget);
       expect(find.text('Owner'), findsOneWidget);
@@ -599,6 +604,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Priya'), findsNothing);
+      await startNewBill(tester);
       await tester.tap(find.byKey(const ValueKey('owner_works_button')));
       await tester.pumpAndSettle();
       expect(find.text('Priya'), findsOneWidget);
@@ -631,6 +637,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await startNewBill(tester);
       await tester.tap(find.byKey(const ValueKey('employee_card_emp_a')));
       await tester.pumpAndSettle();
       await tester.enterText(

@@ -850,7 +850,7 @@ class _PolicyCard extends StatelessWidget {
 }
 
 /// "Notify me on this phone" — the owner's phone hears when staff take
-/// or ask for an advance.
+/// or ask for an advance, and when a bill has a custom amount line.
 class _NotifyThisPhone extends ConsumerWidget {
   const _NotifyThisPhone();
 
@@ -873,12 +873,13 @@ class _NotifyThisPhone extends ConsumerWidget {
         ),
       PushPhase.busy => ('Just a moment…', false),
       PushPhase.on => (
-          'This phone is notified when staff take or ask for an advance.',
+          'This phone is notified when staff take or ask for an advance, '
+              'and when a bill has a custom amount.',
           true,
         ),
       PushPhase.off => (
           'Turn on to get a notification on this phone when staff take or '
-              'ask for an advance.',
+              'ask for an advance, and when a bill has a custom amount.',
           true,
         ),
       PushPhase.denied || PushPhase.error => (push.message ?? '', true),

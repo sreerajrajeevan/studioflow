@@ -215,6 +215,10 @@ class DraftLines extends Table {
   IntColumn get quantity => integer()();
   TextColumn get employeeId => text().nullable()();
   TextColumn get employeeName => text().nullable()();
+
+  /// Owner-facing reason for a custom amount line (v8). Never printed
+  /// on the customer invoice.
+  TextColumn get customReason => text().nullable()();
   IntColumn get position => integer()();
 
   @override
@@ -293,6 +297,10 @@ class BillLines extends Table {
   IntColumn get quantity => integer()();
   TextColumn get employeeId => text().nullable()();
   TextColumn get employeeName => text().nullable()();
+
+  /// Owner-facing reason for a custom amount line (v8), frozen at
+  /// finalization like every other snapshot. Never on the invoice.
+  TextColumn get customReason => text().nullable()();
   IntColumn get position => integer()();
 
   @override
@@ -550,7 +558,7 @@ class AppDatabase extends _$AppDatabase {
       AppDatabase(executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -585,6 +593,9 @@ class AppDatabase extends _$AppDatabase {
               case 6:
                 await _migrate6To7(m);
                 version = 7;
+              case 7:
+                await _migrate7To8(m);
+                version = 8;
               default:
                 throw StateError(
                   'No migration defined from schema v$version to v$to',
@@ -708,6 +719,14 @@ class AppDatabase extends _$AppDatabase {
     await _addColumnIfMissing(m, salaryAdvances, salaryAdvances.decidedBy);
     await _addColumnIfMissing(m, salaryAdvances, salaryAdvances.decidedAt);
     await _addColumnIfMissing(m, salaryAdvances, salaryAdvances.decisionNote);
+  }
+
+  /// v7 -> v8: custom amount lines gain the owner-facing reason on
+  /// drafts and finalized bills. Additive, nullable — existing rows
+  /// simply have no reason.
+  Future<void> _migrate7To8(Migrator m) async {
+    await _addColumnIfMissing(m, draftLines, draftLines.customReason);
+    await _addColumnIfMissing(m, billLines, billLines.customReason);
   }
 
   Future<void> _addColumnIfMissing(

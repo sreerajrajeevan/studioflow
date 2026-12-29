@@ -306,6 +306,7 @@ class BillLine {
     this.employeeId,
     this.employeeName,
     this.durationMinutes = 0,
+    this.customReason,
   });
 
   final String serviceId;
@@ -318,7 +319,16 @@ class BillLine {
   final String? employeeName;
   final int durationMinutes;
 
+  /// Owner-facing reason for a custom amount. Stored with the bill
+  /// for audit; never printed on the customer invoice.
+  final String? customReason;
+
   int get lineTotalPaise => pricePaise * quantity;
+
+  /// True for a typed custom-amount line (sentinel `custom:` service
+  /// id, see cart.dart). Its [serviceName] always starts with
+  /// "Custom", so the owner can audit it on invoice and history.
+  bool get isCustom => serviceId.startsWith('custom:');
 
   BillLine copyWith({int? quantity}) => BillLine(
         serviceId: serviceId,
@@ -328,6 +338,7 @@ class BillLine {
         employeeId: employeeId,
         employeeName: employeeName,
         durationMinutes: durationMinutes,
+        customReason: customReason,
       );
 }
 

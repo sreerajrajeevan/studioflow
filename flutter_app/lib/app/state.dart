@@ -62,7 +62,7 @@ bool isLocked(Ref ref) =>
     ref.read(lockEnabledProvider) && !ref.read(unlockedProvider);
 
 /// Destinations a role may see in navigation. Staff keep the counter
-/// workflows (billing, attendance, allowed history, dashboard).
+/// workflows (home, billing, attendance, allowed history, dashboard).
 bool roleCanSee(AppRole role, String location) {
   if (location == '/setup') return role == AppRole.owner;
   if (location == '/lock') return true;
@@ -72,7 +72,13 @@ bool roleCanSee(AppRole role, String location) {
   // requests); the owner manages everyone's advances in /advances.
   if (location == '/my-pay') return role == AppRole.staff;
   if (role == AppRole.owner) return true;
-  const staffAllowed = {'/billing', '/attendance', '/history', '/dashboard'};
+  const staffAllowed = {
+    '/home',
+    '/billing',
+    '/attendance',
+    '/history',
+    '/dashboard',
+  };
   // The billing FLOW has sub-routes (customer details, services) — all
   // of /billing is one counter workflow for staff.
   if (location.startsWith('/billing')) return true;

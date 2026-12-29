@@ -11,6 +11,7 @@ import '../features/billing/employee_select_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/employees/employees_screen.dart';
 import '../features/history/history_screen.dart';
+import '../features/home/home_screen.dart';
 import '../features/payroll/salary_screen.dart';
 import '../features/reports/reports_screen.dart';
 import '../features/services/services_screen.dart';
@@ -34,7 +35,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       const lockFree = {'/splash', '/setup', '/lock', '/admin'};
       if (isLocked(ref) && !lockFree.contains(location)) return '/lock';
       if (!roleCanSee(role, location) && location != '/checkout') {
-        return '/billing';
+        return '/home';
       }
       return null;
     },
@@ -59,6 +60,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state, child) =>
             AppShell(location: state.matchedLocation, child: child),
         routes: [
+          // The simple home: studio identity, one New Bill button and
+          // quiet links. The app lands here after splash, sign-in and
+          // the studio lock.
+          GoRoute(
+            path: '/home',
+            pageBuilder: (context, state) =>
+                fadeThroughPage(key: state.pageKey, child: const HomeScreen()),
+          ),
           // The billing flow (Task 5.1): employee selection is the
           // section root; customer details and services are its steps.
           GoRoute(
