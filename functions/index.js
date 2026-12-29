@@ -335,7 +335,7 @@ exports.whatsappMessageCreated = onDocumentCreated({document:'studios/{studioId}
       sending && !(error instanceof ProviderError) ? 'unknown' : 'failed';
     await db.runTransaction(async tx=>{
       const current = (await tx.get(ref)).data();
-      if (['sent','delivered','read'].includes(current?.state)) return;
+      if (['sent','delivered','read','failed'].includes(current?.state)) return;
       tx.update(ref,{state,providerCode:error instanceof ProviderError?error.code:null,
         reason:error instanceof w.InputError?error.message:state==='unknown'
           ? 'Delivery outcome is unknown. Check WhatsApp before sending another message.'

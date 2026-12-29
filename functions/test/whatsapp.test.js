@@ -103,6 +103,7 @@ test('delivery updates cannot regress a delivered or read receipt',()=>{
   assert.equal(w.deliveryState('delivered','failed'),'delivered');
   assert.equal(w.deliveryState('unknown','delivered'),'delivered');
   assert.equal(w.deliveryState('accepted','failed'),'failed');
+  assert.equal(w.deliveryState('failed','accepted'),'failed');
 });
 test('webhook signatures must match the unmodified raw bytes',()=>{
   const raw=Buffer.from('{"hello":"world"}'),secret='test-secret';

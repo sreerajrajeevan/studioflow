@@ -191,7 +191,7 @@ function verifySignature(raw, signature, secret) {
 }
 
 function deliveryState(current, incoming) {
-  const rank = {queued:0,sending:1,unknown:1,accepted:2,sent:3,delivered:4,read:5};
+  const rank = {queued:0,sending:1,unknown:1,accepted:2,sent:3,failed:3,delivered:4,read:5};
   if (incoming === 'failed') return ['delivered','read'].includes(current) ? current : 'failed';
   return rank[incoming] > (rank[current] ?? -1) ? incoming : current;
 }
