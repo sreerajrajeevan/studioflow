@@ -33,6 +33,7 @@ class _CustomerDetailsScreenState extends ConsumerState<CustomerDetailsScreen> {
   bool _receipt = false;
   String _offers = 'unchanged';
   bool _saving = false;
+  bool _consentEdited = false;
   String? _saveError;
 
   @override
@@ -48,7 +49,7 @@ class _CustomerDetailsScreenState extends ConsumerState<CustomerDetailsScreen> {
     final cart = ref.read(cartProvider);
     if (cart.draftId == null) return;
     final saved = await ref.read(whatsappConsentProvider).load(cart.draftId!);
-    if (!mounted || saved == null || _saving) return;
+    if (!mounted || saved == null || _saving || _consentEdited) return;
     final india = ref.read(brandingProvider).phoneFormat == PhoneFormat.india;
     if (saved['phone'] != whatsappPhone(cart.customerPhone, india: india))
       return;
@@ -212,6 +213,7 @@ class _CustomerDetailsScreenState extends ConsumerState<CustomerDetailsScreen> {
                 key: const ValueKey('customer_phone_field'),
                 controller: _phone,
                 onChanged: (_) => setState(() {
+                  _consentEdited = true;
                   _receipt = false;
                   _offers = 'unchanged';
                 }),
@@ -254,7 +256,10 @@ class _CustomerDetailsScreenState extends ConsumerState<CustomerDetailsScreen> {
                         value: _receipt,
                         onChanged: _saving
                             ? null
-                            : (v) => setState(() => _receipt = v ?? false),
+                            : (v) => setState(() {
+                                  _consentEdited = true;
+                                  _receipt = v ?? false;
+                                }),
                         controlAffinity: ListTileControlAffinity.leading,
                         title:
                             const Text('Customer wants this bill on WhatsApp'),
@@ -281,7 +286,10 @@ class _CustomerDetailsScreenState extends ConsumerState<CustomerDetailsScreen> {
                         ],
                         onChanged: _saving
                             ? null
-                            : (v) => setState(() => _offers = v ?? 'unchanged'),
+                            : (v) => setState(() {
+                                  _consentEdited = true;
+                                  _offers = v ?? 'unchanged';
+                                }),
                       ),
                       const SizedBox(height: 10),
                       Text(

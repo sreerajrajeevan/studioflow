@@ -123,6 +123,15 @@ test('owner connection, receipts, campaigns and webhook remain isolated and repl
       biz_opaque_callback_data:`${owner}/receipt_one`,status}]});
     assert.equal((await s.collection('whatsappMessages').doc('receipt_one').get()).data().state,'read');
   });
+  await t.test('STOP also maps a known business-scoped user ID to the consenting customer',async()=>{
+    const job=(await s.collection('whatsappMessages').doc('receipt_one').get()).data();
+    await webhook({statuses:[{id:job.providerMessageId,recipient_user_id:'TEST.USER.123',
+      biz_opaque_callback_data:`${owner}/receipt_one`,status:'delivered'}]});
+    await webhook({messages:[{from_user_id:'TEST.USER.123',timestamp:String(Math.floor(Date.now()/1000)),
+      type:'text',text:{body:'STOP'}}]});
+    assert.equal((await s.collection('whatsappContacts').doc('15550000003').get()).data().blocked,true);
+    await s.collection('whatsappContacts').doc('15550000003').update({marketing:true,blocked:false,preferenceAt:new Date(Date.now()-2000).toISOString()});
+  });
   await t.test('STOP suppresses an already queued campaign and cannot be undone by old offline consent',async()=>{
     const preview=await admin(owner,{action:'previewCampaign',phones:['15550000003'],templateName:offer.name,language:'en',values:['Another offer']});
     await admin(owner,{action:'sendCampaign',campaignId:preview.id});
@@ -148,5 +157,10 @@ test('owner connection, receipts, campaigns and webhook remain isolated and repl
     await admin(owner,{action:'saveSettings',enabled:true,autoReceipts:true,receiptTemplate:receipt.name,receiptLanguage:'en'});
     const count=sends().length; await jobEvent('receipt_three'); assert.equal(sends().length,count);
     assert.equal((await s.collection('whatsappMessages').doc('receipt_three').get()).data().state,'skipped');
+  });
+  await t.test('owners can replace a broken stored token without first decrypting it',async()=>{
+    await db.collection('whatsappConnections').doc(owner).update({'token.ciphertext':'invalid'});
+    await admin(owner,setup);
+    assert.equal((await admin(owner,{action:'overview'})).connected,true);
   });
 });

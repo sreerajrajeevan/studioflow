@@ -121,3 +121,12 @@ test('STOP commands include quick-reply payloads and Malayalam',()=>{
   for (const text of ['STOP','stop.',' Unsubscribe ','Cancel','നിർത്തുക']) assert.equal(w.isStop(text),true);
   for (const text of ['Do not stop','Please stop by','Great service']) assert.equal(w.isStop(text),false);
 });
+
+test('offer posters accept PNG and JPEG bytes and reject other or oversized uploads',()=>{
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2kAAAAASUVORK5CYII=','base64');
+  assert.equal(w.offerImage(png.toString('base64')).type,'image/png');
+  assert.equal(w.offerImage(Buffer.from([255,216,255,0]).toString('base64')).type,'image/jpeg');
+  for(const input of ['',Buffer.from('<svg/>').toString('base64'),'not base64','A'.repeat(8*1024*1024)]) {
+    assert.throws(()=>w.offerImage(input),w.InputError);
+  }
+});

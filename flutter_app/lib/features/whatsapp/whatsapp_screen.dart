@@ -26,19 +26,25 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
   String? _offerImageName;
 
   Future<void> _pickImage() async {
-    final file = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (file == null) return;
-    if (await file.length() > 5 * 1024 * 1024) {
-      _say('Choose an image up to 5 MB.');
-      return;
+    try {
+      final file = await ImagePicker().pickImage(source: ImageSource.gallery);
+      if (file == null) return;
+      if (await file.length() > 5 * 1024 * 1024) {
+        _say('Choose an image up to 5 MB.');
+        return;
+      }
+      final bytes = await file.readAsBytes();
+      if (mounted) {
+        setState(() {
+          _offerImage = bytes;
+          _offerImageName = file.name;
+          _image.clear();
+        });
+      }
+    } catch (_) {
+      _say(
+          'Could not open the image. Please choose a JPEG or PNG image again.');
     }
-    final bytes = await file.readAsBytes();
-    if (mounted)
-      setState(() {
-        _offerImage = bytes;
-        _offerImageName = file.name;
-        _image.clear();
-      });
   }
 
   List<Map<String, dynamic>> _maps(dynamic value) => (value as List? ?? [])
@@ -326,7 +332,12 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
                                 Text(_error!),
                                 const SizedBox(height: 12),
                                 const Text(
-                                    'Automatic messaging needs the studio’s WhatsApp Business Platform number, approved templates and the secure messaging backend. Firebase Functions requires the Blaze plan. Meta messaging charges apply.')
+                                    'Automatic messaging needs the studio’s WhatsApp Business Platform number, approved templates and the secure messaging backend. Firebase Functions requires the Blaze plan. Meta messaging charges apply.'),
+                                TextButton.icon(
+                                    onPressed: _busy ? null : _connect,
+                                    icon: const Icon(Icons.link),
+                                    label: const Text(
+                                        'Update business connection')),
                               ]))),
                 if (_overview != null) ...[
                   Card(

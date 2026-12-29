@@ -98,7 +98,6 @@ exports.whatsappAdmin = onCall({secrets:[tokenKey],timeoutSeconds:120},async req
     }
     if (account.role !== 'OWNER') throw new HttpsError('permission-denied','Only the owner can manage WhatsApp campaigns.');
     const settings = s.collection('whatsapp').doc('settings');
-    const c = await connection(s.id);
     if (input.action === 'connectNumber') {
       const phone = w.phoneNumber(input.phone || '', '');
       if (!phone || !String(input.phone).startsWith('+') || !/^\d{5,30}$/.test(input.phoneNumberId || '') ||
@@ -112,11 +111,14 @@ exports.whatsappAdmin = onCall({secrets:[tokenKey],timeoutSeconds:120},async req
       const sealed = w.sealToken(candidate.accessToken,s.id,tokenKey.value());
       await db.runTransaction(async tx=>{
         const route = db.collection('whatsappPhoneRoutes').doc(candidate.phoneNumberId);
-        const existing = (await tx.get(route)).data();
+        const connectionRef = db.collection('whatsappConnections').doc(s.id);
+        const [routeSnapshot,connectionSnapshot] = await Promise.all([tx.get(route),tx.get(connectionRef)]);
+        const existing = routeSnapshot.data();
+        const previous = connectionSnapshot.data();
         if (existing && existing.studioId!==s.id) throw new HttpsError('already-exists','This number is already linked to another studio.');
-        if (c && c.phoneNumberId!==candidate.phoneNumberId) tx.delete(db.collection('whatsappPhoneRoutes').doc(c.phoneNumberId));
+        if (previous && previous.phoneNumberId!==candidate.phoneNumberId) tx.delete(db.collection('whatsappPhoneRoutes').doc(previous.phoneNumberId));
         tx.set(route,{studioId:s.id,businessAccountId:candidate.businessAccountId});
-        tx.set(db.collection('whatsappConnections').doc(s.id),{phone,phoneNumberId:candidate.phoneNumberId,
+        tx.set(connectionRef,{phone,phoneNumberId:candidate.phoneNumberId,
           businessAccountId:candidate.businessAccountId,token:sealed,updatedAt:iso(),updatedBy:uid});
         // A newly connected or changed number starts paused. Existing queued
         // messages must not silently move to a different sender.
@@ -124,6 +126,7 @@ exports.whatsappAdmin = onCall({secrets:[tokenKey],timeoutSeconds:120},async req
       });
       return {ok:true,phone};
     }
+    const c = await connection(s.id);
     if (input.action === 'overview') {
       const [cfg,msg,campaigns] = await Promise.all([settings.get(),
         s.collection('whatsappMessages').orderBy('createdAt','desc').limit(30).get(),
@@ -321,6 +324,8 @@ exports.whatsappMessageCreated = onDocumentCreated({document:'studios/{studioId}
     }});
     const messageId = response.messages?.[0]?.id;
     if (!messageId) throw new Error('No message ID.');
+    const userId = response.contacts?.[0]?.user_id;
+    if (typeof userId==='string') await s.collection('whatsappUsers').doc(w.hash(userId)).set({phone:job.phone});
     await db.runTransaction(async tx=>{
       const current = (await tx.get(ref)).data();
       tx.update(ref,{state:w.deliveryState(current.state,'accepted'),providerMessageId:messageId,updatedAt:iso()});
@@ -366,8 +371,11 @@ exports.whatsappWebhook = onRequest({secrets:[appSecret,verifyToken],maxInstance
         const ref = s.collection('whatsappMessages').doc(parts[1]);
         await db.runTransaction(async tx=>{
           const previous = (await tx.get(ref)).data();
-          if (!previous || previous.phone!==status.recipient_id ||
+          if (!previous || (status.recipient_id && previous.phone!==status.recipient_id) ||
             (previous.providerMessageId && previous.providerMessageId!==status.id)) return;
+          if (typeof status.recipient_user_id==='string') {
+            tx.set(s.collection('whatsappUsers').doc(w.hash(status.recipient_user_id)),{phone:previous.phone});
+          }
           tx.update(ref,{state:w.deliveryState(previous.state,status.status),providerMessageId:status.id,
             providerCode:status.errors?.[0]?.code || null,updatedAt:iso()});
         });
@@ -375,7 +383,10 @@ exports.whatsappWebhook = onRequest({secrets:[appSecret,verifyToken],maxInstance
       for (const message of value.messages || []) {
         const text = message.text?.body || message.button?.payload || message.interactive?.button_reply?.id;
         if (!w.isStop(text)) continue;
-        const phone = w.phoneNumber(message.from || '', '');
+        let phone = w.phoneNumber(message.from || '', '');
+        if (!phone && typeof message.from_user_id==='string') {
+          phone = (await s.collection('whatsappUsers').doc(w.hash(message.from_user_id)).get()).data()?.phone;
+        }
         if (!phone) continue;
         const ref = s.collection('whatsappContacts').doc(phone);
         await db.runTransaction(async tx=>{
