@@ -2902,6 +2902,12 @@ class $DraftLinesTable extends DraftLines
   late final GeneratedColumn<String> employeeName = GeneratedColumn<String>(
       'employee_name', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _customReasonMeta =
+      const VerificationMeta('customReason');
+  @override
+  late final GeneratedColumn<String> customReason = GeneratedColumn<String>(
+      'custom_reason', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _positionMeta =
       const VerificationMeta('position');
   @override
@@ -2919,6 +2925,7 @@ class $DraftLinesTable extends DraftLines
         quantity,
         employeeId,
         employeeName,
+        customReason,
         position
       ];
   @override
@@ -2986,6 +2993,12 @@ class $DraftLinesTable extends DraftLines
           employeeName.isAcceptableOrUnknown(
               data['employee_name']!, _employeeNameMeta));
     }
+    if (data.containsKey('custom_reason')) {
+      context.handle(
+          _customReasonMeta,
+          customReason.isAcceptableOrUnknown(
+              data['custom_reason']!, _customReasonMeta));
+    }
     if (data.containsKey('position')) {
       context.handle(_positionMeta,
           position.isAcceptableOrUnknown(data['position']!, _positionMeta));
@@ -3023,6 +3036,8 @@ class $DraftLinesTable extends DraftLines
           .read(DriftSqlType.string, data['${effectivePrefix}employee_id']),
       employeeName: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}employee_name']),
+      customReason: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}custom_reason']),
       position: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}position'])!,
     );
@@ -3047,6 +3062,10 @@ class DraftLine extends DataClass implements Insertable<DraftLine> {
   final int quantity;
   final String? employeeId;
   final String? employeeName;
+
+  /// Owner-facing reason for a custom amount line (v8). Never printed
+  /// on the customer invoice.
+  final String? customReason;
   final int position;
   const DraftLine(
       {required this.id,
@@ -3058,6 +3077,7 @@ class DraftLine extends DataClass implements Insertable<DraftLine> {
       required this.quantity,
       this.employeeId,
       this.employeeName,
+      this.customReason,
       required this.position});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3074,6 +3094,9 @@ class DraftLine extends DataClass implements Insertable<DraftLine> {
     }
     if (!nullToAbsent || employeeName != null) {
       map['employee_name'] = Variable<String>(employeeName);
+    }
+    if (!nullToAbsent || customReason != null) {
+      map['custom_reason'] = Variable<String>(customReason);
     }
     map['position'] = Variable<int>(position);
     return map;
@@ -3094,6 +3117,9 @@ class DraftLine extends DataClass implements Insertable<DraftLine> {
       employeeName: employeeName == null && nullToAbsent
           ? const Value.absent()
           : Value(employeeName),
+      customReason: customReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customReason),
       position: Value(position),
     );
   }
@@ -3111,6 +3137,7 @@ class DraftLine extends DataClass implements Insertable<DraftLine> {
       quantity: serializer.fromJson<int>(json['quantity']),
       employeeId: serializer.fromJson<String?>(json['employeeId']),
       employeeName: serializer.fromJson<String?>(json['employeeName']),
+      customReason: serializer.fromJson<String?>(json['customReason']),
       position: serializer.fromJson<int>(json['position']),
     );
   }
@@ -3127,6 +3154,7 @@ class DraftLine extends DataClass implements Insertable<DraftLine> {
       'quantity': serializer.toJson<int>(quantity),
       'employeeId': serializer.toJson<String?>(employeeId),
       'employeeName': serializer.toJson<String?>(employeeName),
+      'customReason': serializer.toJson<String?>(customReason),
       'position': serializer.toJson<int>(position),
     };
   }
@@ -3141,6 +3169,7 @@ class DraftLine extends DataClass implements Insertable<DraftLine> {
           int? quantity,
           Value<String?> employeeId = const Value.absent(),
           Value<String?> employeeName = const Value.absent(),
+          Value<String?> customReason = const Value.absent(),
           int? position}) =>
       DraftLine(
         id: id ?? this.id,
@@ -3153,6 +3182,8 @@ class DraftLine extends DataClass implements Insertable<DraftLine> {
         employeeId: employeeId.present ? employeeId.value : this.employeeId,
         employeeName:
             employeeName.present ? employeeName.value : this.employeeName,
+        customReason:
+            customReason.present ? customReason.value : this.customReason,
         position: position ?? this.position,
       );
   DraftLine copyWithCompanion(DraftLinesCompanion data) {
@@ -3173,6 +3204,9 @@ class DraftLine extends DataClass implements Insertable<DraftLine> {
       employeeName: data.employeeName.present
           ? data.employeeName.value
           : this.employeeName,
+      customReason: data.customReason.present
+          ? data.customReason.value
+          : this.customReason,
       position: data.position.present ? data.position.value : this.position,
     );
   }
@@ -3189,6 +3223,7 @@ class DraftLine extends DataClass implements Insertable<DraftLine> {
           ..write('quantity: $quantity, ')
           ..write('employeeId: $employeeId, ')
           ..write('employeeName: $employeeName, ')
+          ..write('customReason: $customReason, ')
           ..write('position: $position')
           ..write(')'))
         .toString();
@@ -3205,6 +3240,7 @@ class DraftLine extends DataClass implements Insertable<DraftLine> {
       quantity,
       employeeId,
       employeeName,
+      customReason,
       position);
   @override
   bool operator ==(Object other) =>
@@ -3219,6 +3255,7 @@ class DraftLine extends DataClass implements Insertable<DraftLine> {
           other.quantity == this.quantity &&
           other.employeeId == this.employeeId &&
           other.employeeName == this.employeeName &&
+          other.customReason == this.customReason &&
           other.position == this.position);
 }
 
@@ -3232,6 +3269,7 @@ class DraftLinesCompanion extends UpdateCompanion<DraftLine> {
   final Value<int> quantity;
   final Value<String?> employeeId;
   final Value<String?> employeeName;
+  final Value<String?> customReason;
   final Value<int> position;
   const DraftLinesCompanion({
     this.id = const Value.absent(),
@@ -3243,6 +3281,7 @@ class DraftLinesCompanion extends UpdateCompanion<DraftLine> {
     this.quantity = const Value.absent(),
     this.employeeId = const Value.absent(),
     this.employeeName = const Value.absent(),
+    this.customReason = const Value.absent(),
     this.position = const Value.absent(),
   });
   DraftLinesCompanion.insert({
@@ -3255,6 +3294,7 @@ class DraftLinesCompanion extends UpdateCompanion<DraftLine> {
     required int quantity,
     this.employeeId = const Value.absent(),
     this.employeeName = const Value.absent(),
+    this.customReason = const Value.absent(),
     required int position,
   })  : draftId = Value(draftId),
         serviceId = Value(serviceId),
@@ -3272,6 +3312,7 @@ class DraftLinesCompanion extends UpdateCompanion<DraftLine> {
     Expression<int>? quantity,
     Expression<String>? employeeId,
     Expression<String>? employeeName,
+    Expression<String>? customReason,
     Expression<int>? position,
   }) {
     return RawValuesInsertable({
@@ -3284,6 +3325,7 @@ class DraftLinesCompanion extends UpdateCompanion<DraftLine> {
       if (quantity != null) 'quantity': quantity,
       if (employeeId != null) 'employee_id': employeeId,
       if (employeeName != null) 'employee_name': employeeName,
+      if (customReason != null) 'custom_reason': customReason,
       if (position != null) 'position': position,
     });
   }
@@ -3298,6 +3340,7 @@ class DraftLinesCompanion extends UpdateCompanion<DraftLine> {
       Value<int>? quantity,
       Value<String?>? employeeId,
       Value<String?>? employeeName,
+      Value<String?>? customReason,
       Value<int>? position}) {
     return DraftLinesCompanion(
       id: id ?? this.id,
@@ -3309,6 +3352,7 @@ class DraftLinesCompanion extends UpdateCompanion<DraftLine> {
       quantity: quantity ?? this.quantity,
       employeeId: employeeId ?? this.employeeId,
       employeeName: employeeName ?? this.employeeName,
+      customReason: customReason ?? this.customReason,
       position: position ?? this.position,
     );
   }
@@ -3343,6 +3387,9 @@ class DraftLinesCompanion extends UpdateCompanion<DraftLine> {
     if (employeeName.present) {
       map['employee_name'] = Variable<String>(employeeName.value);
     }
+    if (customReason.present) {
+      map['custom_reason'] = Variable<String>(customReason.value);
+    }
     if (position.present) {
       map['position'] = Variable<int>(position.value);
     }
@@ -3361,6 +3408,7 @@ class DraftLinesCompanion extends UpdateCompanion<DraftLine> {
           ..write('quantity: $quantity, ')
           ..write('employeeId: $employeeId, ')
           ..write('employeeName: $employeeName, ')
+          ..write('customReason: $customReason, ')
           ..write('position: $position')
           ..write(')'))
         .toString();
@@ -4932,6 +4980,12 @@ class $BillLinesTable extends BillLines
   late final GeneratedColumn<String> employeeName = GeneratedColumn<String>(
       'employee_name', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _customReasonMeta =
+      const VerificationMeta('customReason');
+  @override
+  late final GeneratedColumn<String> customReason = GeneratedColumn<String>(
+      'custom_reason', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _positionMeta =
       const VerificationMeta('position');
   @override
@@ -4949,6 +5003,7 @@ class $BillLinesTable extends BillLines
         quantity,
         employeeId,
         employeeName,
+        customReason,
         position
       ];
   @override
@@ -5016,6 +5071,12 @@ class $BillLinesTable extends BillLines
           employeeName.isAcceptableOrUnknown(
               data['employee_name']!, _employeeNameMeta));
     }
+    if (data.containsKey('custom_reason')) {
+      context.handle(
+          _customReasonMeta,
+          customReason.isAcceptableOrUnknown(
+              data['custom_reason']!, _customReasonMeta));
+    }
     if (data.containsKey('position')) {
       context.handle(_positionMeta,
           position.isAcceptableOrUnknown(data['position']!, _positionMeta));
@@ -5053,6 +5114,8 @@ class $BillLinesTable extends BillLines
           .read(DriftSqlType.string, data['${effectivePrefix}employee_id']),
       employeeName: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}employee_name']),
+      customReason: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}custom_reason']),
       position: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}position'])!,
     );
@@ -5074,6 +5137,10 @@ class BillLineRow extends DataClass implements Insertable<BillLineRow> {
   final int quantity;
   final String? employeeId;
   final String? employeeName;
+
+  /// Owner-facing reason for a custom amount line (v8), frozen at
+  /// finalization like every other snapshot. Never on the invoice.
+  final String? customReason;
   final int position;
   const BillLineRow(
       {required this.id,
@@ -5085,6 +5152,7 @@ class BillLineRow extends DataClass implements Insertable<BillLineRow> {
       required this.quantity,
       this.employeeId,
       this.employeeName,
+      this.customReason,
       required this.position});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5101,6 +5169,9 @@ class BillLineRow extends DataClass implements Insertable<BillLineRow> {
     }
     if (!nullToAbsent || employeeName != null) {
       map['employee_name'] = Variable<String>(employeeName);
+    }
+    if (!nullToAbsent || customReason != null) {
+      map['custom_reason'] = Variable<String>(customReason);
     }
     map['position'] = Variable<int>(position);
     return map;
@@ -5121,6 +5192,9 @@ class BillLineRow extends DataClass implements Insertable<BillLineRow> {
       employeeName: employeeName == null && nullToAbsent
           ? const Value.absent()
           : Value(employeeName),
+      customReason: customReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customReason),
       position: Value(position),
     );
   }
@@ -5138,6 +5212,7 @@ class BillLineRow extends DataClass implements Insertable<BillLineRow> {
       quantity: serializer.fromJson<int>(json['quantity']),
       employeeId: serializer.fromJson<String?>(json['employeeId']),
       employeeName: serializer.fromJson<String?>(json['employeeName']),
+      customReason: serializer.fromJson<String?>(json['customReason']),
       position: serializer.fromJson<int>(json['position']),
     );
   }
@@ -5154,6 +5229,7 @@ class BillLineRow extends DataClass implements Insertable<BillLineRow> {
       'quantity': serializer.toJson<int>(quantity),
       'employeeId': serializer.toJson<String?>(employeeId),
       'employeeName': serializer.toJson<String?>(employeeName),
+      'customReason': serializer.toJson<String?>(customReason),
       'position': serializer.toJson<int>(position),
     };
   }
@@ -5168,6 +5244,7 @@ class BillLineRow extends DataClass implements Insertable<BillLineRow> {
           int? quantity,
           Value<String?> employeeId = const Value.absent(),
           Value<String?> employeeName = const Value.absent(),
+          Value<String?> customReason = const Value.absent(),
           int? position}) =>
       BillLineRow(
         id: id ?? this.id,
@@ -5180,6 +5257,8 @@ class BillLineRow extends DataClass implements Insertable<BillLineRow> {
         employeeId: employeeId.present ? employeeId.value : this.employeeId,
         employeeName:
             employeeName.present ? employeeName.value : this.employeeName,
+        customReason:
+            customReason.present ? customReason.value : this.customReason,
         position: position ?? this.position,
       );
   BillLineRow copyWithCompanion(BillLinesCompanion data) {
@@ -5200,6 +5279,9 @@ class BillLineRow extends DataClass implements Insertable<BillLineRow> {
       employeeName: data.employeeName.present
           ? data.employeeName.value
           : this.employeeName,
+      customReason: data.customReason.present
+          ? data.customReason.value
+          : this.customReason,
       position: data.position.present ? data.position.value : this.position,
     );
   }
@@ -5216,6 +5298,7 @@ class BillLineRow extends DataClass implements Insertable<BillLineRow> {
           ..write('quantity: $quantity, ')
           ..write('employeeId: $employeeId, ')
           ..write('employeeName: $employeeName, ')
+          ..write('customReason: $customReason, ')
           ..write('position: $position')
           ..write(')'))
         .toString();
@@ -5232,6 +5315,7 @@ class BillLineRow extends DataClass implements Insertable<BillLineRow> {
       quantity,
       employeeId,
       employeeName,
+      customReason,
       position);
   @override
   bool operator ==(Object other) =>
@@ -5246,6 +5330,7 @@ class BillLineRow extends DataClass implements Insertable<BillLineRow> {
           other.quantity == this.quantity &&
           other.employeeId == this.employeeId &&
           other.employeeName == this.employeeName &&
+          other.customReason == this.customReason &&
           other.position == this.position);
 }
 
@@ -5259,6 +5344,7 @@ class BillLinesCompanion extends UpdateCompanion<BillLineRow> {
   final Value<int> quantity;
   final Value<String?> employeeId;
   final Value<String?> employeeName;
+  final Value<String?> customReason;
   final Value<int> position;
   const BillLinesCompanion({
     this.id = const Value.absent(),
@@ -5270,6 +5356,7 @@ class BillLinesCompanion extends UpdateCompanion<BillLineRow> {
     this.quantity = const Value.absent(),
     this.employeeId = const Value.absent(),
     this.employeeName = const Value.absent(),
+    this.customReason = const Value.absent(),
     this.position = const Value.absent(),
   });
   BillLinesCompanion.insert({
@@ -5282,6 +5369,7 @@ class BillLinesCompanion extends UpdateCompanion<BillLineRow> {
     required int quantity,
     this.employeeId = const Value.absent(),
     this.employeeName = const Value.absent(),
+    this.customReason = const Value.absent(),
     required int position,
   })  : billId = Value(billId),
         serviceId = Value(serviceId),
@@ -5299,6 +5387,7 @@ class BillLinesCompanion extends UpdateCompanion<BillLineRow> {
     Expression<int>? quantity,
     Expression<String>? employeeId,
     Expression<String>? employeeName,
+    Expression<String>? customReason,
     Expression<int>? position,
   }) {
     return RawValuesInsertable({
@@ -5311,6 +5400,7 @@ class BillLinesCompanion extends UpdateCompanion<BillLineRow> {
       if (quantity != null) 'quantity': quantity,
       if (employeeId != null) 'employee_id': employeeId,
       if (employeeName != null) 'employee_name': employeeName,
+      if (customReason != null) 'custom_reason': customReason,
       if (position != null) 'position': position,
     });
   }
@@ -5325,6 +5415,7 @@ class BillLinesCompanion extends UpdateCompanion<BillLineRow> {
       Value<int>? quantity,
       Value<String?>? employeeId,
       Value<String?>? employeeName,
+      Value<String?>? customReason,
       Value<int>? position}) {
     return BillLinesCompanion(
       id: id ?? this.id,
@@ -5336,6 +5427,7 @@ class BillLinesCompanion extends UpdateCompanion<BillLineRow> {
       quantity: quantity ?? this.quantity,
       employeeId: employeeId ?? this.employeeId,
       employeeName: employeeName ?? this.employeeName,
+      customReason: customReason ?? this.customReason,
       position: position ?? this.position,
     );
   }
@@ -5370,6 +5462,9 @@ class BillLinesCompanion extends UpdateCompanion<BillLineRow> {
     if (employeeName.present) {
       map['employee_name'] = Variable<String>(employeeName.value);
     }
+    if (customReason.present) {
+      map['custom_reason'] = Variable<String>(customReason.value);
+    }
     if (position.present) {
       map['position'] = Variable<int>(position.value);
     }
@@ -5388,6 +5483,7 @@ class BillLinesCompanion extends UpdateCompanion<BillLineRow> {
           ..write('quantity: $quantity, ')
           ..write('employeeId: $employeeId, ')
           ..write('employeeName: $employeeName, ')
+          ..write('customReason: $customReason, ')
           ..write('position: $position')
           ..write(')'))
         .toString();
@@ -13447,6 +13543,7 @@ typedef $$DraftLinesTableCreateCompanionBuilder = DraftLinesCompanion Function({
   required int quantity,
   Value<String?> employeeId,
   Value<String?> employeeName,
+  Value<String?> customReason,
   required int position,
 });
 typedef $$DraftLinesTableUpdateCompanionBuilder = DraftLinesCompanion Function({
@@ -13459,6 +13556,7 @@ typedef $$DraftLinesTableUpdateCompanionBuilder = DraftLinesCompanion Function({
   Value<int> quantity,
   Value<String?> employeeId,
   Value<String?> employeeName,
+  Value<String?> customReason,
   Value<int> position,
 });
 
@@ -13514,6 +13612,9 @@ class $$DraftLinesTableFilterComposer
 
   ColumnFilters<String> get employeeName => $composableBuilder(
       column: $table.employeeName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get customReason => $composableBuilder(
+      column: $table.customReason, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get position => $composableBuilder(
       column: $table.position, builder: (column) => ColumnFilters(column));
@@ -13574,6 +13675,10 @@ class $$DraftLinesTableOrderingComposer
       column: $table.employeeName,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get customReason => $composableBuilder(
+      column: $table.customReason,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get position => $composableBuilder(
       column: $table.position, builder: (column) => ColumnOrderings(column));
 
@@ -13631,6 +13736,9 @@ class $$DraftLinesTableAnnotationComposer
   GeneratedColumn<String> get employeeName => $composableBuilder(
       column: $table.employeeName, builder: (column) => column);
 
+  GeneratedColumn<String> get customReason => $composableBuilder(
+      column: $table.customReason, builder: (column) => column);
+
   GeneratedColumn<int> get position =>
       $composableBuilder(column: $table.position, builder: (column) => column);
 
@@ -13687,6 +13795,7 @@ class $$DraftLinesTableTableManager extends RootTableManager<
             Value<int> quantity = const Value.absent(),
             Value<String?> employeeId = const Value.absent(),
             Value<String?> employeeName = const Value.absent(),
+            Value<String?> customReason = const Value.absent(),
             Value<int> position = const Value.absent(),
           }) =>
               DraftLinesCompanion(
@@ -13699,6 +13808,7 @@ class $$DraftLinesTableTableManager extends RootTableManager<
             quantity: quantity,
             employeeId: employeeId,
             employeeName: employeeName,
+            customReason: customReason,
             position: position,
           ),
           createCompanionCallback: ({
@@ -13711,6 +13821,7 @@ class $$DraftLinesTableTableManager extends RootTableManager<
             required int quantity,
             Value<String?> employeeId = const Value.absent(),
             Value<String?> employeeName = const Value.absent(),
+            Value<String?> customReason = const Value.absent(),
             required int position,
           }) =>
               DraftLinesCompanion.insert(
@@ -13723,6 +13834,7 @@ class $$DraftLinesTableTableManager extends RootTableManager<
             quantity: quantity,
             employeeId: employeeId,
             employeeName: employeeName,
+            customReason: customReason,
             position: position,
           ),
           withReferenceMapper: (p0) => p0
@@ -14548,6 +14660,7 @@ typedef $$BillLinesTableCreateCompanionBuilder = BillLinesCompanion Function({
   required int quantity,
   Value<String?> employeeId,
   Value<String?> employeeName,
+  Value<String?> customReason,
   required int position,
 });
 typedef $$BillLinesTableUpdateCompanionBuilder = BillLinesCompanion Function({
@@ -14560,6 +14673,7 @@ typedef $$BillLinesTableUpdateCompanionBuilder = BillLinesCompanion Function({
   Value<int> quantity,
   Value<String?> employeeId,
   Value<String?> employeeName,
+  Value<String?> customReason,
   Value<int> position,
 });
 
@@ -14615,6 +14729,9 @@ class $$BillLinesTableFilterComposer
 
   ColumnFilters<String> get employeeName => $composableBuilder(
       column: $table.employeeName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get customReason => $composableBuilder(
+      column: $table.customReason, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get position => $composableBuilder(
       column: $table.position, builder: (column) => ColumnFilters(column));
@@ -14675,6 +14792,10 @@ class $$BillLinesTableOrderingComposer
       column: $table.employeeName,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get customReason => $composableBuilder(
+      column: $table.customReason,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get position => $composableBuilder(
       column: $table.position, builder: (column) => ColumnOrderings(column));
 
@@ -14732,6 +14853,9 @@ class $$BillLinesTableAnnotationComposer
   GeneratedColumn<String> get employeeName => $composableBuilder(
       column: $table.employeeName, builder: (column) => column);
 
+  GeneratedColumn<String> get customReason => $composableBuilder(
+      column: $table.customReason, builder: (column) => column);
+
   GeneratedColumn<int> get position =>
       $composableBuilder(column: $table.position, builder: (column) => column);
 
@@ -14788,6 +14912,7 @@ class $$BillLinesTableTableManager extends RootTableManager<
             Value<int> quantity = const Value.absent(),
             Value<String?> employeeId = const Value.absent(),
             Value<String?> employeeName = const Value.absent(),
+            Value<String?> customReason = const Value.absent(),
             Value<int> position = const Value.absent(),
           }) =>
               BillLinesCompanion(
@@ -14800,6 +14925,7 @@ class $$BillLinesTableTableManager extends RootTableManager<
             quantity: quantity,
             employeeId: employeeId,
             employeeName: employeeName,
+            customReason: customReason,
             position: position,
           ),
           createCompanionCallback: ({
@@ -14812,6 +14938,7 @@ class $$BillLinesTableTableManager extends RootTableManager<
             required int quantity,
             Value<String?> employeeId = const Value.absent(),
             Value<String?> employeeName = const Value.absent(),
+            Value<String?> customReason = const Value.absent(),
             required int position,
           }) =>
               BillLinesCompanion.insert(
@@ -14824,6 +14951,7 @@ class $$BillLinesTableTableManager extends RootTableManager<
             quantity: quantity,
             employeeId: employeeId,
             employeeName: employeeName,
+            customReason: customReason,
             position: position,
           ),
           withReferenceMapper: (p0) => p0
