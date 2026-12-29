@@ -15,6 +15,7 @@ import 'backup_section.dart';
 import 'cloud_section.dart';
 import 'owner_section.dart';
 import 'security_section.dart';
+import '../whatsapp/whatsapp_screen.dart';
 
 /// Studio configuration. Every customisation the generic app offers lives
 /// here: identity, look, wording, money & tax, customer rules, payments,
@@ -647,6 +648,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         icon: Icons.cloud_outlined,
         title: 'Cloud account',
         child: CloudSection(),
+      ),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.chat_outlined),
+          title: const Text('WhatsApp'),
+          subtitle: const Text('Automatic receipts, thank-you messages and customer offers'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const WhatsappScreen()),
+          ),
+        ),
       ),
       // Signed in online: counter mode (Cloud account) replaces PINs.
       if (ref.watch(cloudProvider).account == null ||
