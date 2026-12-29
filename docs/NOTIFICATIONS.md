@@ -1,5 +1,14 @@
 # Owner notifications
 
+When a bill containing a **custom amount** line (a typed special price
+added at the counter instead of a catalog service) is finalized, the
+owner's phone shows **Custom amount billed**: "Arun Kumar billed
+Custom · Special price ₹200 · Bill INV-2026-000042 · Total ₹500". Tap
+it to open History and audit the bill. The message is sent exactly
+once per bill: a bill finalized offline sends it when the bill syncs,
+and re-uploads never repeat it. The phone the bill was made on isn't
+told about its own bill.
+
 When a staff member takes or asks for a salary advance in **My pay**,
 the owner's phone shows a notification:
 

@@ -109,13 +109,18 @@ Future<void> main() async {
 /// app is open).
 final rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
-/// Owner notifications (staff advances). Off unless this build has the
+/// Owner notifications (staff advances, custom amounts). Off unless this build has the
 /// studio's Firebase project (docs/NOTIFICATIONS.md).
 void _startNotifications(ProviderContainer container) {
   final push = container.read(pushProvider.notifier);
   void openAdvances() => container.read(routerProvider).go('/advances');
+  void openHistory() => container.read(routerProvider).go('/history');
+  // Advance notices open Advances; custom-amount notices open History,
+  // where the bill (and its Custom line) can be audited.
+  void openForType(String? type) =>
+      type == 'custom_amount' ? openHistory() : openAdvances();
   push
-    ..onOpened = ((_) => openAdvances())
+    ..onOpened = openForType
       ..onForegroundNotice = (notice) {
         rootMessengerKey.currentState?.showSnackBar(
           SnackBar(
@@ -125,7 +130,10 @@ void _startNotifications(ProviderContainer container) {
                   : '${notice.title}: ${notice.body}',
             ),
             duration: const Duration(seconds: 6),
-            action: SnackBarAction(label: 'View', onPressed: openAdvances),
+            action: SnackBarAction(
+              label: 'View',
+              onPressed: () => openForType(notice.type),
+            ),
           ),
         );
       };

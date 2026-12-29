@@ -24,7 +24,8 @@ public final class BillDtos {
             @Min(1) @Max(999) int quantity,
             Integer durationMinutes,
             String employeeId,
-            String employeeName) {
+            String employeeName,
+            @Size(max = 200) String customReason) {
     }
 
     public record Payment(
@@ -53,7 +54,8 @@ public final class BillDtos {
             @NotNull Long totalMinor,
             @Pattern(regexp = "^[A-Z]{3}$") String currency,
             Instant createdAt,
-            Map<String, Object> studioSnapshot) {
+            Map<String, Object> studioSnapshot,
+            @Size(max = 120) String originDeviceId) {
     }
 
     public record VoidRequest(@NotBlank @Size(max = 300) String reason) {
