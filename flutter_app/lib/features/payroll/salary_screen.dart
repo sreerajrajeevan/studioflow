@@ -99,7 +99,7 @@ class SalaryScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(0, 20, 0, 8),
           trailing: TextButton.icon(
             key: const ValueKey('salary_open_advances'),
-            onPressed: () => context.go('/advances'),
+            onPressed: () => context.push('/advances'),
             icon: const Icon(Icons.request_quote_outlined),
             label: const Text('Advances'),
           ),

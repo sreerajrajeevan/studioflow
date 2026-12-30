@@ -20,6 +20,7 @@ import '../features/setup/setup_screen.dart';
 import '../features/admin/admin_console_screen.dart';
 import '../features/lock/lock_screen.dart';
 import 'app_shell.dart';
+import 'back_navigation.dart';
 import 'splash_screen.dart';
 import 'state.dart';
 
@@ -58,7 +59,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       ShellRoute(
         builder: (context, state, child) =>
-            AppShell(location: state.matchedLocation, child: child),
+            AppBackNavigation(child: AppShell(location: state.matchedLocation, child: child)),
         routes: [
           // The simple home: studio identity, one New Bill button and
           // quiet links. The app lands here after splash, sign-in and
@@ -139,7 +140,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/checkout',
-        builder: (context, state) => const CheckoutScreen(),
+        builder: (context, state) => const AppBackNavigation(child: CheckoutScreen()),
       ),
     ],
   );

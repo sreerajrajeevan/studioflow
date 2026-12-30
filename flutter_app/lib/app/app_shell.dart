@@ -298,7 +298,7 @@ class AppShell extends ConsumerWidget {
                                 ? ref.read(pendingAdvanceCountProvider).valueOrNull ?? 0 : 0,
                             onTap: () {
                               Navigator.of(sheetContext).pop();
-                              context.go(d.location);
+                              context.push(d.location);
                             },
                           ),
                         ),

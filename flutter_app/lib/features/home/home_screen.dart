@@ -42,14 +42,14 @@ class HomeScreen extends ConsumerWidget {
           ])),
           if (owner) IconButton(
             key: const ValueKey('home_settings'), tooltip: 'Studio settings',
-            onPressed: () => context.go('/settings'),
+            onPressed: () => context.push('/settings'),
             icon: const Icon(Icons.settings_outlined),
           ),
         ]),
         const SizedBox(height: 24),
         FilledButton(
           key: const ValueKey('home_new_bill_button'),
-          onPressed: () => context.go('/billing'),
+          onPressed: () => context.push('/billing'),
           style: FilledButton.styleFrom(padding: const EdgeInsets.all(20)),
           child: Row(children: [
             const Icon(Icons.add_rounded, size: 28),
@@ -75,7 +75,7 @@ class HomeScreen extends ConsumerWidget {
                 key: ValueKey('home_link_${action.$1}'),
                 label: action.$2, icon: action.$3,
                 badge: action.$1 == 'advances' ? pending : 0,
-                onTap: () => context.go(action.$4))),
+                onTap: () => context.push(action.$4))),
           ]);
         }),
         const SizedBox(height: 16),
@@ -86,7 +86,7 @@ class HomeScreen extends ConsumerWidget {
           title: const Text('Today’s totals'),
           subtitle: const Text('Sales, payments and reports'),
           trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => context.go('/dashboard')),
+          onTap: () => context.push('/dashboard')),
       ],
     );
   }

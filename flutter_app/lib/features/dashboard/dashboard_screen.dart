@@ -58,7 +58,7 @@ class DashboardScreen extends ConsumerWidget {
               ? null
               : FilledButton.icon(
                   key: const ValueKey('dashboard_new_bill'),
-                  onPressed: () => context.go('/billing'),
+                  onPressed: () => context.push('/billing'),
                   icon: const Icon(Icons.add_rounded),
                   label: const Text('New Bill'),
                 ),
@@ -94,7 +94,7 @@ class DashboardScreen extends ConsumerWidget {
                   Icons.chevron_right_rounded,
                   color: theme.colorScheme.onSecondaryContainer,
                 ),
-                onTap: () => context.go('/advances'),
+                onTap: () => context.push('/advances'),
               ),
             ),
           ),
@@ -145,7 +145,7 @@ class DashboardScreen extends ConsumerWidget {
           'Last 7 days',
           action: TextButton(
             onPressed:
-                role == AppRole.owner ? () => context.go('/reports') : null,
+                role == AppRole.owner ? () => context.push('/reports') : null,
             child: const Text('Reports'),
           ),
         ),
@@ -196,7 +196,7 @@ class DashboardScreen extends ConsumerWidget {
                         title: 'No bills yet',
                         message: 'Bills you complete will show up here.',
                         action: FilledButton.icon(
-                          onPressed: () => context.go('/billing'),
+                          onPressed: () => context.push('/billing'),
                           icon: const Icon(Icons.add_rounded),
                           label: const Text('Create the first bill'),
                         ),
