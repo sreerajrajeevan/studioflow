@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +18,15 @@ import 'package:studioflow/features/settings/settings_screen.dart';
 import 'package:studioflow/features/payroll/salary_screen.dart';
 
 void main() {
+  setUpAll(() async {
+    final root = Platform.environment['FLUTTER_ROOT'];
+    if (root == null) return;
+    for (final entry in {'Roboto': 'Roboto-Regular.ttf',
+        'MaterialIcons': 'MaterialIcons-Regular.otf'}.entries) {
+      final bytes = await File('$root/bin/cache/artifacts/material_fonts/${entry.value}').readAsBytes();
+      await (FontLoader(entry.key)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+    }
+  });
   Future<AppDatabase> pump(WidgetTester tester, Widget screen,
       {double scale = 1.0}) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());

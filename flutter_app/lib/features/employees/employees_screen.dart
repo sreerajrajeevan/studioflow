@@ -187,7 +187,9 @@ class _EmployeeTile extends ConsumerWidget {
                   builder: (dialog) => AlertDialog(
                     title: Text(value ? 'Reactivate ${employee.name}?' : 'Deactivate ${employee.name}?'),
                     content: Text(value ? 'They will appear in your active team again.'
-                        : 'Past bills and salary records will be kept. Their phone access will be removed.'),
+                        : isStudioOwner
+                            ? 'You will stop appearing in the billing team. Your owner access and past records will stay.'
+                            : 'Past bills and salary records will be kept. Their phone access will be removed.'),
                     actions: [
                       TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
                       FilledButton(onPressed: () => Navigator.pop(dialog, true),

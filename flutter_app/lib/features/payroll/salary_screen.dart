@@ -112,10 +112,10 @@ class SalaryScreen extends ConsumerWidget {
               onPressed: () =>
                   notifier.setPeriod(_shiftPeriod(state.periodKey, -1)),
             ),
-            Text(
-              _periodLabel(state.periodKey),
+            Expanded(child: Text(
+              _periodLabel(state.periodKey), textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
-            ),
+            )),
             IconButton(
               icon: const Icon(Icons.chevron_right),
               onPressed: () =>
@@ -136,19 +136,18 @@ class SalaryScreen extends ConsumerWidget {
             color: Theme.of(context).colorScheme.tertiaryContainer,
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.fact_check_outlined),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      'Review your salary rules first. Approval is available after you confirm them.',
-                    ),
-                  ),
+                  const Row(children: [
+                    Icon(Icons.fact_check_outlined),
+                    SizedBox(width: 12),
+                    Expanded(child: Text('Review your salary rules first. Approval is available after you confirm them.')),
+                  ]),
+                  const SizedBox(height: 12),
                   FilledButton(
                     onPressed: () => _openRules(context, ref, state),
-                    child: const Text('Review rules'),
-                  ),
+                    child: const Text('Review rules')),
                 ],
               ),
             ),

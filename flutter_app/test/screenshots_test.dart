@@ -173,7 +173,8 @@ void main() {
 
   testWidgets('shot: dashboard', (tester) async {
     await pumpAt(tester, const Size(1280, 800));
-    await tester.tap(find.text('Dashboard').first);
+    await tester.ensureVisible(find.byKey(const ValueKey('home_link_dashboard')));
+    await tester.tap(find.byKey(const ValueKey('home_link_dashboard')));
     await tester.pumpAndSettle();
     await expectGoldenFile(tester, '../screenshots/07_dashboard.png');
   });

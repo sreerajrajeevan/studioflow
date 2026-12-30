@@ -209,6 +209,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 600;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
       child: Column(
@@ -226,7 +227,7 @@ class _Header extends StatelessWidget {
                 itemBuilder: (_) => [PopupMenuItem(value: 'reorder',
                     child: Text(reorder ? 'Finish reordering' : 'Reorder services'))],
               ),
-              if (isOwner)
+              if (isOwner && !compact)
                 FilledButton.icon(
                   onPressed: onAdd,
                   icon: const Icon(Icons.add),
@@ -234,6 +235,12 @@ class _Header extends StatelessWidget {
                 ),
             ],
           ),
+          if (isOwner && compact) ...[
+            const SizedBox(height: 12),
+            SizedBox(width: double.infinity, child: FilledButton.icon(
+              onPressed: onAdd, icon: const Icon(Icons.add),
+              label: Text('Add ${termsOf(context).serviceLower}'))),
+          ],
           const SizedBox(height: 4),
           Text(
             '$count service${count == 1 ? '' : 's'} · tap one to edit its details',

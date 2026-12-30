@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/state.dart';
 import '../../branding/brand_logo.dart';
 import '../../core/format.dart';
+import '../../data/providers.dart';
 
 /// Daily tasks are visible immediately; New Bill opens the existing flow.
 class HomeScreen extends ConsumerWidget {
@@ -13,6 +14,7 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final brand = ref.watch(brandingProvider);
     final owner = ref.watch(roleProvider) == AppRole.owner;
+    final pending = owner ? ref.watch(pendingAdvanceCountProvider).valueOrNull ?? 0 : 0;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final actions = <(String, String, IconData, String)>[
@@ -72,6 +74,7 @@ class HomeScreen extends ConsumerWidget {
               SizedBox(width: width, child: _TaskButton(
                 key: ValueKey('home_link_${action.$1}'),
                 label: action.$2, icon: action.$3,
+                badge: action.$1 == 'advances' ? pending : 0,
                 onTap: () => context.go(action.$4))),
           ]);
         }),
@@ -90,9 +93,10 @@ class HomeScreen extends ConsumerWidget {
 }
 
 class _TaskButton extends StatelessWidget {
-  const _TaskButton({super.key, required this.label, required this.icon, required this.onTap});
+  const _TaskButton({super.key, required this.label, required this.icon, required this.onTap, this.badge = 0});
   final String label;
   final IconData icon;
+  final int badge;
   final VoidCallback onTap;
 
   @override
@@ -107,7 +111,8 @@ class _TaskButton extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: scheme.primary, size: 25),
+            Badge.count(count: badge, isLabelVisible: badge > 0,
+                child: Icon(icon, color: scheme.primary, size: 25)),
             const SizedBox(height: 12),
             Text(label, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
           ],
