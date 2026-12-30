@@ -36,6 +36,9 @@ void main() {
     expect(find.text('Monthly salary'),findsWidgets);
     expect(find.text('Salary balance'),findsWidgets);
     expect(find.text('Review rules'),findsNothing);
+    await tester.tap(find.text('View salary').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Add bonus / overtime'),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
   testWidgets('employee overtime form requires reason and sends a pending request', (tester) async {

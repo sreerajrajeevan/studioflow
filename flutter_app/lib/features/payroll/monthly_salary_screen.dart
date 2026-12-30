@@ -106,15 +106,20 @@ class _MonthlySalaryScreenState extends ConsumerState<MonthlySalaryScreen> {
           const Text('Could not load shared salary records. Check the connection and try again.'),
           TextButton(onPressed: () {ref.invalidate(monthlyBalancesProvider(_period));ref.invalidate(monthlyEntriesProvider(_period));}, child: const Text('Retry'))]))),
       if (balances.isLoading || entries.isLoading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-      if (entries.hasValue && !widget.staff) ...[
+      if (entries.hasValue && !widget.staff && widget.requests) ...[
         for (final request in entries.value!.where((e) => e.pending)) _RequestCard(entry: request, onDecision: (yes) => _decide(request, yes)),
         if (widget.requests && !entries.value!.any((e) => e.pending)) const Padding(
           padding: EdgeInsets.all(20), child: Text('No requests waiting for you.')),
       ],
       if (balances.hasValue && entries.hasValue) ...[
         if (employees.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Add employees and set their monthly salary in Manage team.')),
-        for (final e in employees) _employeeCard(e, balances.value!.where((b) => b.employeeId == e.id).firstOrNull,
-          entries.value!.where((a) => a.employeeId == e.id).toList(), policy),
+        if(!widget.staff&&!widget.requests&&entries.value!.any((a)=>a.pending)) Card(child:ListTile(
+          leading:const Icon(Icons.pending_actions),title:const Text('Salary requests waiting'),
+          subtitle:Text('${entries.value!.where((a)=>a.pending).length} requests to review'),
+          trailing:const Icon(Icons.chevron_right),onTap:()=>context.push('/advances'))),
+        for (final e in employees) widget.staff ? _employeeCard(e, balances.value!.where((b) => b.employeeId == e.id).firstOrNull,
+          entries.value!.where((a) => a.employeeId == e.id).toList(), policy)
+          : _employeeSummary(e,balances.value!.where((b)=>b.employeeId==e.id).firstOrNull,policy),
       ],
       if (widget.staff) TextButton.icon(onPressed: _signOut, icon: const Icon(Icons.logout), label: const Text('Sign out of this phone')),
       if (!widget.staff) TextButton(onPressed: () => context.push('/salary/earlier'), child: const Text('Earlier payroll records')),
@@ -144,6 +149,28 @@ class _MonthlySalaryScreenState extends ConsumerState<MonthlySalaryScreen> {
         FilledButton(onPressed: () {final n=parseInrToPaise(amount.text);if(n!=null&&n>=0) Navigator.pop(d,n);}, child: const Text('Save'))]));
     amount.dispose(); if(result!=null) _savePolicy(policy.copyWith(dailyLimitPaise: result));
   }
+  Widget _employeeSummary(Employee employee,MonthlyBalance? saved,AdvancePolicy policy) {
+    final b=saved??MonthlyBalance(employeeId:employee.id,period:_period,base:employee.salaryType==SalaryType.monthly?employee.monthlySalaryPaise:0);
+    return Card(margin:const EdgeInsets.only(top:12),child:Padding(padding:const EdgeInsets.all(16),child:Column(
+      crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text(employee.name,style:Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height:12),
+        Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('Monthly salary'),Text(inr(b.base))])),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
+            Text(b.balance<0?'Overpaid':'Salary balance'),Text(inr(b.balance.abs()),style:Theme.of(context).textTheme.titleLarge)]))]),
+        const SizedBox(height:8),Text('Advances: ${inr(b.advances)} · Paid: ${inr(b.paid)}'),
+        const SizedBox(height:12),OutlinedButton(onPressed:()=>showModalBottomSheet<void>(context:context,isScrollControlled:true,
+          builder:(_)=>SafeArea(child:FractionallySizedBox(heightFactor:0.9,child:SingleChildScrollView(padding:const EdgeInsets.all(12),
+            child:Consumer(builder:(context,watch,_) {
+              final live=watch.watch(monthlyBalancesProvider(_period)).valueOrNull??[];
+              final history=watch.watch(monthlyEntriesProvider(_period)).valueOrNull??[];
+              return _employeeCard(employee,live.where((b)=>b.employeeId==employee.id).firstOrNull,
+                history.where((a)=>a.employeeId==employee.id).toList(),policy);
+            }))))),child:const Text('View salary')),
+      ])));
+  }
+
   Widget _employeeCard(Employee e, MonthlyBalance? saved, List<PayEntry> entries, AdvancePolicy policy) {
     final b = saved ?? MonthlyBalance(employeeId:e.id, period:_period,
       base: e.salaryType == SalaryType.monthly ? e.monthlySalaryPaise : 0);
@@ -190,14 +217,19 @@ class _MonthlySalaryScreenState extends ConsumerState<MonthlySalaryScreen> {
         onSave:(id,amount,reason,method)=>repo.record(id:id,employeeId:employee.id,period:_period,type:type,amount:amount,reason:reason,method:method)));
   }
   Future<void> _decide(PayEntry entry,bool approve) async {
-    final confirmed=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(
+    var method='cash';
+    final confirmed=await showDialog<bool>(context:context,builder:(dialog)=>StatefulBuilder(builder:(d,setDialog)=>AlertDialog(
       title:Text(approve?(entry.kind=='advance'?'Approve & record advance paid?':'Approve overtime pay?'):'Decline this request?'),
-      content:Text('${entry.employeeName} · ${inr(entry.amount)}\n${entry.reason}\n\n${approve?(entry.kind=='advance'?'Confirm you have given this amount to the employee. It will be deducted from salary.':'This amount will be added to the employee’s salary.'):'No money will be added or deducted.'}'),
+      content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[Text('${entry.employeeName} · ${inr(entry.amount)}\n${entry.reason}\n\n${approve?(entry.kind=='advance'?'Confirm you have given this amount to the employee. It will be deducted from salary.':'This amount will be added to the employee’s salary.'):'No money will be added or deducted.'}'),
+        if(approve&&entry.kind=='advance') DropdownButtonFormField<String>(initialValue:method,decoration:const InputDecoration(labelText:'Payment method'),
+          items:const [DropdownMenuItem(value:'cash',child:Text('Cash')),DropdownMenuItem(value:'upi',child:Text('UPI')),DropdownMenuItem(value:'other',child:Text('Other'))],
+          onChanged:(v){if(v!=null)setDialog(()=>method=v);}),
+      ]),
       actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('Cancel')),
-        FilledButton(onPressed:()=>Navigator.pop(d,true),child:Text(approve?'Confirm':'Decline'))]));
+        FilledButton(onPressed:()=>Navigator.pop(d,true),child:Text(approve?'Confirm':'Decline'))])));
     if(confirmed!=true)return;
     try{await ref.read(monthlyPayRepositoryProvider)!.record(employeeId:entry.employeeId,period:entry.period,
-      type:entry.kind,amount:entry.amount,reason:entry.reason,decision:entry,approve:approve);}
+      type:entry.kind,amount:entry.amount,reason:entry.reason,decision:entry,approve:approve,method:method);}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not save: $e')));}
   }
 }

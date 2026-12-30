@@ -56,7 +56,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/admin',
-        builder: (context, state) => const AdminConsoleScreen(),
+        builder: (context, state) => const AppBackNavigation(child: AdminConsoleScreen()),
       ),
       ShellRoute(
         builder: (context, state, child) =>

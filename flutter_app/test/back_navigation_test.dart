@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studioflow/app/router.dart';
@@ -12,6 +13,24 @@ void main() {
     await tester.pumpAndSettle();
     return ProviderScope.containerOf(tester.element(find.byType(StudioFlowApp)));
   }
+
+  testWidgets('Android keeps predictive Back inside sections and allows Home exit', (tester) async {
+    final handled = <bool>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.setFrameworkHandlesBack') handled.add(call.arguments as bool);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final container = await open(tester);
+    final router = container.read(routerProvider);
+    router.go('/attendance');
+    await tester.pumpAndSettle();
+    expect(handled.last, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/home');
+    expect(handled.last, isFalse);
+  });
 
   testWidgets('Android Back returns from every section opened directly', (tester) async {
     final container = await open(tester);

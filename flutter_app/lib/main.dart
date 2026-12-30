@@ -170,6 +170,14 @@ class StudioFlowApp extends ConsumerWidget {
         ThemePreference.dark => ThemeMode.dark,
         ThemePreference.light => ThemeMode.light,
       },
+      // Android's predictive Back must reach our section fallback even
+      // when go() left the section with a single page in its Navigator.
+      onNavigationNotification: (notification) {
+        final path = router.routeInformationProvider.value.uri.path;
+        final section = !{'/home','/splash','/setup','/lock'}.contains(path);
+        unawaited(SystemNavigator.setFrameworkHandlesBack(section || notification.canHandlePop));
+        return true;
+      },
       routerConfig: router,
       scaffoldMessengerKey: rootMessengerKey,
       // App-wide status/navigation bar contrast — shell screens have
