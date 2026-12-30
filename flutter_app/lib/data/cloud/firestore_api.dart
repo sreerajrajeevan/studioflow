@@ -41,7 +41,8 @@ class FirestoreApi extends CloudApi {
     return db;
   }
 
-  FirebaseFirestore get db => _database ?? (_shared ??= _open());
+  static FirebaseFirestore get sharedDatabase => _shared ??= _open();
+  FirebaseFirestore get db => _database ?? sharedDatabase;
   String get uid =>
       _testUid ??
       FirebaseAuth.instance.currentUser?.uid ??

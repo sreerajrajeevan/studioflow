@@ -6,6 +6,7 @@ import '../branding/advance_policy.dart';
 import '../app/state.dart';
 import '../core/money.dart' show newDraftId;
 import 'cloud/cloud_store.dart';
+import 'cloud/firestore_api.dart';
 import 'providers.dart';
 import '../domain/models.dart';
 import 'cloud/sync_controller.dart';
@@ -192,9 +193,11 @@ class MonthlyPayRepository {
 final monthlyPayRepositoryProvider = Provider<MonthlyPayRepository?>((ref) {
   final account = ref.watch(cloudProvider).account;
   if (account == null || account.serverUrl != firebaseEndpoint) return null;
-  // Google account membership is checked again by the deployed rules.
-  return MonthlyPayRepository(db: FirebaseFirestore.instance, studioId: account.studioId,
-    uid: FirebaseAuth.instance.currentUser?.uid ?? '', owner: !account.isStaff && ref.watch(roleProvider) == AppRole.owner,
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  if (uid == null) return null;
+  // Use the same configured Firestore client as studio sync.
+  return MonthlyPayRepository(db: FirestoreApi.sharedDatabase, studioId: account.studioId,
+    uid: uid, owner: !account.isStaff && ref.watch(roleProvider) == AppRole.owner,
     employeeId: account.isStaff ? account.employeeId : ref.watch(activeStaffProvider)?.employeeId ?? '',
     legacyPeriod: (period, employeeId) async {
       final key='${period ~/ 100}-${(period % 100).toString().padLeft(2,'0')}';

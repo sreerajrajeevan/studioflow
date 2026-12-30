@@ -8,6 +8,8 @@ import '../../core/format.dart';
 import '../../core/motion_kit.dart';
 import '../../core/studio_time.dart';
 import '../../data/providers.dart';
+import '../../data/cloud/cloud_store.dart';
+import '../payroll/monthly_salary_screen.dart';
 import '../../domain/models.dart';
 import '../reports/report_data.dart';
 import '../reports/report_widgets.dart';
@@ -43,7 +45,7 @@ class DashboardScreen extends ConsumerWidget {
     final t = today.valueOrNull;
     final w = week.valueOrNull;
     final pendingAdvances = role == AppRole.owner
-        ? ref.watch(pendingAdvanceCountProvider).valueOrNull ?? 0
+        ? (usingFirestore ? ref.watch(pendingSalaryRequestsProvider) : ref.watch(pendingAdvanceCountProvider).valueOrNull ?? 0)
         : 0;
 
     return ListView(
@@ -77,8 +79,8 @@ class DashboardScreen extends ConsumerWidget {
                 ),
                 title: Text(
                   pendingAdvances == 1
-                      ? '1 advance request is waiting'
-                      : '$pendingAdvances advance requests are waiting',
+                      ? '1 salary request is waiting'
+                      : '$pendingAdvances salary requests are waiting',
                   style: TextStyle(
                     color: theme.colorScheme.onSecondaryContainer,
                     fontWeight: FontWeight.w700,
