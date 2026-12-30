@@ -51,12 +51,12 @@ void main() {
   testWidgets('settings retain an unsaved name when a section is closed', (tester) async {
     await pump(tester, const SettingsScreen());
     expect(find.byType(TextField), findsNothing);
-    await tester.tap(find.text('Studio profile'));
+    await tester.tap(find.text('Studio details'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'My Studio');
-    await tester.tap(find.text('Studio profile'));
+    await tester.tap(find.text('Studio details'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Studio profile'));
+    await tester.tap(find.text('Studio details'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, 'My Studio');
     expect(find.text('Save changes'), findsOneWidget);
@@ -64,6 +64,7 @@ void main() {
 
   testWidgets('employee deactivation requires an explicit confirmation', (tester) async {
     final db = await pump(tester, const EmployeesScreen());
+    final before = await DriftEmployeeRepository(db).listActive();
     await tester.tap(find.byTooltip('Employee options').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Deactivate employee'));
@@ -71,7 +72,8 @@ void main() {
     expect(find.text('Deactivate Arun Kumar?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect((await DriftEmployeeRepository(db).listActive()).length, 3);
+    expect((await DriftEmployeeRepository(db).listActive()).map((e) => e.id),
+        before.map((e) => e.id));
   });
 
   testWidgets('phone services have one add action and visible category management', (tester) async {

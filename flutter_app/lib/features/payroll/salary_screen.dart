@@ -256,8 +256,8 @@ class _PreviewSection extends ConsumerWidget {
                 '· ${inr(line.employee.monthlySalaryPaise)}'
                 ' · ${_countsLabel(line.counts)}'
                 '${line.advancesPaise != 0 ? ' · Advances ${inr(line.advancesPaise)}' : ''}'
-                '${line.incompleteAttendance ? '\n⚠ Attendance incomplete' : ''}'
-                '${line.missingRate ? '\n⚠ No salary set for this employee' : ''}',
+                '${line.incompleteAttendance ? '\nCheck attendance' : ''}'
+                '${line.missingRate ? '\nSet this employee’s salary' : ''}',
               ),
               trailing: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -268,7 +268,7 @@ class _PreviewSection extends ConsumerWidget {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   Text(
-                    'net',
+                    'to pay',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],

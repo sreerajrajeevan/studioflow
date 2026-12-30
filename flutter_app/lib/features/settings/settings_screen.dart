@@ -257,7 +257,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final sections = <Widget>[
       _Section(
         icon: Icons.storefront_outlined,
-        title: 'Studio profile',
+        title: 'Studio details',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -396,7 +396,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       _Section(
         icon: Icons.translate_rounded,
-        title: 'Wording',
+        title: 'Names & labels',
         subtitle: 'The words used across the app for your people, '
             '${terms.customerLower}s and offerings.',
         child: Column(
@@ -445,7 +445,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       _Section(
         icon: Icons.percent_rounded,
-        title: 'Money & tax',
+        title: 'Currency & tax',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -609,7 +609,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       _Section(
         icon: Icons.description_outlined,
-        title: 'Invoices',
+        title: 'Bill settings',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -642,12 +642,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       const _Section(
         icon: Icons.workspace_premium_outlined,
-        title: 'Owner',
+        title: 'Owner access',
         child: OwnerSection(),
       ),
       const _Section(
         icon: Icons.cloud_outlined,
-        title: 'Cloud account',
+        title: 'Account & phones',
         child: CloudSection(),
       ),
       if (ref.watch(whatsappEnabledProvider))
@@ -667,12 +667,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           (ref.watch(lockEnabledProvider) && !ref.watch(counterModeProvider)))
         const _Section(
           icon: Icons.admin_panel_settings_outlined,
-          title: 'Security',
+          title: 'App lock',
           child: SecuritySection(),
         ),
       _Section(
         icon: Icons.storage_outlined,
-        title: 'Data',
+        title: 'Backup & data',
         subtitle: 'Business records are stored on this device, with an '
             'automatic daily backup kept on the device. Use "Back up now" '
             'to save a copy somewhere safe (Drive, email) — that is what '
@@ -728,6 +728,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       ),
     ];
+
+    const sectionOrder = <String, int>{
+      'Studio details': 0, 'Account & phones': 1, 'Backup & data': 2,
+      'Payments': 3, 'Owner access': 4, 'App lock': 5,
+      'Currency & tax': 7, 'Bill settings': 8, 'Appearance': 9, 'Names & labels': 10,
+    };
+    int order(Widget widget) => widget is _Section ? sectionOrder[widget.title] ?? 6 : 11;
+    sections.sort((a, b) => order(a).compareTo(order(b)));
 
     return Column(
       children: [
@@ -892,16 +900,16 @@ class _Section extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     const summaries = {
-      'Studio profile': 'Name, logo and contact details',
+      'Studio details': 'Name, logo and contact details',
       'Appearance': 'Colours and light or dark mode',
-      'Wording': 'Names for your staff, services and customers',
-      'Money & tax': 'Currency and tax rates',
+      'Names & labels': 'Names for your staff, services and customers',
+      'Currency & tax': 'Currency and tax rates',
       'Payments': 'UPI details for customer payments',
-      'Invoices': 'Bill numbers and receipt footer',
-      'Owner': 'Your profile and owner access',
-      'Cloud account': 'Sign in and connect your other phones',
-      'Security': 'PINs and access to the app',
-      'Data': 'Back up, restore and setup options',
+      'Bill settings': 'Bill numbers and receipt footer',
+      'Owner access': 'Your profile and owner access',
+      'Account & phones': 'Sign in and connect your other phones',
+      'App lock': 'PINs and access to the app',
+      'Backup & data': 'Back up, restore and setup options',
     };
     return Card(
       margin: const EdgeInsets.only(bottom: 10),

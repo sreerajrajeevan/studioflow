@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -70,6 +71,15 @@ void main() {
       ('Team', '03_team'), ('Services', '04_services'),
       ('Salary', '05_salary'), ('Settings', '06_settings'),
     ];
+    final images = <ui.Image>[];
+    await tester.runAsync(() async {
+      for (final screen in screens) {
+        final bytes = await File('../docs/phone-previews/${screen.$2}.png').readAsBytes();
+        final codec = await ui.instantiateImageCodec(bytes);
+        images.add((await codec.getNextFrame()).image);
+        codec.dispose();
+      }
+    });
     await tester.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false,
       theme: ThemeData(fontFamily: 'Roboto', brightness: Brightness.light),
       home: Scaffold(backgroundColor: const Color(0xffe9ebed),
@@ -84,13 +94,12 @@ void main() {
             const SizedBox(height: 28),
             Expanded(child: GridView.count(crossAxisCount: 3,
               crossAxisSpacing: 20, mainAxisSpacing: 24, childAspectRatio: 390 / 900,
-              children: [for (final screen in screens) Column(
+              children: [for (var i = 0; i < screens.length; i++) Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(screen.$1, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600)),
+                  Text(screens[i].$1, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 10),
-                  Expanded(child: Image.file(File('../docs/phone-previews/${screen.$2}.png'),
-                      fit: BoxFit.contain)),
+                  Expanded(child: RawImage(image: images[i], fit: BoxFit.contain)),
                 ],
               )],
             )),
