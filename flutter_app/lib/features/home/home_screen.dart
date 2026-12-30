@@ -5,6 +5,7 @@ import '../../app/state.dart';
 import '../../branding/brand_logo.dart';
 import '../../core/format.dart';
 import '../../data/providers.dart';
+import '../../data/cloud/cloud_store.dart';
 import '../payroll/monthly_salary_screen.dart';
 
 /// Daily tasks are visible immediately; New Bill opens the existing flow.
@@ -15,7 +16,7 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final brand = ref.watch(brandingProvider);
     final owner = ref.watch(roleProvider) == AppRole.owner;
-    final pending = owner ? ref.watch(pendingAdvanceCountProvider).valueOrNull ?? 0 : 0;
+    final pending = owner ? (usingFirestore ? ref.watch(pendingSalaryRequestsProvider) : ref.watch(pendingAdvanceCountProvider).valueOrNull ?? 0) : 0;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final actions = <(String, String, IconData, String)>[

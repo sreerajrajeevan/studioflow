@@ -1,5 +1,8 @@
 import 'dart:io';
 import 'dart:ui' as ui;
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:studioflow/data/monthly_pay.dart';
+import 'package:studioflow/branding/advance_policy.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,11 +35,29 @@ void main() {
     ('06_settings', '/settings', false),
     ('07_more', '/home', false),
     ('08_home_dark', '/home', true),
+    ('09_salary_requests', '/advances', false),
+    ('10_my_salary', '/my-pay', false),
+    ('11_salary_activity', '/salary/activity', false),
   ]) {
     testWidgets('phone preview ${entry.$1}', (tester) async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       await seedSampleDataIfEmpty(db);
+      final people=await DriftEmployeeRepository(db).listActive();
+      final cloud=FakeFirebaseFirestore();
+      await cloud.doc('studios/demo').set({'profile':{'advancePolicy':const AdvancePolicy().toJson()}});
+      for(final person in people){await cloud.doc('studios/demo/employees/${person.id}').set({'name':person.name,'active':true,'salaryType':'MONTHLY','salaryMinor':person.monthlySalaryPaise});}
+      final owner=MonthlyPayRepository(db:cloud,studioId:'demo',uid:'demo',owner:true,employeeId:'');
+      final staff=MonthlyPayRepository(db:cloud,studioId:'demo',uid:'team',owner:false,employeeId:people.first.id);
+      await owner.record(employeeId:people.first.id,period:payPeriod(),type:'bonus',amount:100000,reason:'Extra evening shifts');
+      await owner.record(employeeId:people.first.id,period:payPeriod(),type:'advance',amount:150000,reason:'Cash advance paid');
+      await owner.record(employeeId:people.first.id,period:payPeriod(),type:'payment',amount:500000,reason:'First salary payment');
+      await staff.record(employeeId:people.first.id,period:payPeriod(),type:'overtime',amount:50000,reason:'Stayed two hours after closing');
+      await staff.record(employeeId:people.first.id,period:payPeriod(),type:'advance',amount:20000,reason:'Personal expense');
+      final isStaff=entry.$1=='10_my_salary';
       final container = ProviderContainer(overrides: [
+        monthlyPayRepositoryProvider.overrideWithValue(isStaff?staff:owner),
+        roleProvider.overrideWith((ref)=>isStaff?AppRole.staff:AppRole.owner),
+        if(isStaff) activeStaffProvider.overrideWith((ref)=>ActiveUser(employeeId:people.first.id,name:people.first.name)),
         appDatabaseProvider.overrideWithValue(db),
         brandingProvider.overrideWith((ref) => dpoiseDemoBranding.copyWith(dark: entry.$3)),
         setupRequiredProvider.overrideWith((ref) => false),

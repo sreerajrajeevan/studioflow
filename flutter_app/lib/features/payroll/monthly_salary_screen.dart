@@ -36,6 +36,9 @@ final unreadSalaryActivityProvider = Provider<int>((ref) {
     e.data['source'] == 'STAFF' && e.updated != null && (seen == null || e.updated!.isAfter(seen))).length;
 });
 
+final pendingSalaryRequestsProvider = Provider<int>((ref) =>
+  (ref.watch(salaryInboxProvider).valueOrNull ?? []).where((e) => e.pending).length);
+
 String payEntryLabel(PayEntry e) => switch (e.kind) {
   'base' => 'Monthly salary set', 'bonus' => 'Bonus added',
   'deduction' => 'Deduction added', 'payment' => 'Salary payment',
@@ -113,8 +116,19 @@ class _MonthlySalaryScreenState extends ConsumerState<MonthlySalaryScreen> {
         for (final e in employees) _employeeCard(e, balances.value!.where((b) => b.employeeId == e.id).firstOrNull,
           entries.value!.where((a) => a.employeeId == e.id).toList(), policy),
       ],
+      if (widget.staff) TextButton.icon(onPressed: _signOut, icon: const Icon(Icons.logout), label: const Text('Sign out of this phone')),
       if (!widget.staff) TextButton(onPressed: () => context.push('/salary/earlier'), child: const Text('Earlier payroll records')),
     ]);
+  }
+
+  Future<void> _signOut() async {
+    final ok=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(title:const Text('Sign out of this phone?'),
+      content:const Text('You can sign in again with Google.'),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('Cancel')),
+      FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Sign out'))]));
+    if(ok!=true)return;
+    await ref.read(cloudProvider.notifier).signOut();
+    ref.read(setupRequiredProvider.notifier).state=true;
+    if(mounted)context.go('/setup');
   }
 
   void _savePolicy(AdvancePolicy policy) {
@@ -141,7 +155,7 @@ class _MonthlySalaryScreenState extends ConsumerState<MonthlySalaryScreen> {
         _money('Monthly salary', b.base), _money('Bonus & approved overtime', b.bonus),
         _money('Deductions', -b.deductions), _money('Advances paid', -b.advances),
         _money('Salary already paid', -b.paid), const Divider(),
-        _money(b.balance < 0 ? 'Overpaid' : 'Salary balance', b.balance, strong:true),
+        _money(b.balance < 0 ? 'Overpaid' : 'Salary balance', b.balance.abs(), strong:true),
         if(b.pending > 0) Text('${inr(b.pending)} requested · waiting for approval'),
         if(widget.staff) ...[
           const SizedBox(height:8), Text('Available advance: ${inr(allowed)}'),
@@ -164,7 +178,7 @@ class _MonthlySalaryScreenState extends ConsumerState<MonthlySalaryScreen> {
         ]),
         if(entries.isNotEmpty) ExpansionTile(tilePadding:EdgeInsets.zero,title:const Text('Payment & request history'),
           children:[for(final a in entries) ListTile(contentPadding:EdgeInsets.zero,
-            title:Text('${payEntryLabel(a)} · ${inr(a.amount)}'), subtitle:Text('${a.reason}\n${a.status.toLowerCase()}${a.data['method'] != null ? ' · ${a.data['method']}' : ''}'))]),
+            title:Text('${payEntryLabel(a)} · ${inr(a.amount)}'), subtitle:Text('${a.reason}\n${a.status.toLowerCase()}${['advance','payment'].contains(a.kind) && a.status == 'APPROVED' ? ' · ${a.data['method']}' : ''}'))]),
       ])));
   }
   Widget _money(String label, int amount,{bool strong=false}) => Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(

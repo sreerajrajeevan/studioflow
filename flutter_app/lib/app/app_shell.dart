@@ -10,6 +10,8 @@ import '../core/theme.dart';
 import '../data/providers.dart';
 import 'app_scaffold.dart';
 import 'state.dart';
+import '../data/cloud/cloud_store.dart';
+import '../features/payroll/monthly_salary_screen.dart';
 
 class NavDestinationDef {
   const NavDestinationDef({
@@ -206,7 +208,7 @@ class AppShell extends ConsumerWidget {
     // Staff advance requests waiting for the owner: a dot on "More" and
     // a count on the Advances tile.
     final pendingAdvances = role == AppRole.owner
-        ? ref.watch(pendingAdvanceCountProvider).valueOrNull ?? 0
+        ? (usingFirestore ? ref.watch(pendingSalaryRequestsProvider) : ref.watch(pendingAdvanceCountProvider).valueOrNull ?? 0)
         : 0;
 
     if (layout == LayoutClass.compact) {
@@ -295,7 +297,7 @@ class AppShell extends ConsumerWidget {
                           child: _MoreTile(
                             destination: d, selected: _matches(d, location),
                             badge: d.location == '/advances'
-                                ? ref.read(pendingAdvanceCountProvider).valueOrNull ?? 0 : 0,
+                                ? (usingFirestore ? ref.read(pendingSalaryRequestsProvider) : ref.read(pendingAdvanceCountProvider).valueOrNull ?? 0) : 0,
                             onTap: () {
                               Navigator.of(sheetContext).pop();
                               context.push(d.location);

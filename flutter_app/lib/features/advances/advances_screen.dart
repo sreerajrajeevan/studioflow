@@ -1,3 +1,4 @@
+import '../../data/monthly_pay.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -115,7 +116,7 @@ class _AdvancesScreenState extends ConsumerState<AdvancesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (usingFirestore) return const MonthlySalaryScreen(requests: true);
+    if (usingFirestore || ref.watch(monthlyPayRepositoryProvider) != null) return const MonthlySalaryScreen(requests: true);
     final theme = Theme.of(context);
     final revision = ref.watch(advancesRevisionProvider);
     final branding = ref.watch(brandingProvider);

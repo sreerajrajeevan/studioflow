@@ -89,7 +89,7 @@ service cloud.firestore {
       }
       function salaryEntryShape(d) {
         return d.keys().hasOnly(['employeeId','employeeName','period','type','amount','reason','sourceUid','source','day','created','automatic','status','method','updated','decidedDay','decidedBy'])
-          && d.employeeId is string && d.employeeName == get(employee(s,d.employeeId)).data.name
+          && d.employeeId is string && d.employeeName is string && d.employeeName.size() <= 80
           && d.period is int && d.period % 100 >= 1 && d.period % 100 <= 12
           && d.amount is int && d.amount > 0 && d.amount <= 1000000000
           && d.reason is string && d.reason.size() > 0 && d.reason.size() <= 1000
@@ -98,7 +98,7 @@ service cloud.firestore {
       }
       function salaryEntryNew(d) {
         let before = salaryBefore(d.employeeId,d.period);
-        return salaryEntryShape(d) && d.sourceUid == me() && d.created == request.time
+        return salaryEntryShape(d) && d.employeeName == get(employee(s,d.employeeId)).data.name && d.sourceUid == me() && d.created == request.time
           && d.day == salaryDay() && !d.keys().hasAny(['decidedBy','decidedDay'])
           && ((owner(s) && d.source == 'OWNER' && d.status == 'APPROVED' && d.automatic == false
               && (!(d.type in ['advance','payment']) || d.amount <= salaryRemaining(before)))

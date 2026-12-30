@@ -117,8 +117,12 @@ class MonthlyPayRepository {
     if (!owner) q = q.where('employeeId', isEqualTo: employeeId);
     if (period != null) q = q.where('period', isEqualTo: period);
     // Keep the calculation in balances; this is a bounded activity view.
-    q = q.orderBy('updated', descending: true).limit(200);
-    return q.snapshots().map((s) => s.docs.map((d) => PayEntry(d.id, d.data())).toList());
+    if (period == null) q = q.orderBy('updated', descending: true).limit(200);
+    return q.snapshots().map((s) {
+      final rows=s.docs.map((d) => PayEntry(d.id, d.data())).toList();
+      rows.sort((a,b)=>(b.updated ?? DateTime(1970)).compareTo(a.updated ?? DateTime(1970)));
+      return rows;
+    });
   }
 
   Future<void> record({required String employeeId, required int period,

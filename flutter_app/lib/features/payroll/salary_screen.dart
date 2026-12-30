@@ -1,3 +1,4 @@
+import '../../data/monthly_pay.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -63,7 +64,7 @@ class SalaryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (usingFirestore && !earlier) return const MonthlySalaryScreen();
+    if ((usingFirestore || ref.watch(monthlyPayRepositoryProvider) != null) && !earlier) return const MonthlySalaryScreen();
     final role = ref.watch(roleProvider);
     final state = ref.watch(payrollProvider);
     final notifier = ref.read(payrollProvider.notifier);

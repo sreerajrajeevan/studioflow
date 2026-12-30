@@ -41,6 +41,7 @@ void main() {
   testWidgets('employee overtime form requires reason and sends a pending request', (tester) async {
     final (_,db)=await open(tester,staff:true);
     await tester.ensureVisible(find.text('Request overtime pay'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Request overtime pay'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField,'Amount'),'500');

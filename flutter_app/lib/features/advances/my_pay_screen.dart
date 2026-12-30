@@ -1,3 +1,4 @@
+import '../../data/monthly_pay.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -74,7 +75,7 @@ class _MyPayScreenState extends ConsumerState<MyPayScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (usingFirestore) return const MonthlySalaryScreen(staff: true);
+    if (usingFirestore || ref.watch(monthlyPayRepositoryProvider) != null) return const MonthlySalaryScreen(staff: true);
     final staff = ref.watch(activeStaffProvider);
     ref.watch(advancesRevisionProvider);
     final policy = ref.watch(brandingProvider).advancePolicy;
