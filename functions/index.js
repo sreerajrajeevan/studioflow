@@ -403,3 +403,11 @@ exports.whatsappWebhook = onRequest({secrets:[appSecret,verifyToken],maxInstance
     return res.sendStatus(200);
   } catch { return res.sendStatus(503); }
 });
+
+// Salary push delivery is separate from the optional WhatsApp functions.
+exports.salaryActivityNotification = onDocumentCreated({document:'studios/{studioId}/salaryEvents/{eventId}',retry:true}, async event => {
+  if (!event.data) return;
+  const {getMessaging} = require('firebase-admin/messaging');
+  const {deliverSalaryNotice} = require('./lib/salary-notifications');
+  await deliverSalaryNotice({db,messaging:getMessaging(),studioId:event.params.studioId,eventId:event.params.eventId,entry:event.data.data()});
+});

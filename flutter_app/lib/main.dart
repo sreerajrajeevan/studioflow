@@ -118,6 +118,7 @@ void _startNotifications(ProviderContainer container) {
   // Advance notices open Advances; custom-amount notices open History,
   // where the bill (and its Custom line) can be audited.
   void openForType(String? type) =>
+      type == 'salary_activity' ? container.read(routerProvider).go('/salary/activity') :
       type == 'custom_amount' ? openHistory() : openAdvances();
   push
     ..onOpened = openForType

@@ -16,6 +16,7 @@ import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../shared/sample_badge.dart';
 import 'advance_widgets.dart';
+import '../payroll/monthly_salary_screen.dart';
 
 /// Everything "My pay" shows for the signed-in staff member.
 class _MyPayData {
@@ -73,6 +74,7 @@ class _MyPayScreenState extends ConsumerState<MyPayScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (usingFirestore) return const MonthlySalaryScreen(staff: true);
     final staff = ref.watch(activeStaffProvider);
     ref.watch(advancesRevisionProvider);
     final policy = ref.watch(brandingProvider).advancePolicy;

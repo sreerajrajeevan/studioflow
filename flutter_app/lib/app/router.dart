@@ -13,6 +13,7 @@ import '../features/employees/employees_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/payroll/salary_screen.dart';
+import '../features/payroll/monthly_salary_screen.dart';
 import '../features/reports/reports_screen.dart';
 import '../features/services/services_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -116,6 +117,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) => fadeThroughPage(
                 key: state.pageKey, child: const SalaryScreen()),
           ),
+          GoRoute(path: '/salary/activity', builder: (context, state) => const SalaryActivityScreen()),
+          GoRoute(path: '/salary/earlier', builder: (context, state) => const SalaryScreen(earlier: true)),
           GoRoute(
             path: '/history',
             pageBuilder: (context, state) => fadeThroughPage(

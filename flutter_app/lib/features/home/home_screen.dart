@@ -5,6 +5,7 @@ import '../../app/state.dart';
 import '../../branding/brand_logo.dart';
 import '../../core/format.dart';
 import '../../data/providers.dart';
+import '../payroll/monthly_salary_screen.dart';
 
 /// Daily tasks are visible immediately; New Bill opens the existing flow.
 class HomeScreen extends ConsumerWidget {
@@ -40,6 +41,11 @@ class HomeScreen extends ConsumerWidget {
                 maxLines: 2, overflow: TextOverflow.ellipsis),
             Text(formatLongDate(DateTime.now()), style: theme.textTheme.bodySmall),
           ])),
+          if (owner) IconButton(tooltip: 'Salary activity',
+            onPressed: () => context.push('/salary/activity'),
+            icon: Badge.count(count: ref.watch(unreadSalaryActivityProvider),
+              isLabelVisible: ref.watch(unreadSalaryActivityProvider) > 0,
+              child: const Icon(Icons.notifications_outlined))),
           if (owner) IconButton(
             key: const ValueKey('home_settings'), tooltip: 'Studio settings',
             onPressed: () => context.push('/settings'),

@@ -21,6 +21,7 @@ class AppBackNavigation extends StatelessWidget {
         '/billing/services' => '/billing/customer',
         '/billing/customer' => '/billing',
         '/reports' => '/dashboard',
+        '/salary/activity' || '/salary/earlier' => '/salary',
         _ => '/home',
       };
       if (parent == null) return false;

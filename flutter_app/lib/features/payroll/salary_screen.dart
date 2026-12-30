@@ -16,6 +16,8 @@ import '../../domain/models.dart';
 import '../shared/sample_badge.dart';
 import 'payroll_rules_sheet.dart';
 import 'payroll_statement.dart';
+import '../../data/cloud/cloud_store.dart';
+import 'monthly_salary_screen.dart';
 
 const _monthNames = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -56,10 +58,12 @@ String _statusLabel(PayrollRunStatus status) => switch (status) {
 /// payments tracked until the balance settles. Owner-only data —
 /// staff never see salaries.
 class SalaryScreen extends ConsumerWidget {
-  const SalaryScreen({super.key});
+  const SalaryScreen({super.key, this.earlier = false});
+  final bool earlier;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (usingFirestore && !earlier) return const MonthlySalaryScreen();
     final role = ref.watch(roleProvider);
     final state = ref.watch(payrollProvider);
     final notifier = ref.read(payrollProvider.notifier);
@@ -167,7 +171,7 @@ class SalaryScreen extends ConsumerWidget {
             child: Center(child: CircularProgressIndicator()),
           )
         else if (state.run == null)
-          _PreviewSection(state: state)
+          earlier ? const Padding(padding: EdgeInsets.all(24), child: Text('No earlier payroll records for this month.')) : _PreviewSection(state: state)
         else
           _RunSection(state: state, studioName: branding.businessName),
       ],

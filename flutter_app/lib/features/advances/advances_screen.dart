@@ -15,6 +15,7 @@ import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../shared/sample_badge.dart';
 import 'advance_widgets.dart';
+import '../payroll/monthly_salary_screen.dart';
 
 /// Everything the owner's Advances screen shows.
 class _AdvancesData {
@@ -114,6 +115,7 @@ class _AdvancesScreenState extends ConsumerState<AdvancesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (usingFirestore) return const MonthlySalaryScreen(requests: true);
     final theme = Theme.of(context);
     final revision = ref.watch(advancesRevisionProvider);
     final branding = ref.watch(brandingProvider);
