@@ -26,7 +26,9 @@ The in-app Salary activity inbox includes requests, auto-approved advances and o
 
 The owner can register Android notifications under Salary > Advance settings > Alerts on this phone. The trusted sender is salaryActivityNotification in the existing functions codebase. It sends only validated staff salary events to the studio owner's registered devices, removes invalid tokens, and deduplicates completed delivery attempts.
 
-Background phone delivery requires deploying that sender. The project's Spark plan cannot deploy Cloud Functions; activating Blaze billing and deploying the single salary sender is a separate rollout step. Registering a phone alone is not proof of background delivery. WhatsApp remains disabled.
+The current review build keeps SALARY_PHONE_PUSH_ENABLED=false, as requested: Spark stays in place and the phone switch explains delivery is pending. The inbox continues to work.
+
+Background phone delivery requires deploying that sender and then making a signed build with SALARY_PHONE_PUSH_ENABLED=true. The project's Spark plan cannot deploy Cloud Functions; activating Blaze billing and deploying the single salary sender is a separate rollout step. Registering a phone alone is not proof of background delivery. WhatsApp remains disabled.
 
 Deploy only the intended function after billing approval:
 

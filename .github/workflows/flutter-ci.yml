@@ -201,7 +201,8 @@ jobs:
               raise SystemExit("APK signing key changed from the previously distributed 1.4.0 build.")
           manifest = {"commit": os.environ["GITHUB_SHA"], "version": version,
                       "application_id": "com.studioflow.app", "backend": "firestore",
-                      "whatsapp_enabled": False, "certificate_sha256": fingerprint,
+                      "whatsapp_enabled": False, "salary_phone_push_enabled": False,
+                      "certificate_sha256": fingerprint,
                       "device_acceptance": "pending"}
           pathlib.Path("build/rollout-manifest.json").write_text(json.dumps(manifest, indent=2))
           PY
