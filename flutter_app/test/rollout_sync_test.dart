@@ -15,7 +15,7 @@ import 'package:studioflow/features/whatsapp/whatsapp_service.dart';
 import 'package:studioflow/domain/models.dart';
 
 void main() {
-  testWidgets('Firebase release accepts the owner's full 16-character invite',
+  testWidgets('Firebase release accepts full 16-character staff invites',
       (tester) async {
     String? joined;
     await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
