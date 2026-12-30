@@ -1,0 +1,38 @@
+name: Phone UI previews
+on:
+  push:
+    branches: ['codex/phone-ui-redesign']
+    paths:
+      - 'flutter_app/lib/**'
+      - 'flutter_app/tool/phone_preview_test.dart'
+      - '.github/workflows/phone-ui-preview.yml'
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - name: Render the real app with demo data
+        working-directory: flutter_app
+        run: |
+          flutter pub get
+          flutter test --update-goldens tool/phone_preview_test.dart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studioflow-phone-previews
+          path: docs/phone-previews/*.png
+      - name: Save previews on a separate generated branch
+        run: |
+          PREVIEW_BRANCH="codex/phone-previews-${GITHUB_SHA:0:8}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/phone-previews/*.png
+          git commit -m "Render phone UI previews from ${GITHUB_SHA:0:8}"
+          git push origin "HEAD:refs/heads/$PREVIEW_BRANCH"

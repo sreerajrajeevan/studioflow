@@ -44,7 +44,7 @@ String _shiftPeriod(String periodKey, int deltaMonths) {
 }
 
 String _statusLabel(PayrollRunStatus status) => switch (status) {
-      PayrollRunStatus.draft => 'Draft — not approved',
+      PayrollRunStatus.draft => 'Waiting for approval',
       PayrollRunStatus.approved => 'Approved',
       PayrollRunStatus.partiallyPaid => 'Partially paid',
       PayrollRunStatus.paid => 'Paid',
@@ -95,8 +95,8 @@ class SalaryScreen extends ConsumerWidget {
       children: [
         ScreenHeader(
           title: 'Salary',
-          subtitle: 'Monthly payroll from attendance, advances and '
-              'your studio rules.',
+          subtitle: 'Review this month’s salaries, then record payments.',
+          padding: const EdgeInsets.fromLTRB(0, 20, 0, 8),
           trailing: TextButton.icon(
             key: const ValueKey('salary_open_advances'),
             onPressed: () => context.go('/advances'),
@@ -142,9 +142,7 @@ class SalaryScreen extends ConsumerWidget {
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Text(
-                      'The payroll rules are still the example defaults. '
-                      'Review them for your studio — approval is disabled '
-                      'until you do.',
+                      'Review your salary rules first. Approval is available after you confirm them.',
                     ),
                   ),
                   FilledButton(
@@ -220,19 +218,19 @@ class _PreviewSection extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Preview — not a payroll yet',
+                  'This month’s salary estimate',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Nothing is final until the owner approves a draft.',
+                  'Review the amounts before approving salaries.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(child: Text('Gross: ${inr(gross)}')),
-                    Expanded(child: Text('Net payable: ${inr(net)}')),
+                    Expanded(child: Text('Before deductions: ${inr(gross)}')),
+                    Expanded(child: Text('To pay: ${inr(net)}')),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -242,7 +240,7 @@ class _PreviewSection extends ConsumerWidget {
                       : () =>
                           ref.read(payrollProvider.notifier).createDraft(),
                   icon: const Icon(Icons.receipt_long_outlined),
-                  label: const Text('Create draft payroll'),
+                  label: const Text('Review salaries'),
                 ),
               ],
             ),
@@ -304,7 +302,9 @@ class _RunSection extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 8, runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Chip(label: Text(_statusLabel(run.status))),
                     const SizedBox(width: 8),
@@ -321,9 +321,9 @@ class _RunSection extends ConsumerWidget {
                     context, 'Advances deducted', inr(state.totalAdvances)),
                 _summaryRow(
                     context, 'Other deductions', inr(state.totalDeductions)),
-                _summaryRow(context, 'Net payable', inr(state.totalNet)),
+                _summaryRow(context, 'Salary to pay', inr(state.totalNet)),
                 _summaryRow(context, 'Paid so far', inr(state.totalPaid)),
-                _summaryRow(context, 'Outstanding', inr(state.outstanding)),
+                _summaryRow(context, 'Still to pay', inr(state.outstanding)),
                 if (state.totalCarryForward > 0)
                   _summaryRow(
                     context,
@@ -359,7 +359,7 @@ class _RunSection extends ConsumerWidget {
                             : () => _approve(context, ref),
                         icon: const Icon(Icons.check_circle_outline,
                             size: 18),
-                        label: const Text('Approve payroll'),
+                        label: const Text('Approve salaries'),
                       ),
                     ],
                     if (isApproved)

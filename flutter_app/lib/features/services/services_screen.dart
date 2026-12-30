@@ -70,6 +70,9 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
           onSearch: (q) => setState(() => _query = q),
           onAdd: isOwner ? () => _openEditor(context, admin) : null,
         ),
+        if (layout != LayoutClass.expanded)
+          _CategoryChips(admin: admin, selectedId: _categoryId, isOwner: isOwner,
+            onSelect: (id) => setState(() { _categoryId = id; _reorder = false; })),
         if (!isOwner) const _StaffNote(),
         Expanded(
           child: _reorder && _categoryId != null
@@ -110,34 +113,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
       );
     }
 
-    return Stack(
-      children: [
-        Column(
-          children: [
-            _CategoryChips(
-              admin: admin,
-              selectedId: _categoryId,
-              isOwner: isOwner,
-              onSelect: (id) => setState(() {
-                _categoryId = id;
-                _reorder = false;
-              }),
-            ),
-            Expanded(child: main),
-          ],
-        ),
-        if (isOwner)
-          Positioned(
-            right: 16,
-            bottom: 16,
-            child: FloatingActionButton.extended(
-              onPressed: () => _openEditor(context, admin),
-              icon: const Icon(Icons.add),
-              label: Text('Add ${termsOf(context).serviceLower}'),
-            ),
-          ),
-      ],
-    );
+    return main;
   }
 
   Future<void> _openEditor(
@@ -146,12 +122,18 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
     ServiceItem? existing,
   }) async {
     if (admin.categories.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Create a category first, then add services to it.'),
-        ),
-      );
-      return;
+      final category = await showDialog<ServiceCategory>(context: context,
+          builder: (_) => const _CategoryEditorDialog());
+      if (category == null || !context.mounted) return;
+      try {
+        await ref.read(catalogAdminProvider.notifier).saveCategory(category);
+      } on CatalogValidationException catch (e) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(e.message)));
+        return;
+      }
+      if (!context.mounted) return;
+      return _openEditor(context, ref.read(catalogAdminProvider));
     }
     final saved = await showDialog<ServiceItem>(
       context: context,
@@ -238,12 +220,12 @@ class _Header extends StatelessWidget {
                 child: Text(termsOf(context).servicePlural,
                     style: theme.textTheme.headlineSmall),
               ),
-              if (canReorder)
-                TextButton.icon(
-                  onPressed: onToggleReorder,
-                  icon: Icon(reorder ? Icons.check : Icons.swap_vert),
-                  label: Text(reorder ? 'Done' : 'Reorder'),
-                ),
+              if (canReorder) PopupMenuButton<String>(
+                tooltip: 'Service list options',
+                onSelected: (_) => onToggleReorder(),
+                itemBuilder: (_) => [PopupMenuItem(value: 'reorder',
+                    child: Text(reorder ? 'Finish reordering' : 'Reorder services'))],
+              ),
               if (isOwner)
                 FilledButton.icon(
                   onPressed: onAdd,
@@ -254,8 +236,7 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '$count service${count == 1 ? '' : 's'} · changes apply to '
-            'billing immediately · open bills keep their snapshot prices',
+            '$count service${count == 1 ? '' : 's'} · tap one to edit its details',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 10),
@@ -351,6 +332,7 @@ class _ServiceRow extends ConsumerWidget {
     final theme = Theme.of(context);
     final dimmed = !service.isActive;
     return ListTile(
+      onTap: isOwner ? onEdit : null,
       title: Text(
         service.name,
         style: dimmed
@@ -376,29 +358,24 @@ class _ServiceRow extends ConsumerWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          if (isOwner) ...[
-            Switch(
-              value: service.isActive,
-              onChanged: (active) async {
-                try {
-                  await ref
-                      .read(catalogAdminProvider.notifier)
-                      .setServiceActive(service.id, active);
-                } on CatalogValidationException catch (e) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(e.message)),
-                    );
-                  }
-                }
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.edit_outlined),
-              tooltip: 'Edit service',
-              onPressed: onEdit,
-            ),
-          ],
+          if (isOwner) PopupMenuButton<String>(
+            tooltip: 'Service options',
+            onSelected: (action) async {
+              if (action == 'edit') { onEdit(); return; }
+              try {
+                await ref.read(catalogAdminProvider.notifier)
+                    .setServiceActive(service.id, !service.isActive);
+              } on CatalogValidationException catch (e) {
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(e.message)));
+              }
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'edit', child: Text('Edit service')),
+              PopupMenuItem(value: 'visibility', child: Text(service.isActive
+                  ? 'Hide from billing' : 'Show in billing')),
+            ],
+          ),
         ],
       ),
     );
@@ -545,27 +522,37 @@ class _CategoryChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            ChoiceChip(
-              label: const Text('All'),
-              selected: selectedId == null,
-              onSelected: (_) => onSelect(null),
-            ),
+      padding: const EdgeInsets.fromLTRB(16, 4, 12, 8),
+      child: Row(children: [
+        Expanded(child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            ChoiceChip(label: const Text('All'), selected: selectedId == null,
+                onSelected: (_) => onSelect(null)),
             for (final category in admin.categories) ...[
               const SizedBox(width: 8),
-              ChoiceChip(
-                label: Text(category.name),
-                selected: selectedId == category.id,
-                onSelected: (_) => onSelect(category.id),
-              ),
+              ChoiceChip(label: Text(category.name), selected: selectedId == category.id,
+                  onSelected: (_) => onSelect(category.id)),
             ],
-          ],
+          ]),
+        )),
+        if (isOwner) TextButton.icon(
+          key: const ValueKey('manage_categories'),
+          onPressed: () => showModalBottomSheet<void>(
+            context: context, isScrollControlled: true,
+            builder: (sheet) => SafeArea(child: SizedBox(
+              height: MediaQuery.sizeOf(sheet).height * 0.75,
+              child: Consumer(builder: (context, ref, _) => _CategoryPanel(
+                admin: ref.watch(catalogAdminProvider),
+                selectedId: selectedId, isOwner: true,
+                onSelect: (id) { onSelect(id); Navigator.pop(sheet); },
+              )),
+            )),
+          ),
+          icon: const Icon(Icons.folder_outlined, size: 18),
+          label: const Text('Categories'),
         ),
-      ),
+      ]),
     );
   }
 }

@@ -738,7 +738,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               Text('Settings', style: theme.textTheme.headlineSmall),
               const SizedBox(height: 4),
               Text(
-                'Make StudioFlow fit your studio. Changes apply when you save.',
+                'Choose a section to make changes.',
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 18),
@@ -798,6 +798,16 @@ class _SaveBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    if (!dirty && !saving) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        child: Row(children: [
+          Icon(Icons.check_circle_outline, size: 18, color: scheme.primary),
+          const SizedBox(width: 8),
+          Text('All changes saved', style: theme.textTheme.bodySmall),
+        ]),
+      );
+    }
     final status = Text(
       dirty ? 'You have unsaved changes' : 'All changes saved',
       style: theme.textTheme.bodySmall,
@@ -881,38 +891,39 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    const summaries = {
+      'Studio profile': 'Name, logo and contact details',
+      'Appearance': 'Colours and light or dark mode',
+      'Wording': 'Names for your staff, services and customers',
+      'Money & tax': 'Currency and tax rates',
+      'Payments': 'UPI details for customer payments',
+      'Invoices': 'Bill numbers and receipt footer',
+      'Owner': 'Your profile and owner access',
+      'Cloud account': 'Sign in and connect your other phones',
+      'Security': 'PINs and access to the app',
+      'Data': 'Back up, restore and setup options',
+    };
     return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, size: 20, color: scheme.primary),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(title, style: theme.textTheme.titleMedium),
-                ),
-              ],
-            ),
+      margin: const EdgeInsets.only(bottom: 10),
+      child: ExpansionTile(
+        key: PageStorageKey('settings_section_$title'),
+        maintainState: true,
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        shape: const Border(), collapsedShape: const Border(),
+        leading: Icon(icon, color: scheme.primary),
+        title: Text(title, style: theme.textTheme.titleSmall),
+        subtitle: Text(summaries[title] ?? 'Phone number and customer preferences',
+            style: theme.textTheme.bodySmall),
+        children: [Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (subtitle != null) ...[
-              const SizedBox(height: 8),
               Text(subtitle!, style: theme.textTheme.bodySmall),
+              const SizedBox(height: 14),
             ],
-            const SizedBox(height: 16),
             child,
-          ],
-        ),
+          ]),
+        )],
       ),
     );
   }

@@ -177,8 +177,8 @@ class _MyPayScreenState extends ConsumerState<MyPayScreen> {
                   children: [
                     Text(
                       a.policy.staffCanRequest
-                          ? 'You can take now'
-                          : 'Balance so far',
+                          ? 'Available advance'
+                          : 'Salary balance',
                       style: theme.textTheme.titleSmall
                           ?.copyWith(color: scheme.onPrimary),
                     ),

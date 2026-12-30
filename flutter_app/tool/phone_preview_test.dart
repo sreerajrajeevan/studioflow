@@ -1,0 +1,106 @@
+import 'dart:io';
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:studioflow/app/router.dart';
+import 'package:studioflow/app/state.dart';
+import 'package:studioflow/branding/studio_branding.dart';
+import 'package:studioflow/data/database.dart';
+import 'package:studioflow/data/providers.dart';
+import 'package:studioflow/data/repositories_impl.dart';
+import 'package:studioflow/main.dart';
+
+void main() {
+  setUpAll(() async {
+    final root = Platform.environment['FLUTTER_ROOT'];
+    if (root == null) return;
+    for (final entry in {'Roboto': 'Roboto-Regular.ttf',
+        'MaterialIcons': 'MaterialIcons-Regular.otf'}.entries) {
+      final bytes = await File('$root/bin/cache/artifacts/material_fonts/${entry.value}').readAsBytes();
+      await (FontLoader(entry.key)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+    }
+  });
+  for (final entry in <(String, String, bool)>[
+    ('01_home_light', '/home', false),
+    ('02_attendance', '/attendance', false),
+    ('03_team', '/employees', false),
+    ('04_services', '/services', false),
+    ('05_salary', '/salary', false),
+    ('06_settings', '/settings', false),
+    ('07_more', '/home', false),
+    ('08_home_dark', '/home', true),
+  ]) {
+    testWidgets('phone preview ${entry.$1}', (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      await seedSampleDataIfEmpty(db);
+      final container = ProviderContainer(overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        brandingProvider.overrideWith((ref) => dpoiseDemoBranding.copyWith(dark: entry.$3)),
+        setupRequiredProvider.overrideWith((ref) => false),
+      ]);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(UncontrolledProviderScope(
+          container: container, child: const StudioFlowApp()));
+      await tester.pumpAndSettle();
+      container.read(routerProvider).go(entry.$2);
+      await tester.pumpAndSettle();
+      if (entry.$1 == '07_more') {
+        await tester.tap(find.byIcon(Icons.more_horiz));
+        await tester.pumpAndSettle();
+      }
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await tester.pumpAndSettle();
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile('../../docs/phone-previews/${entry.$1}.png'));
+      await tester.pumpWidget(const SizedBox());
+      container.dispose();
+      await db.close();
+    });
+  }
+  testWidgets('phone redesign overview', (tester) async {
+    tester.view.physicalSize = const Size(1170, 1880);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const screens = <(String, String)>[
+      ('Home', '01_home_light'), ('Attendance', '02_attendance'),
+      ('Team', '03_team'), ('Services', '04_services'),
+      ('Salary', '05_salary'), ('Settings', '06_settings'),
+    ];
+    await tester.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false,
+      theme: ThemeData(fontFamily: 'Roboto', brightness: Brightness.light),
+      home: Scaffold(backgroundColor: const Color(0xffe9ebed),
+        body: Padding(padding: const EdgeInsets.all(32), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('StudioFlow · Simple phone UI',
+                style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            const Text('Actual app screens · Light theme · Demo records',
+                style: TextStyle(fontSize: 18, color: Color(0xff5d6472))),
+            const SizedBox(height: 28),
+            Expanded(child: GridView.count(crossAxisCount: 3,
+              crossAxisSpacing: 20, mainAxisSpacing: 24, childAspectRatio: 390 / 900,
+              children: [for (final screen in screens) Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(screen.$1, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 10),
+                  Expanded(child: Image.file(File('../docs/phone-previews/${screen.$2}.png'),
+                      fit: BoxFit.contain)),
+                ],
+              )],
+            )),
+          ],
+        )),
+      )));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('../../docs/phone-previews/00_overview.png'));
+  });
+
+}

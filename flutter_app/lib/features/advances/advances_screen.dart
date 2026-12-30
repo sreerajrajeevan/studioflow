@@ -140,9 +140,7 @@ class _AdvancesScreenState extends ConsumerState<AdvancesScreen> {
           children: [
             const ScreenHeader(
               title: 'Salary advances',
-              subtitle: 'Money given before payday, taken off that '
-                  "month's salary. Entries are never deleted — mistakes "
-                  'are reversed.',
+              subtitle: 'Give an advance or review a request.',
             ),
             if (data != null && data.pending.isNotEmpty) ...[
               Padding(
@@ -183,7 +181,13 @@ class _AdvancesScreenState extends ConsumerState<AdvancesScreen> {
               ..._ledgerRows(context, data.ledger, names),
             ],
             const Divider(height: 36),
-            _PolicyCard(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Card(child: ExpansionTile(
+                key: const PageStorageKey('advance_options'),
+                title: const Text('Advance settings'),
+                subtitle: const Text('Limits, approvals and phone alerts'),
+                children: [_PolicyCard(
               policy: branding.advancePolicy,
               lockEnabled: ref.watch(lockEnabledProvider),
               staffWord: terms.staffPlural.toLowerCase(),
@@ -191,6 +195,8 @@ class _AdvancesScreenState extends ConsumerState<AdvancesScreen> {
                 ref.read(brandingProvider.notifier).state =
                     ref.read(brandingProvider).copyWith(advancePolicy: policy);
               },
+            ),],
+              )),
             ),
           ],
         );

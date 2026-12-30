@@ -18,13 +18,6 @@ import '../shared/sample_badge.dart';
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
-  static String _greeting(DateTime now) {
-    final h = now.hour;
-    if (h < 12) return 'Good morning';
-    if (h < 17) return 'Good afternoon';
-    return 'Good evening';
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final branding = ref.watch(brandingProvider);
@@ -57,8 +50,8 @@ class DashboardScreen extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 28),
       children: revealEach([
         ScreenHeader(
-          title: _greeting(now),
-          subtitle: 'Here’s how ${branding.businessName} is doing today · '
+          title: 'Business overview',
+          subtitle: '${branding.businessName} · '
               '${formatLongDate(now)}',
           // Phones already have New Bill one tap away in the bottom bar.
           trailing: context.isCompact
