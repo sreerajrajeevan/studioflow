@@ -184,7 +184,7 @@ class _AdvancesScreenState extends ConsumerState<AdvancesScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Card(child: ExpansionTile(
-                key: const PageStorageKey('advance_options'),
+                key: const ValueKey('advance_options'),
                 title: const Text('Advance settings'),
                 subtitle: const Text('Limits, approvals and phone alerts'),
                 children: [_PolicyCard(

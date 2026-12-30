@@ -431,7 +431,7 @@ void main() {
     testWidgets('the owner turns approval off and on', (tester) async {
       await pumpAs(tester, role: AppRole.owner);
       await openFromMore(tester, 'Advances');
-      final options = find.byKey(const PageStorageKey('advance_options'));
+      final options = find.byKey(const ValueKey('advance_options'));
       await tester.scrollUntilVisible(options, 300,
           scrollable: find.descendant(of: find.byKey(const ValueKey('advances_list')),
               matching: find.byType(Scrollable)).first);

@@ -914,7 +914,7 @@ class _Section extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ExpansionTile(
-        key: PageStorageKey('settings_section_$title'),
+        key: ValueKey('settings_section_$title'),
         maintainState: true,
         tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         shape: const Border(), collapsedShape: const Border(),

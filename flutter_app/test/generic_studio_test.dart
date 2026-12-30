@@ -437,8 +437,9 @@ void main() {
         await tester.drag(find.byType(ListView).first, const Offset(0, -3000));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        final dataSection = find.byKey(const PageStorageKey('settings_section_Backup & data'));
+        final dataSection = find.byKey(const ValueKey('settings_section_Backup & data'));
         await tester.ensureVisible(dataSection);
+        await tester.pumpAndSettle();
         await tester.tap(find.descendant(of: dataSection, matching: find.text('Backup & data')));
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Run setup again'));
