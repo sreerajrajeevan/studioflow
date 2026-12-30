@@ -1,6 +1,8 @@
 import 'package:drift/native.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studioflow/features/setup/welcome_screen.dart';
 import 'package:studioflow/branding/studio_branding.dart';
 import 'package:studioflow/data/billing_repository.dart';
 import 'package:studioflow/data/cloud/cloud_store.dart';
@@ -13,6 +15,28 @@ import 'package:studioflow/features/whatsapp/whatsapp_service.dart';
 import 'package:studioflow/domain/models.dart';
 
 void main() {
+  testWidgets('Firebase release accepts the owner's full 16-character invite',
+      (tester) async {
+    String? joined;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+      return Scaffold(body: TextButton(
+        onPressed: () async {
+          joined = await showDialog<String>(context: context,
+              builder: (_) => const JoinCodeDialog());
+        }, child: const Text('Join test studio')));
+    })));
+    await tester.tap(find.text('Join test studio'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('join_code_field')), 'ABCD-EFGH');
+    await tester.tap(find.byKey(const ValueKey('join_code_continue')));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter the 16 letters and numbers from your invite.'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('join_code_field')), 'ABCD-EFGH-JKLM-NPQR');
+    await tester.tap(find.byKey(const ValueKey('join_code_continue')));
+    await tester.pumpAndSettle();
+    expect(joined, 'ABCDEFGHJKLMNPQR');
+  }, skip: !usingFirestore);
+
   test('fresh team phone downloads the studio and custom bills sync once', () async {
     final cloud = FakeFirebaseFirestore();
     final ownerDb = AppDatabase.forTesting(NativeDatabase.memory());

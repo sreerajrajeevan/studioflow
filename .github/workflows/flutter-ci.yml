@@ -56,6 +56,9 @@ jobs:
       - name: Test (unit, widget, persistence, goldens)
         run: flutter test
 
+      - name: Test Firebase rollout configuration
+        run: flutter test --dart-define=STUDIOFLOW_API_URL=firestore://default test/rollout_sync_test.dart
+
       - name: Set up Gradle (for wrapper regeneration)
         uses: gradle/actions/setup-gradle@v4
         with:
