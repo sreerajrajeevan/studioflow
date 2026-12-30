@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart' as google;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'push_service.dart' show firebaseOptionsFromEnvironment;
@@ -9,7 +10,11 @@ import 'push_service.dart' show firebaseOptionsFromEnvironment;
 /// the StudioFlow server checks.
 @immutable
 class GoogleToken {
-  const GoogleToken({required this.idToken, required this.email, this.name = ''});
+  const GoogleToken({
+    required this.idToken,
+    required this.email,
+    this.name = '',
+  });
 
   final String idToken;
   final String email;
@@ -37,7 +42,7 @@ abstract class GoogleAccounts {
 }
 
 /// Firebase Authentication with the Google provider. The account picker
-/// opens in a secure browser tab and comes back to the app.
+/// uses Android Credential Manager.
 class FirebaseGoogleAccounts implements GoogleAccounts {
   @override
   bool get available =>
@@ -54,34 +59,45 @@ class FirebaseGoogleAccounts implements GoogleAccounts {
     return FirebaseAuth.instance;
   }
 
+  static Future<void>? _initialization;
+  static const _clientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+    defaultValue: '460722170267-h02avl76vh6njo6t15b6c79aaoceodah.apps.googleusercontent.com',
+  );
+
   @override
   Future<GoogleToken?> pick() async {
-    final auth = await _auth();
-    // Always show the account chooser, so a shared phone can switch.
-    await auth.signOut();
-    final provider = GoogleAuthProvider()
-      ..addScope('email')
-      ..setCustomParameters({'prompt': 'select_account'});
     try {
-      final result = await auth.signInWithProvider(provider);
+      final auth = await _auth();
+      final googleAuth = google.GoogleSignIn.instance;
+      await (_initialization ??= googleAuth.initialize(
+        serverClientId: _clientId,
+      ));
+      await googleAuth.signOut();
+      final selected = await googleAuth.authenticate();
+      final id = selected.authentication.idToken;
+      if (id == null)
+        throw GoogleSignInException('Google did not return an identity.');
+      final result = await auth.signInWithCredential(
+        GoogleAuthProvider.credential(idToken: id),
+      );
       final user = result.user;
-      final token = await user?.getIdToken(true);
+      final token = await user?.getIdToken();
       if (user == null || token == null) return null;
       return GoogleToken(
         idToken: token,
         email: user.email ?? '',
         name: user.displayName ?? '',
       );
+    } on google.GoogleSignInException catch (e) {
+      if (e.code == google.GoogleSignInExceptionCode.canceled) return null;
+      throw GoogleSignInException(
+        'Google sign-in failed (${e.code.name}). Check your connection and app version.',
+      );
     } on FirebaseAuthException catch (e) {
-      const cancelled = {
-        'web-context-canceled',
-        'web-context-cancelled',
-        'canceled',
-        'cancelled',
-        'user-cancelled',
-      };
-      if (cancelled.contains(e.code)) return null;
       throw GoogleSignInException(_message(e));
+    } on FirebaseException catch (e) {
+      throw GoogleSignInException('Firebase unavailable (${e.code}).');
     }
   }
 
@@ -92,16 +108,17 @@ class FirebaseGoogleAccounts implements GoogleAccounts {
   }
 
   static String _message(FirebaseAuthException e) => switch (e.code) {
-        'network-request-failed' =>
-          'No internet connection. Connect and try again.',
-        'operation-not-allowed' =>
-          'Google sign-in is turned off for this studio app.',
-        'app-not-authorized' || 'invalid-cert-hash' =>
-          'This copy of the app isn’t registered for Google sign-in yet.',
-        _ => e.message ?? 'Google sign-in failed (${e.code}).',
-      };
+    'network-request-failed' =>
+      'No internet connection. Connect and try again.',
+    'operation-not-allowed' =>
+      'Google sign-in is turned off for this studio app.',
+    'app-not-authorized' || 'invalid-cert-hash' =>
+      'This copy of the app isn’t registered for Google sign-in yet.',
+    _ => e.message ?? 'Google sign-in failed (${e.code}).',
+  };
 }
 
 /// Overridden with a fake in tests.
-final googleAccountsProvider =
-    Provider<GoogleAccounts>((ref) => FirebaseGoogleAccounts());
+final googleAccountsProvider = Provider<GoogleAccounts>(
+  (ref) => FirebaseGoogleAccounts(),
+);

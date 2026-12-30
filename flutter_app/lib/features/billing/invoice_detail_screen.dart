@@ -12,6 +12,8 @@ import '../../core/motion_kit.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 import 'invoice_document.dart';
+import '../whatsapp/receipt_status.dart';
+import '../whatsapp/whatsapp_service.dart';
 
 /// The finalized invoice: receipt view, payment confirmations, share /
 /// reprint (PDF + text), void with reason, and the audit trail.
@@ -120,6 +122,10 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
                       children: revealEach([
                         _ReceiptCard(bill: bill!),
+                        if (ref.watch(whatsappEnabledProvider)) ...[
+                          const SizedBox(height: 12),
+                          WhatsappReceiptStatus(billId: bill.id),
+                        ],
                         const SizedBox(height: 16),
                         _PaymentsCard(
                           bill: bill,

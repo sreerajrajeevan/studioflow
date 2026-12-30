@@ -50,10 +50,10 @@ available as an optional demo preset.
 - **Security** — owner PIN turns on the device lock; each team member
   unlocks with their own PIN (works offline). Owner screens (settings,
   prices, team, salary, discounts, voids) need the owner.
-- **Cloud account (optional)** — Settings → Cloud account. Bills get
-  official server invoice numbers, data is kept off-device, and several
-  devices of one studio stay in sync. Everything works offline and
-  catches up automatically. Backend: `backend/`, see `docs/BACKEND.md`.
+- **Firebase cloud account** — Google sign-in, one-time staff invites,
+  shared studio/catalog and official invoice numbering. Fresh staff phones
+  join the owner's studio. Local billing continues offline and syncs when
+  connected. The Spring backend remains an alternative for legacy installs.
 - **Backup & restore** — daily automatic on-device backups plus "Back up
   now" (shareable `.sfbackup` file) and validated restore.
 - **Payments** — a real UPI QR for the exact amount from the studio's own
@@ -66,8 +66,8 @@ available as an optional demo preset.
 ```
 # App
 cd flutter_app && flutter pub get && flutter analyze && flutter test
-flutter build appbundle --release \
-  --dart-define=STUDIOFLOW_API_URL=https://api.yourdomain.com
+python3 tool/release_config.py --require-release --output=/tmp/studioflow-defines.json
+flutter build appbundle --release --dart-define-from-file=/tmp/studioflow-defines.json
 
 # Backend (needs Docker for the integration tests)
 cd backend && mvn verify
@@ -81,7 +81,8 @@ GitHub Actions runs both on every push (`flutter-ci.yml`,
 Payment-provider verification (soundbox/PSP webhooks), payroll runs in
 the cloud (they stay on the device and in backups), push notifications
 to the owner's phone (requests show in the app),
-iOS/web builds, and SMS/WhatsApp receipts.
+iOS/web builds, and SMS receipts. WhatsApp code is present but disabled in
+rollout builds until its separate Meta/backend setup and live test pass.
 
 ## Money rule
 
@@ -97,4 +98,7 @@ from the moment it was added. These are release-blocking rules.
 - `docs/` — `RELEASE.md` (signing, Play), `BACKEND.md` (API, deploy),
   `GENERIC_STUDIO.md` (customisation model) and earlier design records.
 
-Sign-in (Google for the owner and team, invite codes, counter mode): [docs/SIGN_IN.md](docs/SIGN_IN.md).
+Firebase rollout, device acceptance and remaining limits:
+[docs/ROLLOUT.md](docs/ROLLOUT.md).
+
+Legacy server sign-in (Google, invite codes, counter mode): [docs/SIGN_IN.md](docs/SIGN_IN.md).

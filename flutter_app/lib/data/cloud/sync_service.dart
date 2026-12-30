@@ -7,6 +7,8 @@ import '../../branding/studio_branding.dart';
 import '../../core/studio_time.dart';
 import '../advance_service.dart';
 import '../database.dart';
+import '../../features/whatsapp/whatsapp_service.dart'
+    show WhatsappConsentStore, whatsappEnabledByDefault;
 import 'cloud_api.dart';
 import 'cloud_store.dart';
 
@@ -54,6 +56,7 @@ class SyncService {
     required CloudApi api,
     this.deviceId,
     this.owner = true,
+    this.whatsappEnabled = whatsappEnabledByDefault,
   })  : _db = db,
         _store = store,
         _api = api;
@@ -69,6 +72,9 @@ class SyncService {
   /// False on a team member's own phone: they can't change the studio,
   /// menu or team, so only their bills, attendance and advances go up.
   final bool owner;
+
+  /// Disabled releases never upload messaging permissions.
+  final bool whatsappEnabled;
 
   static String hashOf(Object payload) =>
       sha1.convert(utf8.encode(jsonEncode(payload))).toString();
@@ -99,7 +105,8 @@ class SyncService {
       if (owner) {
         // --- Push: studio profile ---
         final studio = studioPayload(branding);
-        await pushIfChanged('studio', studio, () => _api.put('/studio', studio));
+        await pushIfChanged(
+            'studio', studio, () => _api.put('/studio', studio));
 
         // --- Push: catalog ---
         for (final c in await _db.select(_db.serviceCategories).get()) {
@@ -185,10 +192,17 @@ class SyncService {
       if (known == state) continue;
       try {
         if (known == null) {
+          final payload =
+              billPayload(bill, lines, payments, branding.currencyCode,
+                  deviceId: deviceId);
+          if (whatsappEnabled &&
+              (await _store.account())?.serverUrl == firebaseEndpoint) {
+            final consent = await WhatsappConsentStore(_db).forBill(bill);
+            if (consent != null) payload['whatsapp'] = consent;
+          }
           final response = await _api.post(
             '/bills',
-            billPayload(bill, lines, payments, branding.currencyCode,
-                  deviceId: deviceId),
+            payload,
           ) as Map;
           final number = response['invoiceNumber'] as String;
           await (_db.update(_db.bills)..where((t) => t.id.equals(bill.id)))

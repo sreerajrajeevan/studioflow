@@ -11,6 +11,7 @@ import '../../core/price_parse.dart';
 import '../../core/studio_time.dart';
 import '../../data/advance_service.dart';
 import '../../data/cloud/sync_controller.dart';
+import '../../data/cloud/cloud_store.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../shared/sample_badge.dart';
@@ -52,8 +53,14 @@ class _MyPayScreenState extends ConsumerState<MyPayScreen> {
     super.dispose();
   }
 
-  Future<_MyPayData> _load(String employeeId) async {
+  AdvancePolicy get _policy {
     final policy = ref.read(brandingProvider).advancePolicy;
+    return ref.read(cloudProvider).account?.serverUrl == firebaseEndpoint
+        ? policy.copyWith(approval: AdvanceApproval.ownerApproves) : policy;
+  }
+
+  Future<_MyPayData> _load(String employeeId) async {
+    final policy = _policy;
     final allowance =
         await ref.read(advanceServiceProvider).allowanceFor(employeeId, policy);
     final today = StudioTime.todayKey();
@@ -323,7 +330,7 @@ class _MyPayScreenState extends ConsumerState<MyPayScreen> {
             id: _requestId,
             employeeId: staff.employeeId,
             amountPaise: paise,
-            policy: ref.read(brandingProvider).advancePolicy,
+            policy: _policy,
             actor: ref.read(actorProvider),
             note: _note.text,
           );

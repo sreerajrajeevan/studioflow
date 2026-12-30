@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'cloud_api.dart';
 import 'sync_controller.dart';
+import 'cloud_store.dart';
 
 /// The studio's Firebase project, given to the build with
 /// `--dart-define` (or `--dart-define-from-file=firebase.json`). Without
@@ -121,7 +122,7 @@ class PushController extends StateNotifier<PushState> {
 
   /// Recomputes the state (after signing in or out of the cloud).
   Future<void> refresh() async {
-    if (firebaseOptionsFromEnvironment() == null || Firebase.apps.isEmpty) {
+    if (usingFirestore || firebaseOptionsFromEnvironment() == null || Firebase.apps.isEmpty) {
       state = const PushState(PushPhase.unavailable);
       return;
     }
