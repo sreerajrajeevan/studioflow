@@ -1,72 +1,56 @@
-# Releasing StudioFlow (Android)
+# Releasing StudioFlow for Android
 
-## App identity
+The Firebase rollout candidate is `1.4.1+6`, package `com.studioflow.app`.
+The device checks and staged installation steps are in [ROLLOUT.md](ROLLOUT.md).
 
-- Application ID: `com.studioflow.app` (was `com.dpoise.studioflow` —
-  a different app as far as Android and Play are concerned).
-- Version: `version:` in `flutter_app/pubspec.yaml` (`1.2.0+3` = name
-  1.2.0, build 3). Bump the build number for every Play upload.
+## Signing and configuration
 
-## 1. Create the upload key (once)
+Keep the existing upload key. Changing it prevents direct APK updates of the
+installed app. It must never be committed. Local builds may use the ignored
+`flutter_app/android/key.properties`; GitHub builds use these existing secrets:
 
-```
-keytool -genkey -v -keystore studioflow-upload.jks -keyalg RSA \
-  -keysize 4096 -validity 10000 -alias studioflow
-```
+| Secret | Purpose |
+| --- | --- |
+| STUDIOFLOW_KEYSTORE_BASE64 | Existing upload keystore |
+| STUDIOFLOW_KEYSTORE_PASSWORD | Keystore password |
+| STUDIOFLOW_KEY_ALIAS | Signing alias |
+| STUDIOFLOW_KEY_PASSWORD | Alias password |
+| FIREBASE_API_KEY | Firebase Android app API key |
+| FIREBASE_APP_ID | Firebase Android app ID |
+| FIREBASE_SENDER_ID | Firebase messaging sender ID |
+| FIREBASE_PROJECT_ID | Target Firebase project |
 
-Keep the `.jks` and its passwords in a password manager. Losing the
-upload key means asking Google to reset it; leaking it lets someone sign
-updates as you. It is git-ignored and must never be committed.
+The optional GOOGLE_WEB_CLIENT_ID repository variable overrides the Android
+Google account picker's existing web-client ID. Register the upload certificate
+fingerprints in the same Firebase project's Android app. Enable Google sign-in
+and deploy the reviewed Firestore rules and indexes before studio use.
 
-## 2. Sign builds
+Flutter CI refuses incomplete cloud/signing configuration on main and the
+rollout branch. It explicitly selects Firebase instead of a leftover legacy
+API variable, keeps WhatsApp disabled and verifies the arm64 APK certificate
+matches the previously distributed 1.4.0 package. It never upgrades billing,
+deploys functions or sends messages.
 
-**Locally** — create `flutter_app/android/key.properties` (git-ignored):
+The studioflow-release artifact contains signed per-CPU APKs, a Play-format
+AAB, and rollout-manifest.json recording the commit and certificate. Use the
+arm64 APK for compatible phones/tablets. Increment the build number for each
+new distributed release.
 
-```
-storeFile=/absolute/path/to/studioflow-upload.jks
-storePassword=…
-keyAlias=studioflow
-keyPassword=…
-```
+## Existing installs and backups
 
-then `flutter build appbundle --release`.
+Back up to a .sfbackup file and save it off the device before updating. Install
+as an update without uninstalling or clearing data. The old
+`com.dpoise.studioflow` package is a separate app; move its data using the
+existing backup/restore route after confirming that build supports export.
 
-**On GitHub Actions** — add repository secrets (Settings → Secrets and
-variables → Actions):
+## Google Play, if used later
 
-| Secret | Value |
-|---|---|
-| `STUDIOFLOW_KEYSTORE_BASE64` | `base64 -w0 studioflow-upload.jks` |
-| `STUDIOFLOW_KEYSTORE_PASSWORD` | store password |
-| `STUDIOFLOW_KEY_ALIAS` | `studioflow` |
-| `STUDIOFLOW_KEY_PASSWORD` | key password |
+Start with Internal testing. Check Play App Signing's app certificate as well
+as the upload certificate for Google sign-in. Complete the store listing,
+privacy policy and Data safety declarations for the actual release behavior.
+Firebase cloud builds transmit account and studio records; do not use the old
+offline-only declaration that no data leaves the device.
 
-Every CI run then uploads a signed `app-release.aab` (for Play) and
-per-CPU APKs for direct installs (`app-arm64-v8a-release.apk` fits most
-phones) as the `studioflow-release` artifact. Without the secrets the release build is debug-signed and
-only good for testing.
-
-> Why this matters: APKs signed with CI's throwaway debug key cannot be
-> installed as an update over each other. A fixed upload key is what
-> makes updates keep the studio's data.
-
-## 3. Play Console
-
-1. Create the app, upload `app-release.aab` to Internal testing first.
-2. Let Play App Signing manage the app signing key (default).
-3. Data safety form: all data is stored on the device; nothing is
-   collected or shared until the cloud backend is enabled.
-
-## Moving data from the old app (com.dpoise.studioflow)
-
-Old builds have no export, and were signed with throwaway keys, so the
-new app cannot read the old app's storage. From this release on, data
-moves with **Settings → Data → Back up now** (share the `.sfbackup`
-file) and **Restore** on the new device/app. The app also keeps a daily
-automatic backup on the device (7 days).
-
-## Pointing the app at your server
-
-Build with `--dart-define=STUDIOFLOW_API_URL=https://api.yourdomain.com`
-so Settings → Cloud account is pre-filled (owners can still type another
-address). Deploying the server: `docs/BACKEND.md`.
+The legacy Spring backend remains in backend/ for installations explicitly
+configured to use it. Its deployment instructions are not the Firebase rollout
+procedure.

@@ -8,7 +8,17 @@ import '../database.dart';
 /// The server this build talks to. Set at build time with
 /// `--dart-define=STUDIOFLOW_API_URL=https://api.example.com`; the owner
 /// can override it in Settings → Cloud (self-hosted servers).
-const defaultServerUrl = String.fromEnvironment('STUDIOFLOW_API_URL');
+const firebaseEndpoint = 'firestore://default';
+const _customEndpoint = String.fromEnvironment('STUDIOFLOW_API_URL');
+const defaultServerUrl = _customEndpoint != ''
+    ? _customEndpoint
+    : (String.fromEnvironment('FIREBASE_PROJECT_ID') != '' &&
+          String.fromEnvironment('FIREBASE_API_KEY') != '' &&
+          String.fromEnvironment('FIREBASE_APP_ID') != '' &&
+          String.fromEnvironment('FIREBASE_SENDER_ID') != '')
+    ? firebaseEndpoint
+    : '';
+const usingFirestore = defaultServerUrl == firebaseEndpoint;
 
 /// The studio's cloud account on this device (no secrets — the refresh
 /// token lives in the platform's secure storage, see TokenStore).
@@ -40,14 +50,14 @@ class CloudAccount {
   bool get isStaff => role == 'STAFF';
 
   Map<String, Object?> toJson() => {
-        'serverUrl': serverUrl,
-        'email': email,
-        'studioId': studioId,
-        'studioName': studioName,
-        'ownerName': ownerName,
-        'role': role,
-        'employeeId': employeeId,
-      };
+    'serverUrl': serverUrl,
+    'email': email,
+    'studioId': studioId,
+    'studioName': studioName,
+    'ownerName': ownerName,
+    'role': role,
+    'employeeId': employeeId,
+  };
 
   static CloudAccount? fromJson(Object? json) {
     if (json is! Map) return null;
@@ -85,19 +95,19 @@ class CloudStore {
   /// with the account on sign-out, like the server registration).
   static const _pushKey = 'cloud.push';
 
-  Future<String?> _get(String key) async =>
-      (await (_db.select(_db.syncMetadata)..where((t) => t.key.equals(key)))
-              .getSingleOrNull())
-          ?.value;
+  Future<String?> _get(String key) async => (await (_db.select(
+    _db.syncMetadata,
+  )..where((t) => t.key.equals(key))).getSingleOrNull())?.value;
 
-  Future<void> _put(String key, String value) =>
-      _db.into(_db.syncMetadata).insertOnConflictUpdate(
-            SyncMetadataCompanion(
-              key: Value(key),
-              value: Value(value),
-              updatedAt: Value(DateTime.now()),
-            ),
-          );
+  Future<void> _put(String key, String value) => _db
+      .into(_db.syncMetadata)
+      .insertOnConflictUpdate(
+        SyncMetadataCompanion(
+          key: Value(key),
+          value: Value(value),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
 
   /// A stable random id for this installation, created on first use.
   Future<String> deviceId() async {
@@ -132,6 +142,11 @@ class CloudStore {
       return null;
     }
   }
+
+  // This binding survives sign-out so local records never migrate into
+  // a different owner's studio on a shared device.
+  Future<String?> binding() => _get('device.firebaseBinding');
+  Future<void> bind(String value) => _put('device.firebaseBinding', value);
 
   Future<void> saveAccount(CloudAccount account) =>
       _put(_accountKey, jsonEncode(account.toJson()));
@@ -174,12 +189,10 @@ class CloudStore {
 
   /// Bill id → server state hash ("<invoice>|<status>|<payments>").
   Future<Map<String, String>> uploadedBills() async {
-    final rows = await (_db.select(_db.syncMetadata)
-          ..where((t) => t.key.like('$_billPrefix%')))
-        .get();
-    return {
-      for (final r in rows) r.key.substring(_billPrefix.length): r.value,
-    };
+    final rows = await (_db.select(
+      _db.syncMetadata,
+    )..where((t) => t.key.like('$_billPrefix%'))).get();
+    return {for (final r in rows) r.key.substring(_billPrefix.length): r.value};
   }
 
   Future<void> markBillUploaded(String billId, String state) =>

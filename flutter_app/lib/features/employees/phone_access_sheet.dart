@@ -157,7 +157,7 @@ class _PhoneAccessSheetState extends ConsumerState<PhoneAccessSheet> {
                   ? 'Signed in as ${access!.email}'
                       '${access.lastSignIn == null ? '' : ', last on ${formatShortDate(access.lastSignIn!)}'}.'
                   : '$first can use StudioFlow on their own phone: their '
-                      'bills, pay and advances. They never see salaries or '
+                      'bills, pay and advances. They never see other salaries or '
                       'your settings.',
               style: theme.textTheme.bodyMedium,
             ),
@@ -176,7 +176,8 @@ class _PhoneAccessSheetState extends ConsumerState<PhoneAccessSheet> {
                       key: const ValueKey('invite_code'),
                       style: theme.textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 4,
+                        letterSpacing: code.length > 9 ? 0 : 4,
+                        fontSize: code.length > 9 ? 19 : null,
                         color: scheme.onPrimaryContainer,
                       ),
                     ),
