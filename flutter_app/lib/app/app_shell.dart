@@ -358,13 +358,9 @@ class _LockPanel extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(who, style: theme.textTheme.titleSmall),
-                Text(
-                  lockEnabled
-                      ? 'Lock the app when you step away'
-                      : 'Add PINs in Settings → Security to protect owner '
-                          'screens',
-                  style: theme.textTheme.bodySmall,
-                ),
+                if (lockEnabled)
+                  Text('Lock the app when you step away',
+                      style: theme.textTheme.bodySmall),
               ],
             ),
           ),
