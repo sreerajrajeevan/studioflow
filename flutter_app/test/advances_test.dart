@@ -386,7 +386,8 @@ void main() {
       await ask('adv_req', 30000);
       await pumpAs(tester, role: AppRole.owner);
       // The dashboard tells the owner first.
-      await tester.tap(find.text('Dashboard').first);
+      await tester.ensureVisible(find.byKey(const ValueKey('home_link_dashboard')));
+      await tester.tap(find.byKey(const ValueKey('home_link_dashboard')));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('dashboard_advance_requests')),
@@ -430,6 +431,12 @@ void main() {
     testWidgets('the owner turns approval off and on', (tester) async {
       await pumpAs(tester, role: AppRole.owner);
       await openFromMore(tester, 'Advances');
+      final options = find.byKey(const ValueKey('advance_options'));
+      await tester.scrollUntilVisible(options, 300,
+          scrollable: find.descendant(of: find.byKey(const ValueKey('advances_list')),
+              matching: find.byType(Scrollable)).first);
+      await tester.tap(find.descendant(of: options, matching: find.text('Advance settings')));
+      await tester.pumpAndSettle();
       final toggle = find.byKey(const ValueKey('policy_require_approval'));
       await tester.scrollUntilVisible(
         toggle,

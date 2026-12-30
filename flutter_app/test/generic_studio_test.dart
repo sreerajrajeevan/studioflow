@@ -437,6 +437,12 @@ void main() {
         await tester.drag(find.byType(ListView).first, const Offset(0, -3000));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        final dataSection = find.byKey(const ValueKey('settings_section_Backup & data'));
+        await tester.ensureVisible(dataSection);
+        await tester.pumpAndSettle();
+        await tester.tap(find.descendant(of: dataSection, matching: find.text('Backup & data')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Run setup again'));
         expect(find.text('Run setup again'), findsOneWidget);
       });
     }
@@ -444,6 +450,8 @@ void main() {
     testWidgets('settings save persists the edited studio', (tester) async {
       final db = await freshDb();
       await pumpScreen(tester, const SettingsScreen(), db: db);
+      await tester.tap(find.text('Studio details'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'Glow Studio');
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('apply_settings_button')));

@@ -88,6 +88,14 @@ class CloudStore {
   static const _lastSyncKey = 'cloud.lastSync';
   static const _billPrefix = 'cloud.bill.';
 
+  Future<DateTime?> salaryInboxRead(String studioId) async {
+    final raw = await _get('cloud.salaryInboxRead.$studioId');
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  Future<void> markSalaryInboxRead(String studioId, DateTime at) =>
+      _put('cloud.salaryInboxRead.$studioId', at.toUtc().toIso8601String());
+
   /// This installation's id (kept across sign-outs; not a secret).
   static const _deviceIdKey = 'device.id';
 

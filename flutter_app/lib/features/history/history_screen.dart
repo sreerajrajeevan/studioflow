@@ -44,17 +44,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Billing history', style: theme.textTheme.headlineSmall),
+              Text('Bills', style: theme.textTheme.headlineSmall),
               const SizedBox(height: 4),
               Text(
-                'Finalized invoices on this device.',
+                'Find a bill, check a payment or share a receipt.',
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
               TextField(
                 key: const ValueKey('history_search'),
                 decoration: const InputDecoration(
-                  hintText: 'Search by reference or customer',
+                  hintText: 'Search customer or bill number',
                   prefixIcon: Icon(Icons.search),
                   isDense: true,
                 ),

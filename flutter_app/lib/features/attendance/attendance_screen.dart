@@ -45,15 +45,14 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       children: [
         const ScreenHeader(
           title: 'Attendance',
-          subtitle: 'Tap a status to mark. Unmarked is never '
-              'auto-absent.',
+          subtitle: 'Choose a status for each person.',
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
           child: SegmentedButton<_Mode>(
             segments: const [
-              ButtonSegment(value: _Mode.today, label: Text('Daily marking')),
-              ButtonSegment(value: _Mode.month, label: Text('Month calendar')),
+              ButtonSegment(value: _Mode.today, label: Text('Today')),
+              ButtonSegment(value: _Mode.month, label: Text('Month')),
             ],
             selected: {_mode},
             onSelectionChanged: (s) => setState(() => _mode = s.first),
@@ -172,73 +171,42 @@ class _AttendanceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final status = record?.status;
+    final scheme = theme.colorScheme;
+    final labels = {
+      AttendanceStatus.present: 'Present', AttendanceStatus.absent: 'Absent',
+      AttendanceStatus.halfDay: 'Half day', AttendanceStatus.leave: 'Leave',
+    };
     return Card(
       margin: const EdgeInsets.fromLTRB(20, 6, 20, 6),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  child: Text(
-                    employee.name.isEmpty
-                        ? '?'
-                        : employee.name[0].toUpperCase(),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    employee.name,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-                Text(
-                  status == null
-                      ? 'Not marked'
-                      : 'Saved · by ${record!.markedBy}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: status == null
-                        ? theme.colorScheme.error
-                        : theme.colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
+      child: Padding(padding: const EdgeInsets.all(16), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            CircleAvatar(radius: 19, child: Text(employee.name.isEmpty
+                ? '?' : employee.name[0].toUpperCase())),
+            const SizedBox(width: 12),
+            Expanded(child: Text(employee.name, style: theme.textTheme.titleMedium)),
+            const SizedBox(width: 8),
+            Flexible(child: Text(status == null ? 'Not marked' : labels[status]!,
+                textAlign: TextAlign.end, style: theme.textTheme.labelMedium?.copyWith(
+                  color: status == null ? scheme.onSurfaceVariant : scheme.primary))),
+          ]),
+          const SizedBox(height: 14),
+          LayoutBuilder(builder: (context, constraints) => Wrap(
+            spacing: 8, runSpacing: 8,
+            children: [for (final entry in labels.entries)
+              SizedBox(width: (constraints.maxWidth - 8) / 2,
+                child: status == entry.key
+                    ? FilledButton(onPressed: () => onMark(entry.key), child: Text(entry.value))
+                    : OutlinedButton(onPressed: () => onMark(entry.key), child: Text(entry.value))),
+            ],
+          )),
+          if (record != null) ...[
             const SizedBox(height: 10),
-            Row(
-              children: [
-                for (final (value, label) in [
-                  (AttendanceStatus.present, 'Present'),
-                  (AttendanceStatus.absent, 'Absent'),
-                  (AttendanceStatus.halfDay, 'Half Day'),
-                  (AttendanceStatus.leave, 'Leave'),
-                ])
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: SizedBox(
-                        height: 48,
-                        child: status == value
-                            ? FilledButton(
-                                onPressed: () => onMark(value),
-                                child: Text(label),
-                              )
-                            : OutlinedButton(
-                                onPressed: () => onMark(value),
-                                child: Text(label),
-                              ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+            Text('Saved by ${record!.markedBy}', style: theme.textTheme.bodySmall),
           ],
-        ),
-      ),
+        ],
+      )),
     );
   }
 }

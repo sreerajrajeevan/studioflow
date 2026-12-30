@@ -41,7 +41,8 @@ class FirestoreApi extends CloudApi {
     return db;
   }
 
-  FirebaseFirestore get db => _database ?? (_shared ??= _open());
+  static FirebaseFirestore get sharedDatabase => _shared ??= _open();
+  FirebaseFirestore get db => _database ?? sharedDatabase;
   String get uid =>
       _testUid ??
       FirebaseAuth.instance.currentUser?.uid ??
@@ -279,6 +280,10 @@ class FirestoreApi extends CloudApi {
   Future<dynamic> delete(String path) => _run(() async {
     final a = await _local();
     final parts = Uri.parse(path).pathSegments;
+    if (parts.length == 2 && parts.first == 'devices' && !a.isStaff) {
+      await studio(a.studioId).collection('pushDevices').doc(parts[1]).delete();
+      return null;
+    }
     if (parts.length == 3 &&
         parts.first == 'employees' &&
         parts.last == 'access') {
@@ -390,6 +395,9 @@ class FirestoreApi extends CloudApi {
     final batch = db.batch();
     batch.set(marker(s), stamp);
     switch (parts.first) {
+      case 'devices':
+        if (a.isStaff) throw CloudApiException('Owner access required.', status: 403);
+        batch.set(s.collection('pushDevices').doc(id), {...data, 'ownerUid': uid});
       case 'studio':
         batch.set(s, data, SetOptions(merge: true));
       case 'catalog':

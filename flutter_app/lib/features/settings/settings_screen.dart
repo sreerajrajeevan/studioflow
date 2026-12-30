@@ -257,7 +257,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final sections = <Widget>[
       _Section(
         icon: Icons.storefront_outlined,
-        title: 'Studio profile',
+        title: 'Studio details',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -396,7 +396,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       _Section(
         icon: Icons.translate_rounded,
-        title: 'Wording',
+        title: 'Names & labels',
         subtitle: 'The words used across the app for your people, '
             '${terms.customerLower}s and offerings.',
         child: Column(
@@ -445,7 +445,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       _Section(
         icon: Icons.percent_rounded,
-        title: 'Money & tax',
+        title: 'Currency & tax',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -609,7 +609,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       _Section(
         icon: Icons.description_outlined,
-        title: 'Invoices',
+        title: 'Bill settings',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -642,12 +642,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       const _Section(
         icon: Icons.workspace_premium_outlined,
-        title: 'Owner',
+        title: 'Owner access',
         child: OwnerSection(),
       ),
       const _Section(
         icon: Icons.cloud_outlined,
-        title: 'Cloud account',
+        title: 'Account & phones',
         child: CloudSection(),
       ),
       if (ref.watch(whatsappEnabledProvider))
@@ -667,12 +667,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           (ref.watch(lockEnabledProvider) && !ref.watch(counterModeProvider)))
         const _Section(
           icon: Icons.admin_panel_settings_outlined,
-          title: 'Security',
+          title: 'App lock',
           child: SecuritySection(),
         ),
       _Section(
         icon: Icons.storage_outlined,
-        title: 'Data',
+        title: 'Backup & data',
         subtitle: 'Business records are stored on this device, with an '
             'automatic daily backup kept on the device. Use "Back up now" '
             'to save a copy somewhere safe (Drive, email) — that is what '
@@ -729,6 +729,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     ];
 
+    const sectionOrder = <String, int>{
+      'Studio details': 0, 'Account & phones': 1, 'Backup & data': 2,
+      'Payments': 3, 'Owner access': 4, 'App lock': 5,
+      'Currency & tax': 7, 'Bill settings': 8, 'Appearance': 9, 'Names & labels': 10,
+    };
+    int order(Widget widget) => widget is _Section ? sectionOrder[widget.title] ?? 6 : 11;
+    sections.sort((a, b) => order(a).compareTo(order(b)));
+
     return Column(
       children: [
         Expanded(
@@ -738,7 +746,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               Text('Settings', style: theme.textTheme.headlineSmall),
               const SizedBox(height: 4),
               Text(
-                'Make StudioFlow fit your studio. Changes apply when you save.',
+                'Choose a section to make changes.',
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 18),
@@ -798,6 +806,16 @@ class _SaveBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    if (!dirty && !saving) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        child: Row(children: [
+          Icon(Icons.check_circle_outline, size: 18, color: scheme.primary),
+          const SizedBox(width: 8),
+          Text('All changes saved', style: theme.textTheme.bodySmall),
+        ]),
+      );
+    }
     final status = Text(
       dirty ? 'You have unsaved changes' : 'All changes saved',
       style: theme.textTheme.bodySmall,
@@ -881,38 +899,39 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    const summaries = {
+      'Studio details': 'Name, logo and contact details',
+      'Appearance': 'Colours and light or dark mode',
+      'Names & labels': 'Names for your staff, services and customers',
+      'Currency & tax': 'Currency and tax rates',
+      'Payments': 'UPI details for customer payments',
+      'Bill settings': 'Bill numbers and receipt footer',
+      'Owner access': 'Your profile and owner access',
+      'Account & phones': 'Sign in and connect your other phones',
+      'App lock': 'PINs and access to the app',
+      'Backup & data': 'Back up, restore and setup options',
+    };
     return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, size: 20, color: scheme.primary),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(title, style: theme.textTheme.titleMedium),
-                ),
-              ],
-            ),
+      margin: const EdgeInsets.only(bottom: 10),
+      child: ExpansionTile(
+        key: ValueKey('settings_section_$title'),
+        maintainState: true,
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        shape: const Border(), collapsedShape: const Border(),
+        leading: Icon(icon, color: scheme.primary),
+        title: Text(title, style: theme.textTheme.titleSmall),
+        subtitle: Text(summaries[title] ?? 'Phone number and customer preferences',
+            style: theme.textTheme.bodySmall),
+        children: [Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (subtitle != null) ...[
-              const SizedBox(height: 8),
               Text(subtitle!, style: theme.textTheme.bodySmall),
+              const SizedBox(height: 14),
             ],
-            const SizedBox(height: 16),
             child,
-          ],
-        ),
+          ]),
+        )],
       ),
     );
   }

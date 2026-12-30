@@ -1,3 +1,4 @@
+import '../../data/monthly_pay.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,7 @@ import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../shared/sample_badge.dart';
 import 'advance_widgets.dart';
+import '../payroll/monthly_salary_screen.dart';
 
 /// Everything "My pay" shows for the signed-in staff member.
 class _MyPayData {
@@ -73,6 +75,7 @@ class _MyPayScreenState extends ConsumerState<MyPayScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (usingFirestore || ref.watch(monthlyPayRepositoryProvider) != null) return const MonthlySalaryScreen(staff: true);
     final staff = ref.watch(activeStaffProvider);
     ref.watch(advancesRevisionProvider);
     final policy = ref.watch(brandingProvider).advancePolicy;
@@ -177,8 +180,8 @@ class _MyPayScreenState extends ConsumerState<MyPayScreen> {
                   children: [
                     Text(
                       a.policy.staffCanRequest
-                          ? 'You can take now'
-                          : 'Balance so far',
+                          ? 'Available advance'
+                          : 'Salary balance',
                       style: theme.textTheme.titleSmall
                           ?.copyWith(color: scheme.onPrimary),
                     ),

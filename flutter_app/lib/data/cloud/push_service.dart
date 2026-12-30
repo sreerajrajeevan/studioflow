@@ -9,6 +9,8 @@ import 'cloud_api.dart';
 import 'sync_controller.dart';
 import 'cloud_store.dart';
 
+const salaryPhonePushEnabled = bool.fromEnvironment('SALARY_PHONE_PUSH_ENABLED');
+
 /// The studio's Firebase project, given to the build with
 /// `--dart-define` (or `--dart-define-from-file=firebase.json`). Without
 /// them the app is built without phone notifications and everything
@@ -122,7 +124,7 @@ class PushController extends StateNotifier<PushState> {
 
   /// Recomputes the state (after signing in or out of the cloud).
   Future<void> refresh() async {
-    if (usingFirestore || firebaseOptionsFromEnvironment() == null || Firebase.apps.isEmpty) {
+    if ((usingFirestore && !salaryPhonePushEnabled) || firebaseOptionsFromEnvironment() == null || Firebase.apps.isEmpty || (_ref.read(cloudProvider).account?.isStaff ?? false)) {
       state = const PushState(PushPhase.unavailable);
       return;
     }

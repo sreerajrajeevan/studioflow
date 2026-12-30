@@ -10,6 +10,8 @@ import '../core/theme.dart';
 import '../data/providers.dart';
 import 'app_scaffold.dart';
 import 'state.dart';
+import '../data/cloud/cloud_store.dart';
+import '../features/payroll/monthly_salary_screen.dart';
 
 class NavDestinationDef {
   const NavDestinationDef({
@@ -61,7 +63,7 @@ List<NavDestinationDef> destinationsFor(StudioBranding branding) {
     ),
     const NavDestinationDef(
       location: '/history',
-      label: 'History',
+      label: 'Bills',
       icon: Icons.receipt_long_outlined,
       selectedIcon: Icons.receipt_long_rounded,
     ),
@@ -111,7 +113,7 @@ List<NavDestinationDef> destinationsFor(StudioBranding branding) {
     ),
     const NavDestinationDef(
       location: '/dashboard',
-      label: 'Dashboard & Reports',
+      label: 'Business overview',
       icon: Icons.space_dashboard_outlined,
       selectedIcon: Icons.space_dashboard_rounded,
       inMoreMenu: true,
@@ -143,18 +145,6 @@ bool _matches(NavDestinationDef d, String location) =>
         (location == '/billing' || location.startsWith('/billing/'))) ||
     // Reports is reached through the Dashboard & Reports entry.
     (d.location == '/dashboard' && location == '/reports');
-
-/// Stagger beat where [groupIndex]'s heading lands in the More sheet:
-/// every earlier group's heading and tiles come first.
-int _moreBeat(List<NavDestinationDef> moreDests, int groupIndex) {
-  var beat = 0;
-  for (var g = 0; g < groupIndex; g++) {
-    final count =
-        moreDests.where((d) => d.moreGroup == moreGroupOrder[g]).length;
-    if (count > 0) beat += 1 + count;
-  }
-  return beat;
-}
 
 /// Typographic brand mark — used until a studio uploads a real logo.
 /// Never an invented pictorial logo.
@@ -218,7 +208,7 @@ class AppShell extends ConsumerWidget {
     // Staff advance requests waiting for the owner: a dot on "More" and
     // a count on the Advances tile.
     final pendingAdvances = role == AppRole.owner
-        ? ref.watch(pendingAdvanceCountProvider).valueOrNull ?? 0
+        ? (usingFirestore ? ref.watch(pendingSalaryRequestsProvider) : ref.watch(pendingAdvanceCountProvider).valueOrNull ?? 0)
         : 0;
 
     if (layout == LayoutClass.compact) {
@@ -282,14 +272,14 @@ class AppShell extends ConsumerWidget {
                   // Grouped so the sheet scans in one glance: People,
                   // Money, Studio. Groups with nothing visible to this
                   // role are skipped entirely.
-                  for (final (groupIndex, group) in moreGroupOrder.indexed)
+                  for (final group in moreGroupOrder)
                     if (moreDests.any((d) => d.moreGroup == group)) ...[
                       const SizedBox(height: 18),
                       // Headings and tiles deal in top to bottom as
                       // the sheet rises: one running stagger across
                       // all three groups, never blocking a tap.
                       Reveal(
-                        index: _moreBeat(moreDests, groupIndex),
+                        index: 0,
                         offset: 10,
                         child: Text(
                           group.toUpperCase(),
@@ -301,52 +291,19 @@ class AppShell extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final columns = constraints.maxWidth >= 520 ? 5 : 3;
-                          const spacing = 10.0;
-                          final width =
-                              (constraints.maxWidth - spacing * (columns - 1)) /
-                                  columns;
-                          final groupDests = moreDests
-                              .where((d) => d.moreGroup == group)
-                              .toList();
-                          return Wrap(
-                            spacing: spacing,
-                            runSpacing: spacing,
-                            children: [
-                              for (final (i, d) in groupDests.indexed)
-                                SizedBox(
-                                  width: width,
-                                  // Tiles deal in as the sheet rises.
-                                  child: Reveal(
-                                    index: _moreBeat(moreDests, groupIndex) +
-                                        1 +
-                                        i,
-                                    child: Pressable(
-                                      child: _MoreTile(
-                                        destination: d,
-                                        selected: _matches(d, location),
-                                        badge: d.location == '/advances'
-                                            ? ref
-                                                    .read(
-                                                      pendingAdvanceCountProvider,
-                                                    )
-                                                    .valueOrNull ??
-                                                0
-                                            : 0,
-                                        onTap: () {
-                                          Navigator.of(sheetContext).pop();
-                                          context.go(d.location);
-                                        },
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          );
-                        },
-                      ),
+                      for (final d in moreDests.where((d) => d.moreGroup == group))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _MoreTile(
+                            destination: d, selected: _matches(d, location),
+                            badge: d.location == '/advances'
+                                ? (usingFirestore ? ref.read(pendingSalaryRequestsProvider) : ref.read(pendingAdvanceCountProvider).valueOrNull ?? 0) : 0,
+                            onTap: () {
+                              Navigator.of(sheetContext).pop();
+                              context.push(d.location);
+                            },
+                          ),
+                        ),
                     ],
                   const SizedBox(height: 18),
                 ],
@@ -403,13 +360,9 @@ class _LockPanel extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(who, style: theme.textTheme.titleSmall),
-                Text(
-                  lockEnabled
-                      ? 'Lock the app when you step away'
-                      : 'Add PINs in Settings → Security to protect owner '
-                          'screens',
-                  style: theme.textTheme.bodySmall,
-                ),
+                if (lockEnabled)
+                  Text('Lock the app when you step away',
+                      style: theme.textTheme.bodySmall),
               ],
             ),
           ),
@@ -450,47 +403,29 @@ class _MoreTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Material(
-      color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+    const descriptions = {
+      '/employees': 'Add people and manage their phone access',
+      '/salary': 'Review attendance and pay your team',
+      '/advances': 'Money given before payday',
+      '/my-pay': 'See your earnings and request an advance',
+      '/services': 'Add services and update prices',
+      '/dashboard': 'View sales totals and reports',
+      '/settings': 'Studio details, payments and backups',
+    };
+    return Card(
+      color: selected ? scheme.primaryContainer : scheme.surface,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: Badge.count(
+          key: ValueKey('more_badge_${destination.location}'),
+          count: badge, isLabelVisible: badge > 0,
+          child: Icon(selected ? destination.selectedIcon : destination.icon,
+              color: scheme.primary)),
+        title: Text(destination.label, style: theme.textTheme.titleSmall),
+        subtitle: Text(descriptions[destination.location] ?? '',
+            style: theme.textTheme.bodySmall),
+        trailing: const Icon(Icons.chevron_right_rounded),
         onTap: onTap,
-        child: Container(
-          height: 92,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: selected ? scheme.primary : scheme.outlineVariant,
-            ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Badge.count(
-                key: ValueKey('more_badge_${destination.location}'),
-                count: badge,
-                isLabelVisible: badge > 0,
-                child: Icon(
-                  selected ? destination.selectedIcon : destination.icon,
-                  color: selected ? scheme.primary : scheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                destination.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color:
-                      selected ? scheme.onPrimaryContainer : scheme.onSurface,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

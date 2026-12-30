@@ -60,6 +60,112 @@ service cloud.firestore {
       allow get: if member();
       allow create, update: if owner(s) && stamped() && getAfter(/databases/$(database)/documents/accounts/$(s)).data.role == 'OWNER';
 
+      // Monthly salary balances use an append-only event ledger. A staff
+      // request and its exact balance delta must commit together.
+      function salaryEventPath(id) { return /databases/$(database)/documents/studios/$(s)/salaryEvents/$(id); }
+      function salaryBalancePath(e,p) { return /databases/$(database)/documents/studios/$(s)/salaryBalances/$(e + '_' + string(p)); }
+      function salaryDay() { return int((request.time.toMillis() + 19800000) / 86400000); }
+      function salaryPeriod() {
+        let t = request.time + duration.value(330,'m');
+        return t.year() * 100 + t.month();
+      }
+      function salaryPolicy() { return get(/databases/$(database)/documents/studios/$(s)).data.profile.advancePolicy; }
+      function salaryZero(e,p) {
+        let emp = get(employee(s,e)).data;
+        return {'employeeId':e,'period':p,'base':emp.salaryType == 'MONTHLY' ? emp.salaryMinor : 0,
+          'bonus':0,'deductions':0,'advances':0,'paid':0,'pending':0,'day':0,'today':0,'revision':0};
+      }
+      function salaryBefore(e,p) {
+        let path = salaryBalancePath(e,p);
+        return exists(path) ? get(path).data : salaryZero(e,p);
+      }
+      function salaryRemaining(b) { return b.base + b.bonus - b.deductions - b.advances - b.paid; }
+      function salaryRoom(b,amount) {
+        let policy = salaryPolicy();
+        let today = b.day == salaryDay() ? b.today : 0;
+        return b.base > 0 && amount <= salaryRemaining(b) - b.pending
+          && amount * 100 <= (b.base + b.bonus - b.deductions) * policy.limitPercent - (b.advances + b.pending) * 100
+          && (policy.dailyLimitMinor == 0 || amount + today <= policy.dailyLimitMinor);
+      }
+      function salaryEntryShape(d) {
+        return d.keys().hasOnly(['employeeId','employeeName','period','type','amount','reason','sourceUid','source','day','created','automatic','status','method','updated','decidedDay','decidedBy'])
+          && d.employeeId is string && d.employeeName is string && d.employeeName.size() <= 80
+          && d.period is int && d.period % 100 >= 1 && d.period % 100 <= 12
+          && d.amount is int && d.amount > 0 && d.amount <= 1000000000
+          && d.reason is string && d.reason.size() > 0 && d.reason.size() <= 1000
+          && d.method in ['cash','upi','other'] && d.updated == request.time
+          && d.type in ['base','bonus','deduction','payment','advance','overtime'];
+      }
+      function salaryEntryNew(d) {
+        let before = salaryBefore(d.employeeId,d.period);
+        return salaryEntryShape(d) && d.employeeName == get(employee(s,d.employeeId)).data.name && d.sourceUid == me() && d.created == request.time
+          && d.day == salaryDay() && !d.keys().hasAny(['decidedBy','decidedDay'])
+          && ((owner(s) && d.source == 'OWNER' && d.status == 'APPROVED' && d.automatic == false
+              && (!(d.type in ['advance','payment']) || d.amount <= salaryRemaining(before)))
+            || (mine(s,d.employeeId) && get(employee(s,d.employeeId)).data.active == true && d.source == 'STAFF' && d.period == salaryPeriod()
+              && ((d.type == 'overtime' && d.status == 'PENDING' && d.automatic == false)
+                || (d.type == 'advance' && salaryPolicy().staffCanRequest == true && salaryRoom(before,d.amount)
+                  && ((salaryPolicy().approval == 'automatic' && d.status == 'APPROVED' && d.automatic == true)
+                    || (salaryPolicy().approval == 'ownerApproves' && d.status == 'PENDING' && d.automatic == false))))));
+      }
+      function salaryDecision(d,old) {
+        return owner(s) && salaryEntryShape(d) && old.status == 'PENDING'
+          && old.type in ['advance','overtime'] && d.status in ['APPROVED','DECLINED']
+          && d.diff(old).affectedKeys().hasOnly(['status','method','updated','decidedDay','decidedBy'])
+          && d.decidedDay == salaryDay() && d.decidedBy == me()
+          && (d.type != 'advance' || d.status != 'APPROVED' || d.amount <= salaryRemaining(salaryBefore(d.employeeId,d.period)));
+      }
+      function salaryBalanced(d,id) {
+        let after = getAfter(salaryBalancePath(d.employeeId,d.period)).data;
+        return after.lastEvent == id && after.updated == request.time
+          && after.revision == salaryBefore(d.employeeId,d.period).revision + 1;
+      }
+      function salaryDelta(d) {
+        let eventPath = salaryEventPath(d.lastEvent);
+        let e = getAfter(eventPath).data;
+        let hadEvent = exists(eventPath);
+        let oldEvent = hadEvent ? get(eventPath).data : {'status':'','day':0};
+        let before = salaryBefore(d.employeeId,d.period);
+        let approved = e.status == 'APPROVED';
+        let wasPending = oldEvent.status == 'PENDING';
+        let day = salaryDay();
+        let today = before.day == day ? before.today : 0;
+        let todayDelta = e.type != 'advance' ? 0 : (!hadEvent || (approved && oldEvent.day != day)) ? e.amount
+          : (wasPending && !approved && oldEvent.day == day) ? -e.amount : 0;
+        return d.keys().hasOnly(['employeeId','period','base','bonus','deductions','advances','paid','pending','day','today','revision','lastEvent','updated'])
+          && e.employeeId == d.employeeId && e.period == d.period && e.updated == request.time
+          && (!hadEvent || (wasPending && e.status in ['APPROVED','DECLINED']))
+          && d.updated == request.time && d.revision == before.revision + 1
+          && d.base == (e.type == 'base' ? e.amount : before.base)
+          && d.bonus == before.bonus + (approved && e.type in ['bonus','overtime'] ? e.amount : 0)
+          && d.deductions == before.deductions + (approved && e.type == 'deduction' ? e.amount : 0)
+          && d.advances == before.advances + (approved && e.type == 'advance' ? e.amount : 0)
+          && d.paid == before.paid + (approved && e.type == 'payment' ? e.amount : 0)
+          && d.pending == before.pending + (e.type == 'advance' ? (e.status == 'PENDING' ? e.amount : wasPending ? -e.amount : 0) : 0)
+          && d.day == day && d.today == today + todayDelta;
+      }
+      match /salaryEvents/{id} {
+        allow get: if owner(s) || (staff(s) && (resource == null || mine(s,resource.data.employeeId)));
+        allow list: if mine(s,resource.data.employeeId);
+        allow create: if mine(s,request.resource.data.employeeId) && salaryEntryNew(request.resource.data)
+          && salaryBalanced(request.resource.data,id);
+        allow update: if salaryDecision(request.resource.data,resource.data) && salaryBalanced(request.resource.data,id);
+      }
+      match /salaryBalances/{id} {
+        allow get: if owner(s) || (staff(s) && (resource == null || mine(s,resource.data.employeeId)));
+        allow list: if mine(s,resource.data.employeeId);
+        allow create, update: if mine(s,request.resource.data.employeeId)
+          && id == request.resource.data.employeeId + '_' + string(request.resource.data.period)
+          && salaryDelta(request.resource.data);
+      }
+      match /pushDevices/{id} {
+        allow read, delete: if owner(s);
+        allow create, update: if owner(s) && request.resource.data.keys().hasOnly(['fcmToken','platform','notifyAdvances','ownerUid','updated'])
+          && request.resource.data.ownerUid == me() && request.resource.data.updated == request.time
+          && request.resource.data.fcmToken is string && request.resource.data.fcmToken.size() <= 4096
+          && request.resource.data.platform == 'android' && request.resource.data.notifyAdvances == true;
+      }
+
       match /access/{e} {
         allow read, delete: if owner(s);
         allow create, update: if owner(s) && request.resource.data.uid == ''

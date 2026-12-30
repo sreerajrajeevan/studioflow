@@ -34,7 +34,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       children: [
         const ScreenHeader(
           title: 'Reports',
-          subtitle: 'Your studio’s sales from finalized bills on this device.',
+          subtitle: 'Choose a period to see sales and team performance.',
         ),
         SizedBox(
           height: 48,

@@ -12,6 +12,7 @@ class ReleaseConfigurationTest(unittest.TestCase):
         result = build_settings(environment, require_release=True)
         self.assertEqual(result["STUDIOFLOW_API_URL"], "firestore://default")
         self.assertEqual(result["WHATSAPP_ENABLED"], "false")
+        self.assertEqual(result["SALARY_PHONE_PUSH_ENABLED"], "false")
         self.assertNotIn("STUDIOFLOW_KEYSTORE_PASSWORD", result)
 
     def test_rollout_refuses_each_missing_setting(self):

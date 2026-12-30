@@ -13,6 +13,7 @@ import '../features/employees/employees_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/payroll/salary_screen.dart';
+import '../features/payroll/monthly_salary_screen.dart';
 import '../features/reports/reports_screen.dart';
 import '../features/services/services_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -20,6 +21,7 @@ import '../features/setup/setup_screen.dart';
 import '../features/admin/admin_console_screen.dart';
 import '../features/lock/lock_screen.dart';
 import 'app_shell.dart';
+import 'back_navigation.dart';
 import 'splash_screen.dart';
 import 'state.dart';
 
@@ -54,11 +56,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/admin',
-        builder: (context, state) => const AdminConsoleScreen(),
+        builder: (context, state) => const AppBackNavigation(child: AdminConsoleScreen()),
       ),
       ShellRoute(
         builder: (context, state, child) =>
-            AppShell(location: state.matchedLocation, child: child),
+            AppBackNavigation(child: AppShell(location: state.matchedLocation, child: child)),
         routes: [
           // The simple home: studio identity, one New Bill button and
           // quiet links. The app lands here after splash, sign-in and
@@ -115,6 +117,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) => fadeThroughPage(
                 key: state.pageKey, child: const SalaryScreen()),
           ),
+          GoRoute(path: '/salary/activity', builder: (context, state) => const SalaryActivityScreen()),
+          GoRoute(path: '/salary/earlier', builder: (context, state) => const SalaryScreen(earlier: true)),
           GoRoute(
             path: '/history',
             pageBuilder: (context, state) => fadeThroughPage(
@@ -139,7 +143,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/checkout',
-        builder: (context, state) => const CheckoutScreen(),
+        builder: (context, state) => const AppBackNavigation(child: CheckoutScreen()),
       ),
     ],
   );

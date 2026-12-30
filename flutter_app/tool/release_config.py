@@ -28,6 +28,8 @@ def build_settings(environment, *, require_release=False):
         else environment.get("STUDIOFLOW_API_URL", "").strip()
     )
     settings["WHATSAPP_ENABLED"] = "false"
+    # Spark rollout: inbox works; the optional background sender is not active.
+    settings["SALARY_PHONE_PUSH_ENABLED"] = "false"
     if environment.get("GOOGLE_WEB_CLIENT_ID", "").strip():
         settings["GOOGLE_WEB_CLIENT_ID"] = environment["GOOGLE_WEB_CLIENT_ID"].strip()
     return settings

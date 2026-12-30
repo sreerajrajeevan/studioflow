@@ -12,6 +12,7 @@ class ScreenHeader extends StatelessWidget {
     this.subtitle,
     this.sample = false,
     this.trailing,
+    this.padding = const EdgeInsets.fromLTRB(20, 20, 20, 8),
   });
 
   final String title;
@@ -21,6 +22,7 @@ class ScreenHeader extends StatelessWidget {
   /// that are not the studio's own records.
   final bool sample;
   final Widget? trailing;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +31,7 @@ class ScreenHeader extends StatelessWidget {
     // Every screen's title arrives first in the page's build-up.
     return Reveal(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+        padding: padding,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -37,7 +39,8 @@ class ScreenHeader extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: theme.textTheme.headlineSmall),
+                  Text(title, style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700, letterSpacing: -0.4)),
                   if (subtitle != null) ...[
                     const SizedBox(height: 4),
                     Text(subtitle!, style: theme.textTheme.bodySmall),

@@ -101,7 +101,7 @@ void main() {
     await tester.pumpAndSettle();
     // Task 4: attendance is real — the daily marking view loads the
     // seeded team from Drift (no more demo subtitle).
-    expect(find.text('Daily marking'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
     expect(find.text('Arun Kumar'), findsOneWidget);
   });
 

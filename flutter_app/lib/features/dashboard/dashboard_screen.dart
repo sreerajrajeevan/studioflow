@@ -8,6 +8,8 @@ import '../../core/format.dart';
 import '../../core/motion_kit.dart';
 import '../../core/studio_time.dart';
 import '../../data/providers.dart';
+import '../../data/cloud/cloud_store.dart';
+import '../payroll/monthly_salary_screen.dart';
 import '../../domain/models.dart';
 import '../reports/report_data.dart';
 import '../reports/report_widgets.dart';
@@ -17,13 +19,6 @@ import '../shared/sample_badge.dart';
 /// the last seven days, and the latest bills.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
-
-  static String _greeting(DateTime now) {
-    final h = now.hour;
-    if (h < 12) return 'Good morning';
-    if (h < 17) return 'Good afternoon';
-    return 'Good evening';
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,22 +45,22 @@ class DashboardScreen extends ConsumerWidget {
     final t = today.valueOrNull;
     final w = week.valueOrNull;
     final pendingAdvances = role == AppRole.owner
-        ? ref.watch(pendingAdvanceCountProvider).valueOrNull ?? 0
+        ? (usingFirestore ? ref.watch(pendingSalaryRequestsProvider) : ref.watch(pendingAdvanceCountProvider).valueOrNull ?? 0)
         : 0;
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 28),
       children: revealEach([
         ScreenHeader(
-          title: _greeting(now),
-          subtitle: 'Here’s how ${branding.businessName} is doing today · '
+          title: 'Business overview',
+          subtitle: '${branding.businessName} · '
               '${formatLongDate(now)}',
           // Phones already have New Bill one tap away in the bottom bar.
           trailing: context.isCompact
               ? null
               : FilledButton.icon(
                   key: const ValueKey('dashboard_new_bill'),
-                  onPressed: () => context.go('/billing'),
+                  onPressed: () => context.push('/billing'),
                   icon: const Icon(Icons.add_rounded),
                   label: const Text('New Bill'),
                 ),
@@ -84,8 +79,8 @@ class DashboardScreen extends ConsumerWidget {
                 ),
                 title: Text(
                   pendingAdvances == 1
-                      ? '1 advance request is waiting'
-                      : '$pendingAdvances advance requests are waiting',
+                      ? '1 salary request is waiting'
+                      : '$pendingAdvances salary requests are waiting',
                   style: TextStyle(
                     color: theme.colorScheme.onSecondaryContainer,
                     fontWeight: FontWeight.w700,
@@ -101,7 +96,7 @@ class DashboardScreen extends ConsumerWidget {
                   Icons.chevron_right_rounded,
                   color: theme.colorScheme.onSecondaryContainer,
                 ),
-                onTap: () => context.go('/advances'),
+                onTap: () => context.push('/advances'),
               ),
             ),
           ),
@@ -152,7 +147,7 @@ class DashboardScreen extends ConsumerWidget {
           'Last 7 days',
           action: TextButton(
             onPressed:
-                role == AppRole.owner ? () => context.go('/reports') : null,
+                role == AppRole.owner ? () => context.push('/reports') : null,
             child: const Text('Reports'),
           ),
         ),
@@ -203,7 +198,7 @@ class DashboardScreen extends ConsumerWidget {
                         title: 'No bills yet',
                         message: 'Bills you complete will show up here.',
                         action: FilledButton.icon(
-                          onPressed: () => context.go('/billing'),
+                          onPressed: () => context.push('/billing'),
                           icon: const Icon(Icons.add_rounded),
                           label: const Text('Create the first bill'),
                         ),

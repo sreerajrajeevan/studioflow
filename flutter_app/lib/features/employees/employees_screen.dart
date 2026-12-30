@@ -53,7 +53,7 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
         ScreenHeader(
           title: termsOf(context).staffPlural,
           subtitle: isOwner
-              ? 'Your studio team.'
+              ? 'Add people, edit their details or connect their phones.'
               : 'Your studio team. Only the owner can see salaries and '
                   'make changes.',
         ),
@@ -146,86 +146,68 @@ class _EmployeeTile extends ConsumerWidget {
         ? ref.watch(phoneAccessProvider).valueOrNull
         : null;
     final access = accessByTeam == null ? null : accessByTeam[employee.id];
+    final theme = Theme.of(context);
     return Card(
       margin: const EdgeInsets.fromLTRB(20, 6, 20, 6),
-      shape: isStudioOwner
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: scheme.primary, width: 1.6),
-            )
-          : null,
-      child: ListTile(
-        key: ValueKey('team_${employee.id}'),
-        leading: CircleAvatar(
-          backgroundColor: isStudioOwner ? scheme.primary : null,
-          foregroundColor: isStudioOwner ? scheme.onPrimary : null,
-          child: isStudioOwner
-              ? const Icon(Icons.workspace_premium_rounded)
-              : Text(
-                  employee.name.isEmpty ? '?' : employee.name[0].toUpperCase(),
-                ),
-        ),
-        title: Text(
-          employee.name,
-          style: isStudioOwner
-              ? const TextStyle(fontWeight: FontWeight.w800)
-              : null,
-        ),
-        subtitle: Text(
-          [
-            if (isStudioOwner)
-              'Owner'
-            else if (employee.role.isNotEmpty)
-              employee.role,
-            if (employee.phone.isNotEmpty) employee.phone,
-            if (isOwner)
-              employee.salaryType == SalaryType.monthly
-                  ? '${inr(employee.monthlySalaryPaise)}/month'
-                  : '${inr(employee.monthlySalaryPaise)}/day',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ListTile(
+          key: ValueKey('team_${employee.id}'),
+          contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          leading: CircleAvatar(
+            backgroundColor: scheme.primaryContainer,
+            foregroundColor: scheme.onPrimaryContainer,
+            child: isStudioOwner ? const Icon(Icons.workspace_premium_outlined)
+                : Text(employee.name.isEmpty ? '?' : employee.name[0].toUpperCase())),
+          title: Text(employee.name, style: theme.textTheme.titleMedium),
+          subtitle: Text([
+            if (isStudioOwner) 'Owner' else if (employee.role.isNotEmpty) employee.role,
+            if (isOwner) employee.salaryType == SalaryType.monthly
+                ? '${inr(employee.monthlySalaryPaise)} per month'
+                : '${inr(employee.monthlySalaryPaise)} per day',
             if (!employee.isActive) 'Inactive',
-          ].join(' · '),
+          ].join(' · ')),
+          onTap: isOwner ? () => onEdit(context, employee) : null,
         ),
-        trailing: isOwner
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (canInvite)
-                    IconButton(
-                      key: ValueKey('phone_access_${employee.id}'),
-                      tooltip: access?.joined ?? false
-                          ? 'On their phone'
-                          : 'Invite to their phone',
-                      onPressed: () => showPhoneAccessSheet(context, employee),
-                      icon: Icon(
-                        access?.joined ?? false
-                            ? Icons.mobile_friendly_rounded
-                            : Icons.add_to_home_screen_rounded,
-                        color: access?.joined ?? false ? scheme.primary : null,
-                      ),
-                    ),
-                  IconButton(
-                    icon: const Icon(Icons.edit_outlined),
-                    tooltip: 'Edit',
-                    onPressed: () => onEdit(context, employee),
-                  ),
-                  Switch(
-                    value: employee.isActive,
-                    onChanged: (value) async {
-                      if (isStudioOwner) {
-                        // Same as Settings → Owner → "I also work as…".
-                        await updateOwner(ref, worksAsStaff: value);
-                        return;
-                      }
-                      await ref
-                          .read(employeesAdminProvider.notifier)
-                          .setActive(employee.id, value);
-                      ref.invalidate(staffListProvider);
-                    },
-                  ),
-                ],
-              )
-            : null,
-      ),
+        if (isOwner) Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+          child: Wrap(spacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            TextButton.icon(onPressed: () => onEdit(context, employee),
+                icon: const Icon(Icons.edit_outlined, size: 17), label: const Text('Edit details')),
+            if (canInvite) TextButton.icon(
+              key: ValueKey('phone_access_${employee.id}'),
+              onPressed: () => showPhoneAccessSheet(context, employee),
+              icon: Icon(access?.joined ?? false ? Icons.mobile_friendly : Icons.phone_android_outlined,
+                  size: 17), label: const Text('Phone access')),
+            PopupMenuButton<bool>(
+              tooltip: 'Employee options',
+              itemBuilder: (_) => [PopupMenuItem(value: !employee.isActive,
+                child: Text(employee.isActive ? 'Deactivate employee' : 'Reactivate employee'))],
+              onSelected: (value) async {
+                final confirmed = await showDialog<bool>(context: context,
+                  builder: (dialog) => AlertDialog(
+                    title: Text(value ? 'Reactivate ${employee.name}?' : 'Deactivate ${employee.name}?'),
+                    content: Text(value ? 'They will appear in your active team again.'
+                        : isStudioOwner
+                            ? 'You will stop appearing in the billing team. Your owner access and past records will stay.'
+                            : 'Past bills and salary records will be kept. Their phone access will be removed.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
+                      FilledButton(onPressed: () => Navigator.pop(dialog, true),
+                          child: Text(value ? 'Reactivate' : 'Deactivate')),
+                    ],
+                  ));
+                if (confirmed != true) return;
+                if (isStudioOwner) {
+                  await updateOwner(ref, worksAsStaff: value);
+                } else {
+                  await ref.read(employeesAdminProvider.notifier).setActive(employee.id, value);
+                }
+                ref.invalidate(staffListProvider);
+              },
+            ),
+          ]),
+        ),
+      ]),
     );
   }
 }
