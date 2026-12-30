@@ -206,6 +206,19 @@ jobs:
           pathlib.Path("build/rollout-manifest.json").write_text(json.dumps(manifest, indent=2))
           PY
 
+      # A separate artifact for direct installation on Android phones.
+      - name: Prepare installable phone APK
+        run: |
+          mkdir -p build/install-apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/install-apk/StudioFlow-Android-arm64.apk
+
+      - name: Upload installable phone APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: studioflow-install-apk-arm64
+          path: flutter_app/build/install-apk/StudioFlow-Android-arm64.apk
+          if-no-files-found: error
+
       - name: Upload release builds
         uses: actions/upload-artifact@v4
         with:
