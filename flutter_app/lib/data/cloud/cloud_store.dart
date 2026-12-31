@@ -117,6 +117,27 @@ class CloudStore {
         ),
       );
 
+  Future<Map<String, dynamic>?> groomingDraft(String scope) async {
+    final value = await _get('cloud.grooming.$scope');
+    return value == null
+        ? null
+        : (jsonDecode(value) as Map).cast<String, dynamic>();
+  }
+
+  Future<void> saveGroomingDraft(
+    String scope,
+    Map<String, dynamic>? value,
+  ) async {
+    final key = 'cloud.grooming.$scope';
+    if (value == null) {
+      await (_db.delete(
+        _db.syncMetadata,
+      )..where((t) => t.key.equals(key))).go();
+    } else {
+      await _put(key, jsonEncode(value));
+    }
+  }
+
   /// A stable random id for this installation, created on first use.
   Future<String> deviceId() async {
     final existing = await _get(_deviceIdKey);

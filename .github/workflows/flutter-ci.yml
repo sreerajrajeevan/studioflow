@@ -14,7 +14,7 @@ on:
       - 'flutter_app/**'
 
 env:
-  REQUIRE_STUDIO_RELEASE: ${{ github.ref_name == 'main' || github.ref_name == 'codex/studio-rollout' || github.head_ref == 'codex/studio-rollout' || github.ref_name == 'codex/phone-ui-redesign' || github.head_ref == 'codex/phone-ui-redesign' }}
+  REQUIRE_STUDIO_RELEASE: ${{ github.ref_name == 'codex/daily-pay-grooming' || github.head_ref == 'codex/daily-pay-grooming' || github.ref_name == 'main' || github.ref_name == 'codex/studio-rollout' || github.head_ref == 'codex/studio-rollout' || github.ref_name == 'codex/phone-ui-redesign' || github.head_ref == 'codex/phone-ui-redesign' }}
 
 permissions:
   contents: read
