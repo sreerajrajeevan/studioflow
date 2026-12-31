@@ -575,6 +575,8 @@ class FirestoreApi extends CloudApi {
         throw CloudApiException('Bill not found.', status: 404);
       final at = DateTime.now().toUtc().toIso8601String();
       if (parts.last == 'void') {
+        // The source may have committed before a payroll retry was interrupted.
+        if(existing['status']=='VOIDED')return <String,dynamic>{};
         tx.update(ref, {
           'status': 'VOIDED',
           'voidReason': input['reason'],

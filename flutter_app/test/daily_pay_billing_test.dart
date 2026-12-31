@@ -48,6 +48,8 @@ void main(){
     expect((await balance())['base'],193625);
     await api.post('/bills/regular/void',{'reason':'Cancelled'});
     expect((await balance())['base'],158125);
+    await api.post('/bills/regular/void',{'reason':'Cancelled'});
+    expect((await balance())['base'],158125);
     await daily.refreshMonth('e',period);
     expect((await balance())['base'],158125);
     await api.post('/bills/groom/void',{'reason':'Cancelled'});
