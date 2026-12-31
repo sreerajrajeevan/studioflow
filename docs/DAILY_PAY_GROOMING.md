@@ -1,6 +1,6 @@
 # Daily pay and grooming — agreed rules
 
-Implementation status: the calculation engine and regression tests are in this branch. The connected Mac workspace contains unvalidated UI, repository and Firestore rule drafts at /tmp/studioflow-grooming. Integration, rules validation and a new signed APK remain pending workspace reconnection. This branch does not change live salary balances or Firebase rules.
+Implementation status: the app screens, shared source-linked ledger, billing integration and owner controls are implemented in this branch. The isolated Firebase emulator tests pass. Final app checks and the signed APK build are in progress. The new rules have not been published to the live Firebase project.
 
 All amounts below are rupees. App calculations use integer paise, with half-up rounding.
 
@@ -51,3 +51,11 @@ The customer pays only the selected package price. Grooming fee, travel and extr
 - Keep manual/auto advance approval and the in-app inbox.
 - Firebase stays on Spark. Background phone push remains pending.
 - Produce a separately downloadable signed APK with the existing application ID and signing certificate, so it installs as an update.
+
+## First setup and rollout
+
+On the owner phone, open Salary, choose Set daily pay grade for each employee, then save the grade and grooming switch. Setup starts today. Already calculated days retain their grade; later grade edits apply to new days. It initializes the current monthly balance to accrued daily earnings and preserves recorded adjustments and payments, with the prior fixed amount retained in previousBase. Earlier fixed-monthly payroll records are not reinterpreted.
+
+Update every studio phone before enabling daily pay: older app versions do not attach the source date metadata used by this ledger. New grooming bills require an online connection. If finalization is interrupted, a saved pending request retries the same bill ID. Regular billing keeps its existing offline queue and reconciles earnings when uploaded.
+
+Live activation requires publishing the exact tested firestore.rules after confirming the current deployed rules still match the known baseline. This PR remains unmerged pending device review.
