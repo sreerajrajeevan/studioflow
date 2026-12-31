@@ -94,7 +94,7 @@ void main() {
     final employee=container.read(monthlyPayRepositoryProvider)!.employeeId;
     final setup=db.doc('studios/s/paySetups/$employee');
     await setup.set({'employeeId':employee,'grade':'junior','groomingEnabled':false,'fromDay':payDay()});
-    await tester.pumpWidget(UncontrolledProviderScope(container:container,child:const MaterialApp(home:Scaffold(body:HomeScreen())))));
+    await tester.pumpWidget(UncontrolledProviderScope(container:container,child:const MaterialApp(home:Scaffold(body:HomeScreen()))));
     await tester.pumpAndSettle();
     expect(find.text('Grooming bill'),findsNothing);
     await setup.update({'groomingEnabled':true});
