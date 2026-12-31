@@ -80,8 +80,7 @@ service cloud.firestore {
         return exists(path) ? get(path).data : salaryZero(e,p);
       }
       function salaryRemaining(b) { return b.base + b.bonus - b.deductions - b.advances - b.paid; }
-      function salaryRoom(b,amount) {
-        let policy = salaryPolicy();
+      function salaryRoom(b,amount,policy) {
         let today = b.day == salaryDay() ? b.today : 0;
         return (!exists(setupPath(b.employeeId))||b.get('mode','')=='DAILY') && b.base > 0 && amount <= salaryRemaining(b) - b.pending
           && amount * 100 <= (b.base + b.bonus - b.deductions) * policy.limitPercent - (b.advances + b.pending) * 100
@@ -99,14 +98,15 @@ service cloud.firestore {
       }
       function salaryEntryNew(d) {
         let before = salaryBefore(d.employeeId,d.period);
+        let policy = salaryPolicy();
         return salaryEntryShape(d) && d.employeeName == get(employee(s,d.employeeId)).data.name && d.sourceUid == me() && d.created == request.time
           && d.day == salaryDay() && !d.keys().hasAny(['decidedBy','decidedDay'])
           && ((owner(s) && d.source == 'OWNER' && d.status == 'APPROVED' && d.automatic == false
               && (!(d.type in ['advance','payment']) || d.amount <= salaryRemaining(before)))
-            || (mine(s,d.employeeId) && get(employee(s,d.employeeId)).data.active == true && d.source == 'STAFF' && d.period == salaryPeriod()
+            || (get(employee(s,d.employeeId)).data.active == true && d.source == 'STAFF' && d.period == salaryPeriod()
               && ((d.type == 'overtime' && d.status == 'PENDING' && d.automatic == false)
-                || (d.type == 'advance' && salaryPolicy().staffCanRequest == true && salaryRoom(before,d.amount)
-                  && ((salaryPolicy().approval == 'automatic' && d.status == 'APPROVED' && d.automatic == true)
+                || (d.type == 'advance' && policy.staffCanRequest == true && salaryRoom(before,d.amount,policy)
+                  && ((policy.approval == 'automatic' && d.status == 'APPROVED' && d.automatic == true)
                     || (salaryPolicy().approval == 'ownerApproves' && d.status == 'PENDING' && d.automatic == false))))));
       }
       function salaryDecision(d,old) {
@@ -117,9 +117,11 @@ service cloud.firestore {
           && (d.type != 'advance' || d.status != 'APPROVED' || d.amount <= salaryRemaining(salaryBefore(d.employeeId,d.period)));
       }
       function salaryBalanced(d,id) {
-        let after = getAfter(salaryBalancePath(d.employeeId,d.period)).data;
+        let path=salaryBalancePath(d.employeeId,d.period);
+        let after = getAfter(path).data;
+        let revision=exists(path)?get(path).data.revision:0;
         return after.lastEvent == id && after.updated == request.time
-          && after.revision == salaryBefore(d.employeeId,d.period).revision + 1;
+          && after.revision == revision + 1;
       }
       function salaryDelta(d) {
         let eventPath = salaryEventPath(d.lastEvent);
@@ -134,10 +136,7 @@ service cloud.firestore {
         let todayDelta = e.type != 'advance' ? 0 : (!hadEvent || (approved && oldEvent.day != day)) ? e.amount
           : (wasPending && !approved && oldEvent.day == day) ? -e.amount : 0;
         return d.keys().hasOnly(['employeeId','period','base','bonus','deductions','advances','paid','pending','day','today','revision','lastEvent','updated','mode','previousBase','lastDay','wage','incentive','grooming','travel','extraTime'])
-          && d.get('mode','')==before.get('mode','') && d.get('previousBase',0)==before.get('previousBase',0)
-          && d.get('lastDay','')==before.get('lastDay','')
-          && d.get('wage',0)==before.get('wage',0) && d.get('incentive',0)==before.get('incentive',0)
-          && d.get('grooming',0)==before.get('grooming',0) && d.get('travel',0)==before.get('travel',0) && d.get('extraTime',0)==before.get('extraTime',0)
+          && d.diff(before).affectedKeys().hasOnly(['base','bonus','deductions','advances','paid','pending','day','today','revision','lastEvent','updated'])
           && e.employeeId == d.employeeId && e.period == d.period && e.updated == request.time
           && (!hadEvent || (wasPending && e.status in ['APPROVED','DECLINED']))
           && d.updated == request.time && d.revision == before.revision + 1
