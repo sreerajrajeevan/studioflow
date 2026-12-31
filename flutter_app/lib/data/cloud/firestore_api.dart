@@ -8,6 +8,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import '../../core/money.dart';
+import '../../core/daily_pay_engine.dart';
+import '../daily_pay.dart';
 import 'cloud_api.dart';
 import 'cloud_store.dart';
 import 'push_service.dart' show firebaseOptionsFromEnvironment;
@@ -396,8 +398,12 @@ class FirestoreApi extends CloudApi {
     batch.set(marker(s), stamp);
     switch (parts.first) {
       case 'devices':
-        if (a.isStaff) throw CloudApiException('Owner access required.', status: 403);
-        batch.set(s.collection('pushDevices').doc(id), {...data, 'ownerUid': uid});
+        if (a.isStaff)
+          throw CloudApiException('Owner access required.', status: 403);
+        batch.set(s.collection('pushDevices').doc(id), {
+          ...data,
+          'ownerUid': uid,
+        });
       case 'studio':
         batch.set(s, data, SetOptions(merge: true));
       case 'catalog':
@@ -414,6 +420,10 @@ class FirestoreApi extends CloudApi {
           'kind': 'attendance',
           'employeeId': id,
           'date': date,
+          ...payDateFields(
+            DateTime.parse('${date}T00:00:00Z')
+                .subtract(const Duration(minutes: 330)),
+          ),
           'markedBy': a.ownerName,
         });
       case 'advances':
@@ -433,6 +443,8 @@ class FirestoreApi extends CloudApi {
         throw CloudApiException('Unsupported write.', status: 400);
     }
     await batch.commit();
+    if (parts.first == 'attendance')
+      await DailyPayRepository(db, a.studioId).reconcile('att_${parts[1]}_$id');
     return null;
   });
 
@@ -499,11 +511,40 @@ class FirestoreApi extends CloudApi {
     final create = parts.length == 1;
     final id = create ? input['id'] as String : parts[1];
     final ref = s.collection('records').doc('bill_$id');
-    return db.runTransaction((tx) async {
+    final result = await db.runTransaction((tx) async {
       final existing = (await tx.get(ref)).data();
       if (create && existing != null) return _billView(existing);
       if (create) {
         final data = checkedBill(input);
+        Map<String, dynamic>? grooming;
+        final request = (input['groomingRequest'] as Map?)
+            ?.cast<String, dynamic>();
+        if (request != null) {
+          final setup = (await tx.get(
+            s.collection('paySetups').doc(input['billingEmployeeId'] as String),
+          )).data();
+          final rates = (await tx.get(
+            s.collection('paySettings').doc('grooming'),
+          )).data();
+          if (setup == null || setup['groomingEnabled'] != true)
+            throw StateError('Grooming is not enabled for this employee.');
+          grooming = groomingEarnings(
+            payProfile(setup['grade'] as String),
+            GroomingRates.fromJson(rates),
+            packagePrice: request['packagePrice'] as int,
+            kmHundredths: request['kmHundredths'] as int,
+            halfHours: request['halfHours'] as int,
+          ).toJson();
+          if (data['subtotalMinor'] != grooming['packagePrice'] ||
+              data['totalMinor'] != grooming['packagePrice'] ||
+              data['discountMinor'] != 0 ||
+              data['taxMinor'] != 0)
+            throw StateError(
+              'A grooming customer pays the selected package price.',
+            );
+        }
+        data.remove('groomingRequest');
+        data['grooming'] = grooming;
         final year = DateTime.parse(data['createdAt'] as String)
             .toLocal()
             .year
@@ -515,6 +556,7 @@ class FirestoreApi extends CloudApi {
         final bill = {
           ...data,
           'kind': 'bills',
+          ...payDateFields(DateTime.parse(input['createdAt'] as String)),
           'employeeId': input['billingEmployeeId'] ?? '',
           'year': year,
           'serial': number,
@@ -533,6 +575,8 @@ class FirestoreApi extends CloudApi {
         throw CloudApiException('Bill not found.', status: 404);
       final at = DateTime.now().toUtc().toIso8601String();
       if (parts.last == 'void') {
+        // The source may have committed before a payroll retry was interrupted.
+        if(existing['status']=='VOIDED')return <String,dynamic>{};
         tx.update(ref, {
           'status': 'VOIDED',
           'voidReason': input['reason'],
@@ -556,5 +600,7 @@ class FirestoreApi extends CloudApi {
       tx.set(marker(s), stamp);
       return <String, dynamic>{};
     });
+    await DailyPayRepository(db, a.studioId).reconcile('bill_$id');
+    return result;
   });
 }

@@ -9,6 +9,7 @@ import 'package:studioflow/data/monthly_pay.dart';
 import 'package:studioflow/data/providers.dart';
 import 'package:studioflow/data/repositories_impl.dart';
 import 'package:studioflow/features/payroll/monthly_salary_screen.dart';
+import 'package:studioflow/features/home/home_screen.dart';
 
 void main() {
   Future<(ProviderContainer,FakeFirebaseFirestore)> open(WidgetTester tester,{bool staff=false}) async {
@@ -36,6 +37,8 @@ void main() {
     expect(find.text('Monthly salary'),findsWidgets);
     expect(find.text('Salary balance'),findsWidgets);
     expect(find.text('Review rules'),findsNothing);
+    await tester.ensureVisible(find.text('View salary').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('View salary').first);
     await tester.pumpAndSettle();
     expect(find.text('Add bonus / overtime'),findsOneWidget);
@@ -61,4 +64,43 @@ void main() {
     expect(balances.docs.single.data()['bonus'],0);
     expect(tester.takeException(),isNull);
   });
+  testWidgets('owner can choose Junior with grooming off and turn it on', (tester) async {
+    final (container,db)=await open(tester);
+    await tester.ensureVisible(find.text('Set daily pay grade').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set daily pay grade').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Junior').last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile,'Allow grooming bills')).value,false);
+    await tester.ensureVisible(find.text('Save daily pay'));
+    await tester.tap(find.text('Save daily pay'));
+    await tester.pumpAndSettle();
+    final saved=await db.collection('studios/s/paySetups').get();
+    expect(saved.docs.single.data()['grade'],'junior');
+    expect(saved.docs.single.data()['groomingEnabled'],false);
+    final person=saved.docs.single.id;
+    await container.read(dailyPayRepositoryProvider)!.saveSetup(person,'junior',true);
+    expect((await db.doc('studios/s/paySetups/$person').get()).data()!['groomingEnabled'],true);
+    final b=(await db.doc('studios/s/salaryBalances/${person}_${payPeriod()}').get()).data()!;
+    expect(b['mode'],'DAILY');expect(b['base'],0);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('staff sees the grooming entry only when the owner enables it', (tester) async {
+    final (container,db)=await open(tester,staff:true);
+    final employee=container.read(monthlyPayRepositoryProvider)!.employeeId;
+    final setup=db.doc('studios/s/paySetups/$employee');
+    await setup.set({'employeeId':employee,'grade':'junior','groomingEnabled':false,'fromDay':payDay()});
+    await tester.pumpWidget(UncontrolledProviderScope(container:container,child:const MaterialApp(home:Scaffold(body:HomeScreen()))));
+    await tester.pumpAndSettle();
+    expect(find.text('Grooming bill'),findsNothing);
+    await setup.update({'groomingEnabled':true});
+    await tester.pumpAndSettle();
+    expect(find.text('Grooming bill'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
 }

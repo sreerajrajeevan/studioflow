@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:studioflow/data/monthly_pay.dart';
+import 'package:studioflow/data/daily_pay.dart';
+import 'package:studioflow/core/daily_pay_engine.dart';
 import 'package:studioflow/branding/advance_policy.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -38,6 +40,9 @@ void main() {
     ('09_salary_requests', '/advances', false),
     ('10_my_salary', '/my-pay', false),
     ('11_salary_activity', '/salary/activity', false),
+    ('12_grooming', '/grooming', false),
+    ('13_pay_settings', '/salary', false),
+    ('14_pay_detail', '/salary', false),
   ]) {
     testWidgets('phone preview ${entry.$1}', (tester) async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
@@ -48,9 +53,25 @@ void main() {
       for(final person in people){await cloud.doc('studios/demo/employees/${person.id}').set({'name':person.name,'active':true,'salaryType':'MONTHLY','salaryMinor':person.monthlySalaryPaise});}
       final owner=MonthlyPayRepository(db:cloud,studioId:'demo',uid:'demo',owner:true,employeeId:'');
       final staff=MonthlyPayRepository(db:cloud,studioId:'demo',uid:'team',owner:false,employeeId:people.first.id);
+      final daily=DailyPayRepository(cloud,'demo');
+      final fields=payDateFields(DateTime.now());
+      for(var i=0;i<people.length;i++){
+        final e=people[i],grade=DailyPayProfile.profiles[i%3];
+        await daily.saveSetup(e.id,grade.id,defaultGroomingEnabled(grade));
+        final attendance='att_${fields['payDate']}_${e.id}';
+        await cloud.doc('studios/demo/records/$attendance').set({'kind':'attendance','employeeId':e.id,'status':'PRESENT',...fields});
+        await daily.reconcile(attendance);
+        final bill='bill_demo_${e.id}';
+        await cloud.doc('studios/demo/records/$bill').set({'kind':'bills','id':'demo_${e.id}','employeeId':e.id,'status':'FINALIZED','subtotalMinor':800000,'discountMinor':0,...fields});
+        await daily.reconcile(bill);
+      }
+      final quote=groomingEarnings(DailyPayProfile.superSenior,const GroomingRates(),packagePrice:350000,kmHundredths:125,halfHours:2);
+      await cloud.doc('studios/demo/records/bill_demo_groom').set({'kind':'bills','id':'demo_groom','employeeId':people.first.id,'status':'FINALIZED',
+        'subtotalMinor':350000,'discountMinor':0,'grooming':quote.toJson(),...fields});
+      await daily.reconcile('bill_demo_groom');
       await owner.record(employeeId:people.first.id,period:payPeriod(),type:'bonus',amount:100000,reason:'Extra evening shifts');
-      await owner.record(employeeId:people.first.id,period:payPeriod(),type:'advance',amount:150000,reason:'Cash advance paid');
-      await owner.record(employeeId:people.first.id,period:payPeriod(),type:'payment',amount:500000,reason:'First salary payment');
+      await owner.record(employeeId:people.first.id,period:payPeriod(),type:'advance',amount:50000,reason:'Cash advance paid');
+      await owner.record(employeeId:people.first.id,period:payPeriod(),type:'payment',amount:100000,reason:'First salary payment');
       await staff.record(employeeId:people.first.id,period:payPeriod(),type:'overtime',amount:50000,reason:'Stayed two hours after closing');
       await staff.record(employeeId:people.first.id,period:payPeriod(),type:'advance',amount:20000,reason:'Personal expense');
       final isStaff=entry.$1=='10_my_salary';
@@ -70,6 +91,26 @@ void main() {
       await tester.pumpAndSettle();
       container.read(routerProvider).go(entry.$2);
       await tester.pumpAndSettle();
+      if(entry.$1=='12_grooming'){
+        await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(people.first.name).last);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.widgetWithText(TextField,'Customer name'),'Anjali');
+        await tester.enterText(find.widgetWithText(TextField,'Customer phone'),'9876543210');
+        await tester.enterText(find.widgetWithText(TextField,'Travel · total kilometres'),'12');
+        await tester.pumpAndSettle();
+      }
+      if(entry.$1=='13_pay_settings'){
+        await tester.ensureVisible(find.text('Super Senior · Pay settings').first);
+        await tester.tap(find.text('Super Senior · Pay settings').first);
+        await tester.pumpAndSettle();
+      }
+      if(entry.$1=='14_pay_detail'){
+        await tester.ensureVisible(find.text('View salary').first);
+        await tester.tap(find.text('View salary').first);
+        await tester.pumpAndSettle();
+      }
       if (entry.$1 == '07_more') {
         await tester.tap(find.byIcon(Icons.more_horiz));
         await tester.pumpAndSettle();

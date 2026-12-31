@@ -72,7 +72,7 @@ service cloud.firestore {
       function salaryPolicy() { return get(/databases/$(database)/documents/studios/$(s)).data.profile.advancePolicy; }
       function salaryZero(e,p) {
         let emp = get(employee(s,e)).data;
-        return {'employeeId':e,'period':p,'base':emp.salaryType == 'MONTHLY' ? emp.salaryMinor : 0,
+        return {'employeeId':e,'period':p,'base':!exists(setupPath(e)) && emp.salaryType == 'MONTHLY' ? emp.salaryMinor : 0,
           'bonus':0,'deductions':0,'advances':0,'paid':0,'pending':0,'day':0,'today':0,'revision':0};
       }
       function salaryBefore(e,p) {
@@ -80,10 +80,9 @@ service cloud.firestore {
         return exists(path) ? get(path).data : salaryZero(e,p);
       }
       function salaryRemaining(b) { return b.base + b.bonus - b.deductions - b.advances - b.paid; }
-      function salaryRoom(b,amount) {
-        let policy = salaryPolicy();
+      function salaryRoom(b,amount,policy) {
         let today = b.day == salaryDay() ? b.today : 0;
-        return b.base > 0 && amount <= salaryRemaining(b) - b.pending
+        return (!exists(setupPath(b.employeeId))||b.get('mode','')=='DAILY') && b.base > 0 && amount <= salaryRemaining(b) - b.pending
           && amount * 100 <= (b.base + b.bonus - b.deductions) * policy.limitPercent - (b.advances + b.pending) * 100
           && (policy.dailyLimitMinor == 0 || amount + today <= policy.dailyLimitMinor);
       }
@@ -94,18 +93,20 @@ service cloud.firestore {
           && d.amount is int && d.amount > 0 && d.amount <= 1000000000
           && d.reason is string && d.reason.size() > 0 && d.reason.size() <= 1000
           && d.method in ['cash','upi','other'] && d.updated == request.time
-          && d.type in ['base','bonus','deduction','payment','advance','overtime'];
+          && d.type in ['base','bonus','deduction','payment','advance','overtime']
+          && (d.type!='base'||(!exists(setupPath(d.employeeId))&&salaryBefore(d.employeeId,d.period).get('mode','')!='DAILY'));
       }
       function salaryEntryNew(d) {
         let before = salaryBefore(d.employeeId,d.period);
+        let policy = salaryPolicy();
         return salaryEntryShape(d) && d.employeeName == get(employee(s,d.employeeId)).data.name && d.sourceUid == me() && d.created == request.time
           && d.day == salaryDay() && !d.keys().hasAny(['decidedBy','decidedDay'])
           && ((owner(s) && d.source == 'OWNER' && d.status == 'APPROVED' && d.automatic == false
               && (!(d.type in ['advance','payment']) || d.amount <= salaryRemaining(before)))
-            || (mine(s,d.employeeId) && get(employee(s,d.employeeId)).data.active == true && d.source == 'STAFF' && d.period == salaryPeriod()
+            || (get(employee(s,d.employeeId)).data.active == true && d.source == 'STAFF' && d.period == salaryPeriod()
               && ((d.type == 'overtime' && d.status == 'PENDING' && d.automatic == false)
-                || (d.type == 'advance' && salaryPolicy().staffCanRequest == true && salaryRoom(before,d.amount)
-                  && ((salaryPolicy().approval == 'automatic' && d.status == 'APPROVED' && d.automatic == true)
+                || (d.type == 'advance' && policy.staffCanRequest == true && salaryRoom(before,d.amount,policy)
+                  && ((policy.approval == 'automatic' && d.status == 'APPROVED' && d.automatic == true)
                     || (salaryPolicy().approval == 'ownerApproves' && d.status == 'PENDING' && d.automatic == false))))));
       }
       function salaryDecision(d,old) {
@@ -116,9 +117,11 @@ service cloud.firestore {
           && (d.type != 'advance' || d.status != 'APPROVED' || d.amount <= salaryRemaining(salaryBefore(d.employeeId,d.period)));
       }
       function salaryBalanced(d,id) {
-        let after = getAfter(salaryBalancePath(d.employeeId,d.period)).data;
+        let path=salaryBalancePath(d.employeeId,d.period);
+        let after = getAfter(path).data;
+        let revision=exists(path)?get(path).data.revision:0;
         return after.lastEvent == id && after.updated == request.time
-          && after.revision == salaryBefore(d.employeeId,d.period).revision + 1;
+          && after.revision == revision + 1;
       }
       function salaryDelta(d) {
         let eventPath = salaryEventPath(d.lastEvent);
@@ -132,7 +135,8 @@ service cloud.firestore {
         let today = before.day == day ? before.today : 0;
         let todayDelta = e.type != 'advance' ? 0 : (!hadEvent || (approved && oldEvent.day != day)) ? e.amount
           : (wasPending && !approved && oldEvent.day == day) ? -e.amount : 0;
-        return d.keys().hasOnly(['employeeId','period','base','bonus','deductions','advances','paid','pending','day','today','revision','lastEvent','updated'])
+        return d.keys().hasOnly(['employeeId','period','base','bonus','deductions','advances','paid','pending','day','today','revision','lastEvent','updated','mode','previousBase','lastDay','wage','incentive','grooming','travel','extraTime'])
+          && d.diff(before).affectedKeys().hasOnly(['base','bonus','deductions','advances','paid','pending','day','today','revision','lastEvent','updated'])
           && e.employeeId == d.employeeId && e.period == d.period && e.updated == request.time
           && (!hadEvent || (wasPending && e.status in ['APPROVED','DECLINED']))
           && d.updated == request.time && d.revision == before.revision + 1
@@ -144,6 +148,157 @@ service cloud.firestore {
           && d.pending == before.pending + (e.type == 'advance' ? (e.status == 'PENDING' ? e.amount : wasPending ? -e.amount : 0) : 0)
           && d.day == day && d.today == today + todayDelta;
       }
+      // Every daily/monthly credit is proved by one immutable bill contribution
+      // or an attendance record. Client replays cannot credit a bill twice.
+      function setupPath(e) { return /databases/$(database)/documents/studios/$(s)/paySetups/$(e); }
+      function payDayPath(id) { return /databases/$(database)/documents/studios/$(s)/payDays/$(id); }
+      function contributionPath(id) { return /databases/$(database)/documents/studios/$(s)/payContributions/$(id); }
+      function recordPath(id) { return /databases/$(database)/documents/studios/$(s)/records/$(id); }
+      function gradeOK(g) { return g in ['super_senior','senior','junior']; }
+      function rounded(n,d) { return int((n * 2 + d) / (d * 2)); }
+      function payWage(g,sales) {
+        return g == 'junior' ? 95000 : g == 'senior' ? (sales >= 800000 ? 130000 : sales >= 700000 ? 120000 : 105000)
+          : sales >= 1110000 ? 175000 : sales >= 1000000 ? 165000 : sales >= 900000 ? 155000
+          : sales >= 800000 ? 145000 : sales >= 700000 ? 130000 : 105000;
+      }
+      function payDateOK(d) {
+        let t = d.payAt + duration.value(330,'m');
+        return d.payAt is timestamp && d.payAt <= request.time + duration.value(5,'m')
+          && d.payDay == int((d.payAt.toMillis() + 19800000) / 86400000)
+          && d.payPeriod == t.year()*100+t.month()
+          && d.payDate == string(t.year())+'-'+(t.month()<10?'0':'')+string(t.month())+'-'+(t.day()<10?'0':'')+string(t.day());
+      }
+      function groomingRate(key,fallback) {
+        let path=/databases/$(database)/documents/studios/$(s)/paySettings/grooming;
+        return exists(path)?get(path).data[key]:fallback;
+      }
+      function groomingBill(d) {
+        let g=d.get('grooming',null);
+        return g==null || (get(setupPath(d.employeeId)).data.groomingEnabled==true
+          && g.keys().hasOnly(['packagePrice','fee','kmHundredths','halfHours','perKm','perHalfHour','travel','extraTime','employeeTotal'])
+          && g.packagePrice in [350000,600000,1000000,1500000]
+          && g.fee == (g.packagePrice==350000?50000:g.packagePrice==600000?100000:g.packagePrice==1000000?150000:200000)
+          && g.kmHundredths is int && g.kmHundredths>=0 && g.kmHundredths<=10000000
+          && g.halfHours is int && g.halfHours>=0 && g.halfHours<=10000
+          && g.perKm==groomingRate('perKm',250) && g.perHalfHour==groomingRate('perHalfHour',5000)
+          && g.travel==rounded(g.kmHundredths*g.perKm,100) && g.extraTime==g.halfHours*g.perHalfHour
+          && g.employeeTotal==g.fee+g.travel+g.extraTime
+          && d.subtotalMinor==g.packagePrice && d.discountMinor==0 && d.taxMinor==0 && d.totalMinor==g.packagePrice);
+      }
+      function payZero(e,p) {
+        return {'employeeId':e,'period':p,'base':0,'bonus':0,'deductions':0,'advances':0,'paid':0,'pending':0,'day':0,'today':0,'revision':0};
+      }
+      function emptyDay() { return {'sales':0,'wage':0,'incentive':0,'grooming':0,'travel':0,'extraTime':0,'total':0,'revision':0}; }
+      function beforeDay(id) { return exists(payDayPath(id))?get(payDayPath(id)).data:emptyDay(); }
+      function contributionAmount(c,key) { return c.active?c[key]:0; }
+      function billSourceDelta(id,key) {
+        let path=contributionPath(id);
+        let after=getAfter(path).data;
+        return contributionAmount(after,key)-(exists(path)?contributionAmount(get(path).data,key):0);
+      }
+      function paySourceDelta(d,key) { return d.operation=='attendance'?0:billSourceDelta(d.lastSource,key); }
+      function attendanceUnits(e,date) {
+        let path=recordPath('att_'+date+'_'+e);
+        let status=exists(path)?get(path).data.status:'';
+        return status=='PRESENT'?10000:status in ['HALF_DAY','HALFDAY']?5000:0;
+      }
+      function daySourceOK(d,id) {
+        let source=get(recordPath(d.lastSource)).data;
+        return source.employeeId==d.employeeId && source.payDate==d.date && source.payDay==d.day && source.payPeriod==d.period
+          && ((d.operation=='attendance' && d.lastSource=='att_'+d.date+'_'+d.employeeId && source.kind=='attendance')
+            || (d.operation=='bill' && source.kind=='bills' && getAfter(contributionPath(d.lastSource)).data.updated==request.time
+              && getAfter(contributionPath(d.lastSource)).data.dayId==id));
+      }
+      function dailyShape(d) {
+        let w=payWage(d.grade,d.sales);
+        return d.keys().hasOnly(['employeeId','period','date','day','grade','units','sales','wage','incentive','grooming','travel','extraTime','total','revision','lastSource','operation','updated'])
+          && gradeOK(d.grade) && d.sales is int && d.sales>=0 && d.sales<=1000000000000
+          && d.units==attendanceUnits(d.employeeId,d.date)
+          && d.wage==rounded(w*d.units,10000)
+          && d.incentive==(d.units==0||d.sales<400000?0:rounded((d.sales-w)*1000,10000))
+          && d.total==d.wage+d.incentive+d.grooming+d.travel+d.extraTime
+          && d.grooming>=0 && d.travel>=0 && d.extraTime>=0 && d.updated==request.time;
+      }
+      function dayDelta(d,id) {
+        let old=beforeDay(id);
+        let setup=get(setupPath(d.employeeId)).data;
+        let balance=getAfter(salaryBalancePath(d.employeeId,d.period)).data;
+        return id==d.employeeId+'_'+d.date && d.day>=setup.fromDay && dailyShape(d) && daySourceOK(d,id)
+          && d.grade==(exists(payDayPath(id))?old.grade:setup.grade) && d.revision==old.revision+1
+          && d.sales==old.sales+paySourceDelta(d,'sales')
+          && d.grooming==old.grooming+paySourceDelta(d,'grooming')
+          && d.travel==old.travel+paySourceDelta(d,'travel')
+          && d.extraTime==old.extraTime+paySourceDelta(d,'extraTime')
+          && balance.updated==request.time && balance.lastDay==id && balance.mode=='DAILY';
+      }
+      function dailyActivation(d) {
+        let path=salaryBalancePath(d.employeeId,d.period);
+        let before=exists(path)?get(path).data:payZero(d.employeeId,d.period);
+        return owner(s) && exists(setupPath(d.employeeId)) && before.get('mode','')!='DAILY'
+          && d.keys().hasOnly(['employeeId','period','base','bonus','deductions','advances','paid','pending','day','today','revision','lastEvent','updated','mode','previousBase','wage','incentive','grooming','travel','extraTime'])
+          && d.mode=='DAILY' && d.base==0 && d.wage==0 && d.incentive==0 && d.grooming==0 && d.travel==0 && d.extraTime==0
+          && d.previousBase==before.base && d.bonus==before.bonus && d.deductions==before.deductions
+          && d.advances==before.advances && d.paid==before.paid && d.pending==before.pending && d.day==before.day && d.today==before.today
+          && d.get('lastEvent','')==before.get('lastEvent','') && d.revision==before.revision+1 && d.updated==request.time;
+      }
+      function dailyMonthDelta(d) {
+        let path=payDayPath(d.lastDay);
+        let day=getAfter(path).data;
+        let old=beforeDay(d.lastDay);
+        let before=exists(salaryBalancePath(d.employeeId,d.period))?get(salaryBalancePath(d.employeeId,d.period)).data:payZero(d.employeeId,d.period);
+        let daily=before.get('mode','')=='DAILY';
+        return day.employeeId==d.employeeId && day.period==d.period && day.updated==request.time && day.revision==old.revision+1
+          && d.keys().hasOnly(['employeeId','period','base','bonus','deductions','advances','paid','pending','day','today','revision','lastEvent','lastDay','updated','mode','previousBase','wage','incentive','grooming','travel','extraTime'])
+          && d.base==(daily?before.base:0)+day.total-old.total
+          && d.wage==(daily?before.get('wage',0):0)+day.wage-old.wage
+          && d.incentive==(daily?before.get('incentive',0):0)+day.incentive-old.incentive
+          && d.grooming==(daily?before.get('grooming',0):0)+day.grooming-old.grooming
+          && d.travel==(daily?before.get('travel',0):0)+day.travel-old.travel
+          && d.extraTime==(daily?before.get('extraTime',0):0)+day.extraTime-old.extraTime
+          && d.previousBase==before.get('previousBase',daily?0:before.base)
+          && d.bonus==before.bonus && d.deductions==before.deductions && d.advances==before.advances
+          && d.paid==before.paid && d.pending==before.pending && d.day==before.day && d.today==before.today
+          && d.get('lastEvent','')==before.get('lastEvent','') && d.mode=='DAILY'
+          && d.revision==before.revision+1 && d.updated==request.time;
+      }
+      function contributionValid(d,id) {
+        let b=get(recordPath(id)).data;
+        let g=b.get('grooming',null);
+        let day=getAfter(payDayPath(d.dayId)).data;
+        return d.keys().hasOnly(['employeeId','period','date','day','dayId','source','active','sales','grooming','travel','extraTime','updated'])
+          && id=='bill_'+b.id && d.source==id && b.kind=='bills' && d.employeeId==b.employeeId
+          && d.period==b.payPeriod && d.date==b.payDate && d.day==b.payDay && d.dayId==d.employeeId+'_'+d.date
+          && d.active==(b.status=='FINALIZED') && d.sales==(g==null?b.subtotalMinor-b.discountMinor:0)
+          && d.grooming==(g==null?0:g.fee) && d.travel==(g==null?0:g.travel) && d.extraTime==(g==null?0:g.extraTime)
+          && d.updated==request.time && day.updated==request.time && day.lastSource==id && day.operation=='bill';
+      }
+      match /paySetups/{e} {
+        allow get: if mine(s,e);
+        allow list: if owner(s);
+        allow create,update: if owner(s) && request.resource.data.keys().hasOnly(['employeeId','grade','groomingEnabled','fromDay','updated'])
+          && request.resource.data.employeeId==e && gradeOK(request.resource.data.grade)
+          && request.resource.data.groomingEnabled is bool && request.resource.data.updated==request.time
+          && request.resource.data.fromDay==(resource==null?salaryDay():resource.data.fromDay);
+      }
+      match /paySettings/grooming {
+        allow get: if member();
+        allow create,update: if owner(s) && request.resource.data.keys().hasOnly(['perKm','perHalfHour','updated'])
+          && request.resource.data.perKm is int && request.resource.data.perKm>=0 && request.resource.data.perKm<=100000
+          && request.resource.data.perHalfHour is int && request.resource.data.perHalfHour>=0 && request.resource.data.perHalfHour<=10000000
+          && request.resource.data.updated==request.time;
+      }
+      match /payDays/{id} {
+        allow get: if owner(s)||(staff(s)&&(resource==null||mine(s,resource.data.employeeId)));
+        allow list: if mine(s,resource.data.employeeId);
+        allow create,update: if mine(s,request.resource.data.employeeId) && dayDelta(request.resource.data,id);
+      }
+      match /payContributions/{id} {
+        allow get: if owner(s)||(staff(s)&&(resource==null||mine(s,resource.data.employeeId)));
+        allow create: if mine(s,request.resource.data.employeeId) && contributionValid(request.resource.data,id);
+        allow update: if mine(s,resource.data.employeeId) && resource.data.active==true && request.resource.data.active==false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','updated']) && contributionValid(request.resource.data,id);
+      }
+
       match /salaryEvents/{id} {
         allow get: if owner(s) || (staff(s) && (resource == null || mine(s,resource.data.employeeId)));
         allow list: if mine(s,resource.data.employeeId);
@@ -156,7 +311,9 @@ service cloud.firestore {
         allow list: if mine(s,resource.data.employeeId);
         allow create, update: if mine(s,request.resource.data.employeeId)
           && id == request.resource.data.employeeId + '_' + string(request.resource.data.period)
-          && salaryDelta(request.resource.data);
+          && (('lastEvent' in request.resource.data && salaryDelta(request.resource.data))
+            || ('lastDay' in request.resource.data && dailyMonthDelta(request.resource.data))
+            || dailyActivation(request.resource.data));
       }
       match /pushDevices/{id} {
         allow read, delete: if owner(s);
@@ -208,7 +365,7 @@ service cloud.firestore {
           return d.kind == 'attendance' && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
             && id == 'att_' + d.date + '_' + d.employeeId
             && d.status in ['PRESENT','ABSENT','HALF_DAY','LEAVE','HALFDAY']
-            && d.markedBy is string;
+            && d.markedBy is string && (!('payAt' in d)|| (payDateOK(d)&&d.payDate==d.date));
         }
         function advance(d) {
           return d.kind == 'advances' && id == 'adv_' + d.id && d.amountMinor is int
@@ -229,7 +386,8 @@ service cloud.firestore {
             && d.subtotalMinor is int && d.discountMinor is int && d.taxMinor is int
             && d.subtotalMinor >= 0 && d.subtotalMinor <= 1000000000
             && d.discountMinor >= 0 && d.discountMinor <= d.subtotalMinor
-            && d.taxMinor >= 0 && d.totalMinor == d.subtotalMinor - d.discountMinor + d.taxMinor;
+            && d.taxMinor >= 0 && d.totalMinor == d.subtotalMinor - d.discountMinor + d.taxMinor
+            && (!('payAt' in d)||payDateOK(d)) && groomingBill(d);
         }
         function change(d,old) {
           let keys = d.diff(old).affectedKeys();

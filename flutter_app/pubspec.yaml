@@ -1,7 +1,7 @@
 name: studioflow
 description: StudioFlow — white-label salon & grooming studio management platform (POS billing, attendance, salary). Demo build for D POISE Groom Studio.
 publish_to: 'none'
-version: 1.6.0+9
+version: 1.7.0+10
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
