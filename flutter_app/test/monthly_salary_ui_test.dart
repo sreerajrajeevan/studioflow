@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:studioflow/app/state.dart';
 import 'package:studioflow/data/database.dart';
 import 'package:studioflow/data/monthly_pay.dart';
-import 'package:studioflow/data/daily_pay.dart';
 import 'package:studioflow/data/providers.dart';
 import 'package:studioflow/data/repositories_impl.dart';
 import 'package:studioflow/features/payroll/monthly_salary_screen.dart';
