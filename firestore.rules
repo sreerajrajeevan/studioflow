@@ -156,7 +156,7 @@ service cloud.firestore {
       function contributionPath(id) { return /databases/$(database)/documents/studios/$(s)/payContributions/$(id); }
       function recordPath(id) { return /databases/$(database)/documents/studios/$(s)/records/$(id); }
       function gradeOK(g) { return g in ['super_senior','senior','junior']; }
-      function rounded(n,d) { return int((n*2+d)/(d*2)); }
+      function rounded(n,d) { return int((n * 2 + d) / (d * 2)); }
       function payWage(g,sales) {
         return g == 'junior' ? 95000 : g == 'senior' ? (sales >= 800000 ? 130000 : sales >= 700000 ? 120000 : 105000)
           : sales >= 1110000 ? 175000 : sales >= 1000000 ? 165000 : sales >= 900000 ? 155000
@@ -165,7 +165,7 @@ service cloud.firestore {
       function payDateOK(d) {
         let t = d.payAt + duration.value(330,'m');
         return d.payAt is timestamp && d.payAt <= request.time + duration.value(5,'m')
-          && d.payDay == int((d.payAt.toMillis()+19800000)/86400000)
+          && d.payDay == int((d.payAt.toMillis() + 19800000) / 86400000)
           && d.payPeriod == t.year()*100+t.month()
           && d.payDate == string(t.year())+'-'+(t.month()<10?'0':'')+string(t.month())+'-'+(t.day()<10?'0':'')+string(t.day());
       }

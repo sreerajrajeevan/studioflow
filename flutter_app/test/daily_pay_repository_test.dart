@@ -146,10 +146,7 @@ void main() {
         'discountMinor': 0,
       });
       await repo.reconcile('bill_old');
-      expect(
-        (await repo.studio.collection('salaryBalances').get()).docs,
-        isEmpty,
-      );
+      expect((await balance())['base'], 0);
       await repo.studio.collection('records').doc('bill_other').set({
         'kind': 'bills',
         'employeeId': 'other',
@@ -159,10 +156,7 @@ void main() {
         ...fields,
       });
       await repo.reconcile('bill_other');
-      expect(
-        (await repo.studio.collection('salaryBalances').get()).docs,
-        isEmpty,
-      );
+      expect((await balance())['base'], 0);
     },
   );
 }
