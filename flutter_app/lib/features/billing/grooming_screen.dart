@@ -200,7 +200,7 @@ class _GroomingScreenState extends ConsumerState<GroomingScreen> {
                 DropdownMenuItem(
                   value: i,
                   child: Text(
-                    i == 0 ? 'None' : '${i ~/ 2} hr${i.isOdd ? ' 30 min' : ''}',
+                    i == 0 ? 'None' : i==1?'30 min':'${i ~/ 2} hr${i.isOdd ? ' 30 min' : ''}',
                   ),
                 ),
             ],

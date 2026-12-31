@@ -138,7 +138,8 @@ class HomeScreen extends ConsumerWidget {
             ],
           ),
         ),
-        if (ref.watch(monthlyPayRepositoryProvider) != null)
+        if (ref.watch(monthlyPayRepositoryProvider) != null &&
+            (owner || ref.watch(paySetupsProvider).valueOrNull?[ref.watch(monthlyPayRepositoryProvider)!.employeeId]?['groomingEnabled']==true))
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: OutlinedButton.icon(

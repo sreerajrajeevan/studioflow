@@ -308,7 +308,7 @@ class MonthlyPayRepository {
                       : 0,
                 )
               : MonthlyBalance.fromJson(saved);
-          if (!owner && old.base <= 0)
+          if (!owner && type=='advance' && old.base <= 0)
             throw StateError(
               'No earnings are available yet. Check your attendance and salary grade with the owner.',
             );

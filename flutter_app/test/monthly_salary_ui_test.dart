@@ -9,6 +9,7 @@ import 'package:studioflow/data/monthly_pay.dart';
 import 'package:studioflow/data/providers.dart';
 import 'package:studioflow/data/repositories_impl.dart';
 import 'package:studioflow/features/payroll/monthly_salary_screen.dart';
+import 'package:studioflow/features/home/home_screen.dart';
 
 void main() {
   Future<(ProviderContainer,FakeFirebaseFirestore)> open(WidgetTester tester,{bool staff=false}) async {
@@ -85,6 +86,20 @@ void main() {
     expect((await db.doc('studios/s/paySetups/$person').get()).data()!['groomingEnabled'],true);
     final b=(await db.doc('studios/s/salaryBalances/${person}_${payPeriod()}').get()).data()!;
     expect(b['mode'],'DAILY');expect(b['base'],0);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('staff sees the grooming entry only when the owner enables it', (tester) async {
+    final (container,db)=await open(tester,staff:true);
+    final employee=container.read(monthlyPayRepositoryProvider)!.employeeId;
+    final setup=db.doc('studios/s/paySetups/$employee');
+    await setup.set({'employeeId':employee,'grade':'junior','groomingEnabled':false,'fromDay':payDay()});
+    await tester.pumpWidget(UncontrolledProviderScope(container:container,child:const MaterialApp(home:Scaffold(body:HomeScreen())))));
+    await tester.pumpAndSettle();
+    expect(find.text('Grooming bill'),findsNothing);
+    await setup.update({'groomingEnabled':true});
+    await tester.pumpAndSettle();
+    expect(find.text('Grooming bill'),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
 

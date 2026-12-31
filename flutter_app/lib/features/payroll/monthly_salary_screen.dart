@@ -281,7 +281,7 @@ class _MonthlySalaryScreenState extends ConsumerState<MonthlySalaryScreen> {
               ListTile(
                 title: const Text('Monthly advance limit'),
                 subtitle: const Text(
-                  'Percentage of salary plus approved bonuses, after deductions',
+                  'Percentage of earnings plus approved bonuses, after deductions',
                 ),
                 trailing: DropdownButton<int>(
                   value: policy.limitPercent,
@@ -581,14 +581,10 @@ class _MonthlySalaryScreenState extends ConsumerState<MonthlySalaryScreen> {
                         ),
                       ),
                     OutlinedButton(
-                      onPressed: b.base > 0
-                          ? () => _entry(
-                              e,
-                              'overtime',
+                      onPressed: () => _entry(e,'overtime',
                               title: 'Request overtime pay',
                               hint: 'Add the extra pay amount and explain the overtime worked. Salary increases only after owner approval.',
-                            )
-                          : null,
+                            ),
                       child: const Text('Request overtime pay'),
                     ),
                   ],
