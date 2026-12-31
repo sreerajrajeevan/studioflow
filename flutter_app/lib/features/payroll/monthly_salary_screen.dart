@@ -165,73 +165,6 @@ class _MonthlySalaryScreenState extends ConsumerState<MonthlySalaryScreen> {
             ),
           ],
         ),
-        if (!widget.staff) ...[
-          const GroomingRateSettings(),
-          if (widget.requests)
-            const Text(
-              'Approve requests only after reviewing them. Pending advances do not reduce salary until paid.',
-            ),
-          ExpansionTile(
-            title: const Text('Advance settings'),
-            subtitle: Text(
-              policy.approval == AdvanceApproval.automatic
-                  ? 'Auto approval · owner is notified'
-                  : 'Owner approves each advance',
-            ),
-            children: [
-              const SalaryPhoneNotifications(),
-              SwitchListTile(
-                title: const Text('Allow employee advance requests'),
-                value: policy.staffCanRequest,
-                onChanged: (v) =>
-                    _savePolicy(policy.copyWith(staffCanRequest: v)),
-              ),
-              SwitchListTile(
-                title: const Text('Auto approve advances'),
-                subtitle: const Text(
-                  'Employees record money taken within their limit. Every entry reduces salary and appears in your activity inbox.',
-                ),
-                value: policy.approval == AdvanceApproval.automatic,
-                onChanged: (v) => _savePolicy(
-                  policy.copyWith(
-                    approval: v
-                        ? AdvanceApproval.automatic
-                        : AdvanceApproval.ownerApproves,
-                  ),
-                ),
-              ),
-              ListTile(
-                title: const Text('Monthly advance limit'),
-                subtitle: const Text(
-                  'Percentage of salary plus approved bonuses, after deductions',
-                ),
-                trailing: DropdownButton<int>(
-                  value: policy.limitPercent,
-                  items: {25, 50, 75, 100, policy.limitPercent}
-                      .toList()
-                      .map(
-                        (n) => DropdownMenuItem(value: n, child: Text('$n%')),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null)
-                      _savePolicy(policy.copyWith(limitPercent: v));
-                  },
-                ),
-              ),
-              ListTile(
-                title: const Text('Daily advance limit'),
-                subtitle: Text(
-                  policy.dailyLimitPaise == 0
-                      ? 'No daily limit'
-                      : inr(policy.dailyLimitPaise),
-                ),
-                trailing: const Icon(Icons.edit_outlined),
-                onTap: () => _dailyLimit(policy),
-              ),
-            ],
-          ),
-        ],
         if (balances.hasError || entries.hasError)
           Card(
             child: Padding(
@@ -310,6 +243,73 @@ class _MonthlySalaryScreenState extends ConsumerState<MonthlySalaryScreen> {
                     policy,
                   ),
         ],
+        if (!widget.staff) ExpansionTile(title:const Text('Salary settings'),children:[
+          const GroomingRateSettings(),
+          if (widget.requests)
+            const Text(
+              'Approve requests only after reviewing them. Pending advances do not reduce salary until paid.',
+            ),
+          ExpansionTile(
+            title: const Text('Advance settings'),
+            subtitle: Text(
+              policy.approval == AdvanceApproval.automatic
+                  ? 'Auto approval · owner is notified'
+                  : 'Owner approves each advance',
+            ),
+            children: [
+              const SalaryPhoneNotifications(),
+              SwitchListTile(
+                title: const Text('Allow employee advance requests'),
+                value: policy.staffCanRequest,
+                onChanged: (v) =>
+                    _savePolicy(policy.copyWith(staffCanRequest: v)),
+              ),
+              SwitchListTile(
+                title: const Text('Auto approve advances'),
+                subtitle: const Text(
+                  'Employees record money taken within their limit. Every entry reduces salary and appears in your activity inbox.',
+                ),
+                value: policy.approval == AdvanceApproval.automatic,
+                onChanged: (v) => _savePolicy(
+                  policy.copyWith(
+                    approval: v
+                        ? AdvanceApproval.automatic
+                        : AdvanceApproval.ownerApproves,
+                  ),
+                ),
+              ),
+              ListTile(
+                title: const Text('Monthly advance limit'),
+                subtitle: const Text(
+                  'Percentage of salary plus approved bonuses, after deductions',
+                ),
+                trailing: DropdownButton<int>(
+                  value: policy.limitPercent,
+                  items: {25, 50, 75, 100, policy.limitPercent}
+                      .toList()
+                      .map(
+                        (n) => DropdownMenuItem(value: n, child: Text('$n%')),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null)
+                      _savePolicy(policy.copyWith(limitPercent: v));
+                  },
+                ),
+              ),
+              ListTile(
+                title: const Text('Daily advance limit'),
+                subtitle: Text(
+                  policy.dailyLimitPaise == 0
+                      ? 'No daily limit'
+                      : inr(policy.dailyLimitPaise),
+                ),
+                trailing: const Icon(Icons.edit_outlined),
+                onTap: () => _dailyLimit(policy),
+              ),
+            ],
+          ),
+        ]),
         if (widget.staff)
           TextButton.icon(
             onPressed: _signOut,

@@ -1,7 +1,7 @@
 name: Phone UI previews
 on:
   push:
-    branches: ['codex/phone-ui-redesign']
+    branches: ['codex/phone-ui-redesign', 'codex/daily-pay-grooming']
     paths:
       - 'flutter_app/lib/**'
       - 'flutter_app/tool/phone_preview_test.dart'
