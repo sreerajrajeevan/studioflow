@@ -30,7 +30,8 @@ class _CustomerDetailsScreenState extends ConsumerState<CustomerDetailsScreen> {
   String? _nameError;
   String? _phoneError;
   bool _initialized = false;
-  bool _receipt = false;
+  // Ticked for a new customer. Staff untick it when the customer says no.
+  bool _receipt = true;
   String _offers = 'unchanged';
   bool _saving = false;
   bool _consentEdited = false;
@@ -50,7 +51,12 @@ class _CustomerDetailsScreenState extends ConsumerState<CustomerDetailsScreen> {
     final cart = ref.read(cartProvider);
     if (cart.draftId == null) return;
     final saved = await ref.read(whatsappConsentProvider).load(cart.draftId!);
-    if (!mounted || saved == null || _saving || _consentEdited) return;
+    if (!mounted || _saving || _consentEdited) return;
+    if (saved == null) {
+      // A number with no saved choice was unticked earlier on this bill.
+      if (cart.customerPhone.isNotEmpty) setState(() => _receipt = false);
+      return;
+    }
     final india = ref.read(brandingProvider).phoneFormat == PhoneFormat.india;
     if (saved['phone'] != whatsappPhone(cart.customerPhone, india: india))
       return;
@@ -94,7 +100,8 @@ class _CustomerDetailsScreenState extends ConsumerState<CustomerDetailsScreen> {
     });
     if (_nameError != null || _phoneError != null) return;
     final messaging = ref.read(whatsappEnabledProvider);
-    if (messaging && (_receipt || _offers != 'unchanged') &&
+    final receipt = messaging && _receipt && rawPhone.isNotEmpty;
+    if (messaging && (receipt || _offers != 'unchanged') &&
         whatsappPhone(rawPhone, india: india) == null) {
       setState(() => _phoneError =
           'Enter the WhatsApp number with its country code, such as +91.');
@@ -114,7 +121,7 @@ class _CustomerDetailsScreenState extends ConsumerState<CustomerDetailsScreen> {
             draftId: ref.read(cartProvider).draftId!,
             phone: normalized ?? '',
             india: india,
-            receipt: messaging && _receipt,
+            receipt: receipt,
             offers: messaging ? _offers : 'unchanged',
             actor: ref.read(actorProvider),
           );
@@ -255,9 +262,9 @@ class _CustomerDetailsScreenState extends ConsumerState<CustomerDetailsScreen> {
                                 }),
                         controlAffinity: ListTileControlAffinity.leading,
                         title:
-                            const Text('Customer wants this bill on WhatsApp'),
+                            const Text('Send this bill on WhatsApp'),
                         subtitle: Text(
-                            'Send the PDF bill and a thank-you from ${branding.businessName} after it syncs, when WhatsApp is connected.'),
+                            'Tell the customer, and untick this if they say no. ${branding.businessName} sends the bill and asks for feedback once the payment is confirmed.'),
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/phone_validation.dart';
 import '../../data/database.dart';
@@ -169,6 +170,7 @@ class WhatsappApi {
 final whatsappApiProvider = Provider<WhatsappApi>((ref) => WhatsappApi());
 
 String whatsappStateLabel(String state) => switch (state) {
+      'waiting' => 'Sends when the payment is confirmed',
       'queued' => 'Queued',
       'sending' => 'Sending · delivery not yet confirmed',
       'accepted' => 'Accepted by WhatsApp',
@@ -180,3 +182,15 @@ String whatsappStateLabel(String state) => switch (state) {
       'unknown' => 'Delivery unknown · check before sending again',
       _ => state,
     };
+
+String? whatsappRatingLabel(Object? rating) => switch (rating) {
+      'great' => 'Great',
+      'okay' => 'Okay',
+      'bad' => 'Not good',
+      _ => null,
+    };
+
+/// Opens a page in the owner's own browser, where they may already be signed
+/// in to Facebook. Meta does not allow its sign-in inside an app's web view.
+final whatsappLauncherProvider = Provider<Future<bool> Function(Uri)>(
+    (ref) => (uri) => launchUrl(uri, mode: LaunchMode.externalApplication));

@@ -12,24 +12,73 @@ import 'package:studioflow/data/cloud/sync_service.dart';
 import 'package:studioflow/data/database.dart';
 import 'package:studioflow/domain/models.dart';
 import 'package:studioflow/features/billing/cart.dart';
+import 'package:studioflow/features/billing/customer_details_screen.dart';
 import 'package:studioflow/features/whatsapp/receipt_status.dart';
 import 'package:studioflow/features/whatsapp/whatsapp_screen.dart';
 import 'package:studioflow/features/whatsapp/whatsapp_service.dart';
 
 class FakeWhatsappApi extends WhatsappApi {
   final List<String> actions = [];
+  final List<Map<String, dynamic>> sent = [];
+  bool connected = false;
   String state = 'delivered';
   @override
   Future<Map<String, dynamic>> call(String action,
       [Map<String, dynamic> fields = const {}]) async {
     actions.add(action);
+    sent.add({'action': action, ...fields});
     return switch (action) {
       'overview' => {
-          'connected': false,
-          'settings': {'enabled': false, 'autoReceipts': false},
+          'connected': connected,
+          'phone': connected ? '919000000001' : null,
+          'settings': {'enabled': connected, 'autoReceipts': connected},
+          'audience': connected ? 143 : 0,
+          'feedback': [
+            if (connected)
+              {
+                'rating': 'bad',
+                'comment': 'Waited too long',
+                'customerName': 'Anu',
+                'phone': '919000000002',
+                'invoiceNumber': 'INV-2027-000001'
+              }
+          ],
           'messages': [],
           'campaigns': []
         },
+      'startConnect' => {'url': 'https://example.com/whatsappConnect#ticket'},
+      'templates' => {
+          'templates': [
+            {
+              'name': 'studio_bill_feedback',
+              'language': 'en',
+              'category': 'UTILITY',
+              'text': 'Bill',
+              'variables': 5,
+              'header': 'DOCUMENT'
+            },
+            {
+              'name': 'studio_offer',
+              'language': 'en',
+              'category': 'MARKETING',
+              'text':
+                  'Hello from {{1}}! {{2}} We look forward to seeing you again soon.',
+              'variables': 2,
+              'header': null
+            },
+          ],
+          'standard': [
+            {'name': 'studio_bill_feedback', 'status': 'APPROVED', 'category': 'UTILITY'},
+            {'name': 'studio_offer', 'status': 'APPROVED', 'category': 'MARKETING'},
+          ]
+        },
+      'previewCampaign' => {
+          'id': 'c1',
+          'count': 143,
+          'excluded': 0,
+          'preview': 'Hello'
+        },
+      'sendCampaign' => {'id': 'c1', 'count': 143},
       'contacts' => {'contacts': [], 'next': null},
       'receiptStatus' => {
           'message': {'state': state}
@@ -182,7 +231,7 @@ void main() {
           whatsappApiProvider.overrideWithValue(api)],
         child: const MaterialApp(home: WhatsappScreen())));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Connect business number'));
+    await tester.tap(find.text('Enter Meta details instead'));
     await tester.pumpAndSettle();
     expect(find.text('Connect this studio’s WhatsApp'), findsOneWidget);
     final phone = tester.widget<TextField>(
@@ -192,6 +241,85 @@ void main() {
         find.widgetWithText(TextField, 'Business access token'));
     expect(token.obscureText, true);
     expect(find.text('9947319999'), findsNothing);
+  });
+
+  testWidgets('connecting opens Meta in the browser and refreshes on return',
+      (tester) async {
+    final api = FakeWhatsappApi();
+    final opened = <Uri>[];
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          whatsappEnabledProvider.overrideWithValue(true),
+          whatsappApiProvider.overrideWithValue(api),
+          whatsappLauncherProvider.overrideWithValue((uri) async {
+            opened.add(uri);
+            return true;
+          }),
+        ],
+        child: const MaterialApp(home: WhatsappScreen())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Connect WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(opened.single.fragment, 'ticket');
+    api.connected = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Business number connected'), findsOneWidget);
+  });
+
+  testWidgets('one button messages every agreeing customer after a confirmation',
+      (tester) async {
+    tester.view.physicalSize = const Size(412, 3200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = FakeWhatsappApi()..connected = true;
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          whatsappEnabledProvider.overrideWithValue(true),
+          whatsappApiProvider.overrideWithValue(api)
+        ],
+        child: const MaterialApp(home: WhatsappScreen())));
+    await tester.pumpAndSettle();
+    expect(find.text('Not good · Anu'), findsOneWidget);
+    expect(find.textContaining('Waited too long'), findsOneWidget);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Your message'), '20% off this weekend.');
+    await tester.tap(find.text('Send to all 143 customers'));
+    // The page shows a progress bar behind the dialog, so it never settles.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(api.actions, isNot(contains('sendCampaign')));
+    await tester.tap(find.text('Send 143 messages'));
+    await tester.pumpAndSettle();
+    final preview =
+        api.sent.firstWhere((c) => c['action'] == 'previewCampaign');
+    expect(preview['everyone'], true);
+    expect(preview.containsKey('phones'), false);
+    expect((preview['values'] as List).last, '20% off this weekend.');
+    expect(api.actions.where((a) => a == 'sendCampaign'), hasLength(1));
+  });
+
+  testWidgets('the bill message is ticked for a new customer and can be refused',
+      (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          whatsappEnabledProvider.overrideWithValue(true),
+          whatsappConsentProvider.overrideWithValue(WhatsappConsentStore(db)),
+        ],
+        child: const MaterialApp(
+            home: Scaffold(body: CustomerDetailsScreen()))));
+    await tester.pumpAndSettle();
+    final box = find.byKey(const ValueKey('whatsapp_receipt_consent'));
+    await tester.scrollUntilVisible(box, 200,
+        scrollable: find.byType(Scrollable).first);
+    expect(tester.widget<CheckboxListTile>(box).value, true);
+    await tester.ensureVisible(box);
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(box).value, false);
   });
 
   testWidgets('staff have no campaign controls and make no owner API request',
