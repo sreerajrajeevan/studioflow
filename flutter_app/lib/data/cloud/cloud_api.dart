@@ -45,6 +45,9 @@ class CloudApi {
       ..validateStatus = (_) => true;
   }
 
+  /// Whether this server keeps login times and leave requests.
+  bool get supportsLeave => false;
+
   final Dio _dio;
   final TokenStore _tokens;
   String? _accessToken;

@@ -211,6 +211,9 @@ class AppShell extends ConsumerWidget {
         ? (usingFirestore ? ref.watch(pendingSalaryRequestsProvider) : ref.watch(pendingAdvanceCountProvider).valueOrNull ?? 0)
         : 0;
 
+    final pendingLeave =
+        role == AppRole.owner ? ref.watch(pendingLeaveCountProvider) : 0;
+
     if (layout == LayoutClass.compact) {
       return Scaffold(
         body: ShellInsets(child: child),
@@ -218,6 +221,7 @@ class AppShell extends ConsumerWidget {
           visible: visible,
           location: location,
           moreAlert: pendingAdvances > 0,
+          attendanceAlert: pendingLeave > 0,
           onMore: () => _showMoreSheet(context, ref, visible),
         ),
       );
@@ -240,6 +244,7 @@ class AppShell extends ConsumerWidget {
               moreSelected: moreSelected,
               extended: extended,
               moreAlert: pendingAdvances > 0,
+          attendanceAlert: pendingLeave > 0,
               onMore: () => _showMoreSheet(context, ref, visible),
             ),
             Expanded(child: child),
@@ -443,7 +448,11 @@ class _SideNav extends StatelessWidget {
     required this.extended,
     required this.onMore,
     this.moreAlert = false,
+    this.attendanceAlert = false,
   });
+
+  /// Leave requests are waiting for the owner.
+  final bool attendanceAlert;
 
   final StudioBranding branding;
   final AppRole role;
@@ -534,6 +543,7 @@ class _SideNav extends StatelessWidget {
                     label: d.label,
                     selected: _matches(d, location),
                     extended: extended,
+                    alert: attendanceAlert && d.location == '/attendance',
                     onTap: () => context.go(d.location),
                   ),
                 _SideNavItem(
@@ -701,7 +711,11 @@ class _BottomBar extends StatelessWidget {
     required this.location,
     required this.onMore,
     this.moreAlert = false,
+    this.attendanceAlert = false,
   });
+
+  /// Leave requests are waiting for the owner.
+  final bool attendanceAlert;
 
   final List<NavDestinationDef> visible;
   final String location;
@@ -738,6 +752,8 @@ class _BottomBar extends StatelessWidget {
                 icon: i == selected ? primary[i].selectedIcon : primary[i].icon,
                 label: primary[i].label,
                 selected: i == selected,
+                alert:
+                    attendanceAlert && primary[i].location == '/attendance',
                 onTap: () => context.go(primary[i].location),
               ),
             _BarItem(
@@ -802,14 +818,17 @@ class _BarItem extends StatelessWidget {
                   child: PopOnChange(
                     value: selected,
                     peak: 1.18,
-                    child: Badge(
-                      isLabelVisible: alert,
-                      smallSize: 8,
-                      child: Icon(
-                        icon,
-                        size: 22,
-                        color:
-                            selected ? scheme.primary : scheme.onSurfaceVariant,
+                    child: Center(
+                      child: Badge(
+                        isLabelVisible: alert,
+                        smallSize: 8,
+                        child: Icon(
+                          icon,
+                          size: 22,
+                          color: selected
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),

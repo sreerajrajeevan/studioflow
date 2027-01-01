@@ -7,6 +7,7 @@ import '../core/studio_time.dart';
 import '../domain/models.dart';
 import '../domain/repositories.dart';
 import 'database.dart';
+import 'people_repository.dart' show leaveKeysOf;
 
 /// Drift-backed payroll (Task 5).
 ///
@@ -141,6 +142,11 @@ class DriftPayrollRepository implements PayrollRepository {
               t.dateKey.like('$periodKey-%')))
         .get();
     final byKey = {for (final r in records) r.dateKey: r.status};
+    for (final key in await leaveKeysOf(_db, employeeId, periodKey)) {
+      if (!const ['present', 'half_day'].contains(byKey[key])) {
+        byKey[key] = 'leave';
+      }
+    }
     final today = StudioTime.todayKey();
     var present = 0, half = 0, leave = 0, absent = 0;
     var unmarked = 0, weeklyOff = 0, holidays = 0;

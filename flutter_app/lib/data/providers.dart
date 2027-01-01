@@ -10,6 +10,7 @@ import '../core/studio_time.dart';
 import '../features/billing/cart.dart';
 import 'database.dart';
 import 'billing_repository.dart';
+import 'leave_repository.dart';
 import 'people_repository.dart';
 import 'advance_service.dart';
 import 'payroll_repository.dart';
@@ -265,6 +266,7 @@ final persistenceBootstrapProvider = Provider<void>((ref) {
   ref.listen(attendanceProvider, (_, __) => changed());
   ref.listen(billingHistoryProvider, (_, __) => changed());
   ref.listen(advancesRevisionProvider, (_, __) => changed());
+  ref.listen(leavesRevisionProvider, (_, __) => changed());
 });
 
 /// Everything the Services management screen needs: all categories and
@@ -446,6 +448,29 @@ final attendanceRepositoryProvider = Provider<AttendanceRepository>(
   (ref) => DriftAttendanceRepository(ref.watch(appDatabaseProvider)),
 );
 
+final leaveRepositoryProvider = Provider<LeaveRepository>(
+  (ref) => DriftLeaveRepository(ref.watch(appDatabaseProvider)),
+);
+
+/// Bumped after leave is requested, decided, cancelled or pulled from
+/// another device — screens reload and the change syncs.
+final leavesRevisionProvider = StateProvider<int>((ref) => 0);
+
+/// Leave days from the last two months on, by date.
+final leavesProvider = FutureProvider<List<LeaveDay>>((ref) {
+  ref.watch(leavesRevisionProvider);
+  return ref.watch(leaveRepositoryProvider).list(
+        fromKey: StudioTime.addDays(StudioTime.todayKey(), -62),
+      );
+});
+
+/// Leave and cancellation requests waiting for the owner.
+final pendingLeaveCountProvider = Provider<int>(
+  (ref) => (ref.watch(leavesProvider).valueOrNull ?? const <LeaveDay>[])
+      .where((l) => l.status.needsDecision)
+      .length,
+);
+
 final advanceRepositoryProvider = Provider<AdvanceRepository>(
   (ref) => DriftAdvanceRepository(ref.watch(appDatabaseProvider)),
 );
@@ -530,6 +555,12 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
   Future<void> setDate(String dateKey) async {
     state = AttendanceState(dateKey: dateKey);
     await load();
+  }
+
+  /// Marks someone present now, recording their login time.
+  Future<void> checkIn(String employeeId, {required String actor}) async {
+    await _repository.checkIn(employeeId: employeeId, actor: actor);
+    await setDate(StudioTime.todayKey());
   }
 
   Future<void> mark(

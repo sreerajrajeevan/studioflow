@@ -8,7 +8,7 @@ are NEVER deleted: deactivation preserves attendance, advances and
 invoice history, and finalized invoices keep the name snapshot taken
 at billing time.
 
-## Attendance
+## Attendance (superseded by [ATTENDANCE_LEAVE.md](ATTENDANCE_LEAVE.md))
 - Dates are STUDIO-LOCAL (Asia/Kolkata, fixed UTC+05:30 — India has
   no DST), stored as 'yyyy-MM-dd' keys via `core/studio_time.dart`.
   Device timezone never decides the business date.

@@ -1,3 +1,4 @@
+import '../core/leave_rules.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/payroll_engine.dart';
@@ -157,9 +158,20 @@ class AttendanceRecord {
     required this.markedBy,
     required this.markedAt,
     required this.updatedAt,
+    this.checkInAt,
+    this.receivedAt,
   });
 
   final String employeeId;
+
+  /// Login time by the phone's clock; null when the owner added the day.
+  final DateTime? checkInAt;
+
+  /// When the login reached the server; null until it has.
+  final DateTime? receivedAt;
+
+  bool get worked =>
+      status == AttendanceStatus.present || status == AttendanceStatus.halfDay;
 
   /// Studio-local date, 'yyyy-MM-dd' (Asia/Kolkata).
   final String dateKey;
@@ -167,6 +179,35 @@ class AttendanceRecord {
   final String markedBy;
   final DateTime markedAt;
   final DateTime updatedAt;
+}
+
+/// One person's leave for one date (see [LeaveStatus]).
+@immutable
+class LeaveDay {
+  const LeaveDay({
+    required this.employeeId,
+    required this.dateKey,
+    required this.status,
+    required this.requestedAt,
+    required this.requestedBy,
+    this.reason,
+    this.cancelRequestedAt,
+    this.decidedBy,
+    this.decidedAt,
+  });
+
+  final String employeeId;
+  final String dateKey;
+  final LeaveStatus status;
+  final String? reason;
+  final DateTime requestedAt;
+  final String requestedBy;
+
+  /// When they last asked to cancel. Still set on an approved leave
+  /// whose cancellation the owner turned down.
+  final DateTime? cancelRequestedAt;
+  final String? decidedBy;
+  final DateTime? decidedAt;
 }
 
 /// An attendance marking/correction audit entry.
