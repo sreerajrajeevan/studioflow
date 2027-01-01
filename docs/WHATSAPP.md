@@ -63,7 +63,7 @@ Marketing templates must be approved as `MARKETING`. Supported components includ
 
 ## Deployment
 
-Firebase project `studio-flow-ba1ca` currently uses Spark. Deploying Cloud Functions requires the Blaze plan and its billing setup. Meta charges depend on delivered message category and market. Confirm the billing setup with the owner before deployment or activation.
+Deploy to the studio's own Firebase project, on the studio's own billing. Cloud Functions requires the Blaze plan. Set a budget alert when enabling it; an alert does not cap spending. Meta charges depend on delivered message category and market. Confirm the billing setup with the owner before deployment or activation.
 
 The functions use Node 22, the Mumbai region and Firebase Admin. Configure the following server values using Secret Manager for secrets and a local, ignored `.env.<projectId>` file for the app ID. Do not commit any secret value.
 
@@ -75,7 +75,7 @@ The functions use Node 22, the Mumbai region and Firebase Admin. Configure the f
 | `WHATSAPP_APP_ID` | Functions environment | The studio's Meta app ID, used to verify each account's webhook subscription |
 | `WHATSAPP_GRAPH_VERSION` | Functions environment | Defaults to `v27.0` |
 
-Deploy the `whatsapp` functions codebase using the existing Firebase project after billing and secrets are configured. Use the deployed `whatsappWebhook` URL as Meta's callback and subscribe to the `messages` field. Its GET challenge uses the configured verification token. Its POST handler verifies `X-Hub-Signature-256` over the original raw bytes before processing messages or statuses.
+Deploy the `whatsapp` functions codebase to the studio's Firebase project after billing and secrets are configured. Use the deployed `whatsappWebhook` URL as Meta's callback and subscribe to the `messages` field. Its GET challenge uses the configured verification token. Its POST handler verifies `X-Hub-Signature-256` over the original raw bytes before processing messages or statuses.
 
 The Flutter client calls `https://asia-south1-<FIREBASE_PROJECT_ID>.cloudfunctions.net/whatsappAdmin` using its Firebase ID token. An optional `WHATSAPP_API_URL` build define can override that endpoint. Existing Firebase build defines remain required. No Meta access token or encryption key belongs in a build define, APK, local SQLite row or shared studio profile.
 
