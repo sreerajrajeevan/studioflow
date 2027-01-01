@@ -5,7 +5,7 @@ Its customer choices, owner settings and receipt status are hidden, and sync
 never attaches messaging permission. Enabling it requires a separate build
 after the account setup and live checks below. See ROLLOUT.md.
 
-Owners connect a separate WhatsApp Business Platform number for each studio in Settings → WhatsApp, by approving StudioFlow in Meta's own window. Billing staff can capture the customer's permission while creating a bill. A synced, paid invoice produces one PDF bill with a thank-you and three feedback buttons. Owners can message every customer who agreed to offers in one step, or a selected group, using an approved template and an optional JPEG or PNG poster.
+This deployment serves one studio, which uses its own Meta account. Another studio gets its own clone of the repository, Firebase project and Meta app. The owner connects their WhatsApp Business Platform number in Settings → WhatsApp. Billing staff can capture the customer's permission while creating a bill. A synced, paid invoice produces one PDF bill with a thank-you and three feedback buttons. Owners can message every customer who agreed to offers in one step, or a selected group, using an approved template and an optional JPEG or PNG poster.
 
 Sending starts paused. This change does not provision a Meta business account, register a phone number, accept provider terms, attach a payment method, upgrade Firebase, deploy functions or send customer messages.
 
@@ -24,7 +24,7 @@ The `studio_bill_feedback` template has the buttons Great, Okay and Not good. Ea
 
 ## Owner campaigns
 
-**Send to all** reads every customer who agreed to offers on the server, up to 1,000 per campaign, and excludes anyone who stopped messages. Meta also limits how many different people a number can message in 24 hours, and raises that limit over time. Messages over Meta's limit show as failed.
+**Send to all** reads every customer who agreed to offers on the server, up to 1,000 per campaign, and excludes anyone who stopped messages. A new Meta business account can message 250 different people in any 24 hours. Verifying the business with Meta is one way to raise that to 2,000. Messages over Meta's limit show as failed.
 
 
 The owner selects customers who have opted in to offers, chooses a supported approved marketing template, supplies its text fields and optionally chooses a JPEG/PNG poster of up to 5 MB. A public HTTPS image link is also supported. Previewing creates a draft and may upload the poster to Meta. The confirmation dialog shows the exact eligible count and message text. Only confirmation queues messages.
@@ -33,22 +33,20 @@ A hand-picked campaign supports up to 100 selected customers. Customers are pagi
 
 ## Meta prerequisites
 
-### Connecting a number
+### Setup in the owner's Meta account
 
-The owner taps **Connect WhatsApp**. The app opens the `whatsappConnect` page in their browser with a one-time ticket that lasts 20 minutes. Meta's Embedded Signup window then handles Facebook sign-in, choosing or verifying the number, and approval. StudioFlow receives a short-lived code, exchanges it on the server for a token limited to what the owner approved, checks that the token can see the chosen number, subscribes the account to the webhook and submits the two standard templates. Nobody shares a password or copies a token. A number is registered only if it isn't on the platform yet, because registering an active one could break the owner's existing setup. A number cannot be claimed by two studios.
+The studio uses its own Meta app to message from its own account. Meta doesn't require App Review or Advanced access for that. The owner, or someone they give access to their Meta business, does this once:
 
-StudioFlow's Meta app needs this once:
+1. In Meta for Developers, open the business's app that has the WhatsApp use case, or create one linked to the same business portfolio. Switch it to Live.
+2. In WhatsApp Manager, check that the number is listed and a payment method is added. Note the **WhatsApp Business account ID**.
+3. In Business settings → System users, add a system user. Assign it the app with Manage app permission, and full access to the WhatsApp account.
+4. Generate a token for that app with `whatsapp_business_management` and `whatsapp_business_messaging`, and choose no expiry. Copy it straight into StudioFlow.
+5. From the app's dashboard, whoever deploys the server needs the **app ID** and **app secret**. Put the secret directly into the server's secret storage. Never send either the secret or the token in a chat, or commit them.
+6. After the server is deployed, open the app's WhatsApp → Configuration page, set the callback to the `whatsappWebhook` URL with the verify token, and subscribe to `messages`.
 
-1. Create a Meta app with the WhatsApp use case, linked to StudioFlow's business portfolio, and switch it to Live.
-2. Create a Facebook Login for Business configuration for WhatsApp Embedded Signup, with `whatsapp_business_management` and `whatsapp_business_messaging` and a token that does not expire. Its ID is `WHATSAPP_CONFIG_ID`.
-3. Add `asia-south1-<FIREBASE_PROJECT_ID>.cloudfunctions.net` to Allowed domains, and the `whatsappConnect` address to Valid OAuth redirect URIs.
-4. Point the app's WhatsApp webhook at `whatsappWebhook` and subscribe to `messages`.
+In StudioFlow, the owner opens Settings → WhatsApp → **Connect WhatsApp**, then enters the business account ID and token. If the account has several numbers, they also enter the one to send from. The server checks the number with Meta, stores the token encrypted, links the account's updates to the app, and submits the two standard templates. It registers the number only if it isn't on the platform yet, because registering an active one could break the existing setup. Sending starts paused.
 
-Meta lets people with an admin or developer role on the app run this flow with their own account, so the first owner can be added that way. Connecting other businesses needs Meta business verification, App Review and Advanced access to both permissions.
-
-**Enter Meta details instead** remains available for an owner who already has a phone number ID, business account ID and system-user token.
-
-For a number used in the WhatsApp Business phone app, check Meta's supported coexistence or migration path and eligibility first. Do not unlink or delete the existing phone app account as part of routine configuration. The number owner's approval and Meta's onboarding flow are required for any migration.
+A number that is still used in the WhatsApp or WhatsApp Business phone app cannot be registered this way unless it is deleted from that app first. Using one number in both places needs Meta's coexistence setup, which goes through a Meta partner. Do not delete the phone app account as part of routine configuration. Use a separate number instead, unless the owner decides otherwise.
 
 Connecting submits `studio_bill_feedback` (utility) and `studio_offer` (marketing) for Meta's approval. Their wording is in `functions/lib/whatsapp.js`. Meta may class a template differently than requested. If it makes the bill template marketing, StudioFlow won't use it for bills, and the owner can ask for a review in WhatsApp Manager. A studio can also use its own approved receipt template in this form:
 
@@ -67,15 +65,14 @@ Marketing templates must be approved as `MARKETING`. Supported components includ
 
 Firebase project `studio-flow-ba1ca` currently uses Spark. Deploying Cloud Functions requires the Blaze plan and its billing setup. Meta charges depend on delivered message category and market. Confirm the billing setup with the owner before deployment or activation.
 
-The functions use Node 22, the Mumbai region and Firebase Admin. Configure the following server values using Secret Manager for secrets and a local, ignored `.env.<projectId>` file for the app and configuration IDs. Do not commit any secret value.
+The functions use Node 22, the Mumbai region and Firebase Admin. Configure the following server values using Secret Manager for secrets and a local, ignored `.env.<projectId>` file for the app ID. Do not commit any secret value.
 
 | Value | Storage | Purpose |
 | --- | --- | --- |
 | `WHATSAPP_TOKEN_KEY` | Secret Manager | Base64-encoded random 32-byte key for AES-256-GCM token encryption |
-| `WHATSAPP_APP_SECRET` | Secret Manager | Shared StudioFlow Meta app secret for verifying webhook signatures |
+| `WHATSAPP_APP_SECRET` | Secret Manager | The studio's Meta app secret for verifying webhook signatures |
 | `WHATSAPP_VERIFY_TOKEN` | Secret Manager | Random webhook verification token |
-| `WHATSAPP_APP_ID` | Functions environment | StudioFlow Meta app ID, used to verify each account's webhook subscription |
-| `WHATSAPP_CONFIG_ID` | Functions environment | Embedded Signup configuration ID, used by the connection page |
+| `WHATSAPP_APP_ID` | Functions environment | The studio's Meta app ID, used to verify each account's webhook subscription |
 | `WHATSAPP_GRAPH_VERSION` | Functions environment | Defaults to `v27.0` |
 
 Deploy the `whatsapp` functions codebase using the existing Firebase project after billing and secrets are configured. Use the deployed `whatsappWebhook` URL as Meta's callback and subscribe to the `messages` field. Its GET challenge uses the configured verification token. Its POST handler verifies `X-Hub-Signature-256` over the original raw bytes before processing messages or statuses.

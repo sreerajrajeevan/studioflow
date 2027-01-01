@@ -1,6 +1,6 @@
 'use strict';
 
-const {randomUUID,randomBytes,randomInt} = require('node:crypto');
+const {randomUUID,randomInt} = require('node:crypto');
 const {initializeApp} = require('firebase-admin/app');
 const {getFirestore, FieldValue} = require('firebase-admin/firestore');
 const {onCall, onRequest, HttpsError} = require('firebase-functions/v2/https');
@@ -8,7 +8,6 @@ const {onDocumentCreated,onDocumentUpdated} = require('firebase-functions/v2/fir
 const {defineSecret} = require('firebase-functions/params');
 const {setGlobalOptions} = require('firebase-functions/v2');
 const w = require('./lib/whatsapp');
-const {connectPage} = require('./lib/connect-page');
 
 initializeApp();
 setGlobalOptions({region:'asia-south1', maxInstances:2});
@@ -74,7 +73,7 @@ async function saveConnection(s,uid,c) {
     if (previous && previous.phoneNumberId!==c.phoneNumberId) tx.delete(db.collection('whatsappPhoneRoutes').doc(previous.phoneNumberId));
     tx.set(route,{studioId:s.id,businessAccountId:c.businessAccountId});
     tx.set(connectionRef,{phone:c.phone,phoneNumberId:c.phoneNumberId,
-      businessAccountId:c.businessAccountId,token:sealed,expiresAt:c.expiresAt || null,
+      businessAccountId:c.businessAccountId,token:sealed,
       // The two-step PIN set on first registration. Meta asks for it again if
       // the number is ever registered elsewhere.
       registrationPin:pin || (previous?.phoneNumberId===c.phoneNumberId ? previous.registrationPin || null : null),
@@ -153,28 +152,33 @@ exports.whatsappAdmin = onCall({secrets:[tokenKey],timeoutSeconds:120},async req
     if (account.role !== 'OWNER') throw new HttpsError('permission-denied','Only the owner can manage WhatsApp campaigns.');
     const settings = s.collection('whatsapp').doc('settings');
     if (input.action === 'connectNumber') {
-      const phone = w.phoneNumber(input.phone || '', '');
-      if (!phone || !String(input.phone).startsWith('+') || !/^\d{5,30}$/.test(input.phoneNumberId || '') ||
+      const wanted = input.phone ? w.phoneNumber(input.phone,'') : null;
+      if ((input.phone && (!wanted || !String(input.phone).startsWith('+'))) ||
         !/^\d{5,30}$/.test(input.businessAccountId || '') || typeof input.accessToken!=='string' ||
-        input.accessToken.length<20 || input.accessToken.length>4096) throw new w.InputError('Enter the business number, Meta account IDs and access token.');
-      const candidate = {phoneNumberId:input.phoneNumberId,businessAccountId:input.businessAccountId,accessToken:input.accessToken};
-      const numbers = await graph(candidate,`${candidate.businessAccountId}/phone_numbers?fields=id,display_phone_number,verified_name&limit=100`);
-      const matching = numbers.data?.find(p=>p.id===candidate.phoneNumberId && w.phoneNumber(p.display_phone_number,'')===phone);
-      if (!matching) throw new w.InputError('This number does not belong to the selected WhatsApp Business account.');
+        input.accessToken.length<20 || input.accessToken.length>4096) throw new w.InputError('Enter the WhatsApp Business account ID and access token.');
+      if (!process.env.WHATSAPP_APP_ID) throw new HttpsError('failed-precondition','The Meta app ID is missing on the messaging server.');
+      const candidate = {businessAccountId:input.businessAccountId,accessToken:input.accessToken};
+      const numbers = (await graph(candidate,`${candidate.businessAccountId}/phone_numbers?fields=id,display_phone_number,platform_type&limit=100`)).data || [];
+      const choices = wanted ? numbers.filter(n=>w.phoneNumber(n.display_phone_number,'')===wanted) : numbers;
+      if (!choices.length) throw new w.InputError('This number does not belong to the selected WhatsApp Business account.');
+      if (choices.length>1) throw new w.InputError('This account has more than one number. Enter the one to send from, starting with +.');
+      candidate.phoneNumberId = choices[0].id;
+      candidate.phone = w.phoneNumber(choices[0].display_phone_number,'');
+      if (!candidate.phone) throw new w.InputError('Meta did not return a usable phone number.');
       await templates(candidate);
-      await saveConnection(s,uid,{...candidate,phone});
-      return {ok:true,phone};
-    }
-    if (input.action === 'startConnect') {
-      if (!process.env.WHATSAPP_APP_ID || !process.env.WHATSAPP_CONFIG_ID) {
-        throw new HttpsError('failed-precondition','The StudioFlow Meta app is not set up yet.');
+      // Delivery updates, feedback and STOP replies arrive through this.
+      await graph(candidate,`${candidate.businessAccountId}/subscribed_apps`,{method:'POST'});
+      // A number already on the platform must not be registered again. That
+      // could break the owner's existing setup.
+      if (choices[0].platform_type!=='CLOUD_API') {
+        candidate.pin = String(randomInt(0,1000000)).padStart(6,'0');
+        await graph(candidate,`${candidate.phoneNumberId}/register`,{method:'POST',body:{messaging_product:'whatsapp',pin:candidate.pin}});
       }
-      const ticket = randomBytes(32).toString('base64url');
-      await db.collection('whatsappConnectTickets').doc(w.hash(ticket)).set({studioId:s.id,uid,
-        attempts:0,expiresAt:new Date(Date.now()+20*60000)});
-      // The ticket stays in the fragment, which browsers never send to servers
-      // or other sites, so it cannot end up in request logs.
-      return {url:`https://asia-south1-${process.env.GCLOUD_PROJECT}.cloudfunctions.net/whatsappConnect#${ticket}`};
+      await saveConnection(s,uid,candidate);
+      // The owner can submit these from the app if Meta refuses them here.
+      let templatesSubmitted = true;
+      try { await ensureTemplates(candidate); } catch { templatesSubmitted = false; }
+      return {ok:true,phone:candidate.phone,templatesSubmitted};
     }
     const c = await connection(s.id);
     if (input.action === 'overview') {
@@ -183,7 +187,7 @@ exports.whatsappAdmin = onCall({secrets:[tokenKey],timeoutSeconds:120},async req
         s.collection('whatsappCampaigns').orderBy('createdAt','desc').limit(15).get(),
         s.collection('whatsappContacts').where('marketing','==',true).count().get(),
         s.collection('whatsappMessages').orderBy('feedbackAt','desc').limit(20).get()]);
-      return {connected:c !== null,phone:c?.phone || null,expiresAt:c?.expiresAt || null,
+      return {connected:c !== null,phone:c?.phone || null,
         audience:audience.data().count,feedback:feedback.docs.map(d=>publicJob(d.data())),settings:cfg.data() || {enabled:false,autoReceipts:false},
         messages:msg.docs.map(d=>publicJob(d.data())),
         campaigns:campaigns.docs.map(d=>{const v=d.data();return {id:d.id,state:v.state,count:v.count,
@@ -218,7 +222,7 @@ exports.whatsappAdmin = onCall({secrets:[tokenKey],timeoutSeconds:120},async req
         })};
     }
     if (input.action === 'createTemplates') {
-      if (!process.env.WHATSAPP_APP_ID) throw new HttpsError('failed-precondition','The StudioFlow Meta app is not set up yet.');
+      if (!process.env.WHATSAPP_APP_ID) throw new HttpsError('failed-precondition','The Meta app ID is missing on the messaging server.');
       await ensureTemplates(c);
       return {ok:true};
     }
@@ -226,10 +230,10 @@ exports.whatsappAdmin = onCall({secrets:[tokenKey],timeoutSeconds:120},async req
       if (typeof input.enabled !== 'boolean' || typeof input.autoReceipts !== 'boolean') throw new w.InputError('Invalid settings.');
       if (input.enabled) {
         const appId = process.env.WHATSAPP_APP_ID;
-        if (!appId) throw new HttpsError('failed-precondition','The StudioFlow Meta app and webhook need to be configured.');
+        if (!appId) throw new HttpsError('failed-precondition','The Meta app ID is missing on the messaging server.');
         const subscriptions = await graph(c,`${c.businessAccountId}/subscribed_apps`);
         if (!subscriptions.data?.some(a=>(a.whatsapp_business_api_data?.id || a.id)===appId)) {
-          throw new w.InputError('Subscribe this business account to the StudioFlow app webhook before enabling messages.');
+          throw new w.InputError('Connect the number again before enabling messages. Its updates are not linked to your Meta app.');
         }
       }
       if (input.autoReceipts) {
@@ -507,78 +511,6 @@ exports.whatsappWebhook = onRequest({secrets:[appSecret,verifyToken],maxInstance
     }
     return res.sendStatus(200);
   } catch { return res.sendStatus(503); }
-});
-
-async function exchangeCode(code) {
-  const query = new URLSearchParams({client_id:process.env.WHATSAPP_APP_ID,client_secret:appSecret.value(),code});
-  const response = await fetch(`https://graph.facebook.com/${apiVersion}/oauth/access_token?${query}`,
-    {signal:AbortSignal.timeout(20000),redirect:'error'});
-  const data = await response.json().catch(()=>({}));
-  if (!response.ok || !data.access_token) throw new ProviderError(Number(data.error?.code) || response.status);
-  return {accessToken:data.access_token,
-    expiresAt:data.expires_in ? new Date(Date.now()+Number(data.expires_in)*1000).toISOString() : null};
-}
-
-// Opened from the app in the owner's own browser. Meta's window handles the
-// sign-in, number check and approval. StudioFlow only receives a short-lived
-// code, and the ticket says which studio asked for it.
-exports.whatsappConnect = onRequest({secrets:[tokenKey,appSecret],timeoutSeconds:120},async (req,res)=>{
-  const appId = process.env.WHATSAPP_APP_ID, configId = process.env.WHATSAPP_CONFIG_ID;
-  res.set({'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'});
-  if (!/^\d+$/.test(appId || '') || !/^\d+$/.test(configId || '')) return res.status(503).send('WhatsApp setup is not finished.');
-  if (req.method==='GET') {
-    const nonce = randomBytes(16).toString('base64');
-    res.set('Content-Security-Policy',`default-src 'none'; script-src 'nonce-${nonce}' https://connect.facebook.net; style-src 'nonce-${nonce}'; `+
-      `connect-src 'self' https://*.facebook.com https://*.facebook.net; frame-src https://*.facebook.com; img-src https://*.facebook.com https://*.fbcdn.net; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`);
-    return res.status(200).type('html').send(connectPage({appId,configId,apiVersion,nonce}));
-  }
-  if (req.method!=='POST') return res.sendStatus(405);
-  const input = req.body || {};
-  const fail = (code,error) => res.status(code).json({error});
-  if (typeof input.ticket!=='string' || !/^[A-Za-z0-9_-]{43}$/.test(input.ticket)) return fail(403,'Open this page again from StudioFlow.');
-  const ticketRef = db.collection('whatsappConnectTickets').doc(w.hash(input.ticket));
-  try {
-    const ticket = await db.runTransaction(async tx=>{
-      const t = (await tx.get(ticketRef)).data();
-      if (!t || t.expiresAt.toMillis()<Date.now() || t.attempts>=5) return null;
-      if (input.code) tx.update(ticketRef,{attempts:t.attempts+1});
-      return t;
-    });
-    if (!ticket) return fail(403,'This link has expired. Open it again from StudioFlow.');
-    const s = studio(ticket.studioId);
-    const account = (await db.collection('accounts').doc(ticket.uid).get()).data();
-    if (account?.role!=='OWNER' || account.studioId!==s.id) return fail(403,'Only the studio owner can connect WhatsApp.');
-    if (!input.code) return res.json({studio:String((await s.get()).data()?.name || 'your studio').slice(0,120)});
-    if (typeof input.code!=='string' || input.code.length>4096 || !/^\d{5,30}$/.test(input.businessAccountId || '') ||
-      (input.phoneNumberId && !/^\d{5,30}$/.test(input.phoneNumberId))) return fail(400,'Meta did not return the number. Please try again.');
-    const c = {...await exchangeCode(input.code),businessAccountId:input.businessAccountId};
-    // IDs arrive through the browser. Listing the account's numbers with the
-    // new token proves the owner really granted access to them.
-    const numbers = (await graph(c,`${c.businessAccountId}/phone_numbers?fields=id,display_phone_number,is_on_biz_app,platform_type&limit=100`)).data || [];
-    const choices = input.phoneNumberId ? numbers.filter(n=>n.id===input.phoneNumberId)
-      : numbers.length>1 ? numbers.filter(n=>n.is_on_biz_app===true) : numbers;
-    const phone = choices.length===1 ? w.phoneNumber(choices[0].display_phone_number,'') : null;
-    if (!phone) return fail(400,'Could not tell which number to use. Connect again and choose one number.');
-    c.phoneNumberId = choices[0].id;
-    c.phone = phone;
-    await graph(c,`${c.businessAccountId}/subscribed_apps`,{method:'POST'});
-    // A number already on the platform, or shared with the phone app, must not
-    // be registered again. That could break the owner's existing setup.
-    if (choices[0].is_on_biz_app!==true && choices[0].platform_type!=='CLOUD_API') {
-      c.pin = String(randomInt(0,1000000)).padStart(6,'0');
-      await graph(c,`${c.phoneNumberId}/register`,{method:'POST',body:{messaging_product:'whatsapp',pin:c.pin}});
-    }
-    await saveConnection(s,ticket.uid,c);
-    await ticketRef.delete();
-    // The owner can submit these from the app if Meta refuses them here.
-    let templatesSubmitted = true;
-    try { await ensureTemplates(c); } catch { templatesSubmitted = false; }
-    return res.json({ok:true,phone,templatesSubmitted});
-  } catch (error) {
-    if (error instanceof HttpsError) return fail(409,error.message);
-    if (error instanceof ProviderError) return fail(502,`Meta did not accept the connection (${error.code}). Please try again.`);
-    return fail(503,'Could not connect right now. Please try again.');
-  }
 });
 
 // Salary push delivery is separate from the optional WhatsApp functions.

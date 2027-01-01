@@ -46,7 +46,6 @@ class FakeWhatsappApi extends WhatsappApi {
           'messages': [],
           'campaigns': []
         },
-      'startConnect' => {'url': 'https://example.com/whatsappConnect#ticket'},
       'templates' => {
           'templates': [
             {
@@ -231,11 +230,11 @@ void main() {
           whatsappApiProvider.overrideWithValue(api)],
         child: const MaterialApp(home: WhatsappScreen())));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Enter Meta details instead'));
+    await tester.tap(find.text('Connect WhatsApp'));
     await tester.pumpAndSettle();
     expect(find.text('Connect this studio’s WhatsApp'), findsOneWidget);
     final phone = tester.widget<TextField>(
-        find.widgetWithText(TextField, 'Business number with country code'));
+        find.widgetWithText(TextField, 'Business number (optional)'));
     expect(phone.controller!.text, isEmpty);
     final token = tester.widget<TextField>(
         find.widgetWithText(TextField, 'Business access token'));
@@ -243,28 +242,31 @@ void main() {
     expect(find.text('9947319999'), findsNothing);
   });
 
-  testWidgets('connecting opens Meta in the browser and refreshes on return',
-      (tester) async {
+  testWidgets('connecting needs only the account ID and token', (tester) async {
     final api = FakeWhatsappApi();
-    final opened = <Uri>[];
     await tester.pumpWidget(ProviderScope(
         overrides: [
           whatsappEnabledProvider.overrideWithValue(true),
-          whatsappApiProvider.overrideWithValue(api),
-          whatsappLauncherProvider.overrideWithValue((uri) async {
-            opened.add(uri);
-            return true;
-          }),
+          whatsappApiProvider.overrideWithValue(api)
         ],
         child: const MaterialApp(home: WhatsappScreen())));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Connect WhatsApp'));
     await tester.pumpAndSettle();
-    expect(opened.single.fragment, 'ticket');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'WhatsApp Business account ID'),
+        '333333333');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Business access token'), 'test-token');
     api.connected = true;
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.tap(find.text('Verify and connect'));
     await tester.pumpAndSettle();
+    expect(api.sent.firstWhere((c) => c['action'] == 'connectNumber'), {
+      'action': 'connectNumber',
+      'phone': '',
+      'businessAccountId': '333333333',
+      'accessToken': 'test-token',
+    });
     expect(find.text('Business number connected'), findsOneWidget);
   });
 

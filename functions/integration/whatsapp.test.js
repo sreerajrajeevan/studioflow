@@ -8,7 +8,6 @@ process.env.WHATSAPP_TOKEN_KEY=randomBytes(32).toString('base64');
 process.env.WHATSAPP_APP_SECRET='fake-app-secret';
 process.env.WHATSAPP_VERIFY_TOKEN='fake-verify-token';
 process.env.WHATSAPP_APP_ID='123456789';
-process.env.WHATSAPP_CONFIG_ID='987654321';
 const f=require('../index');
 const {getFirestore} = require('firebase-admin/firestore');
 const db=getFirestore();
@@ -25,14 +24,12 @@ const originalFetch=global.fetch;
 global.fetch=async (url,options={})=>{
   assert.ok(String(url).startsWith('https://graph.facebook.com/'),'No network requests to other providers.');
   calls.push({url,options});
-  if (String(url).includes('/oauth/access_token')) return String(url).includes('code=good-code')
-    ? Response.json({access_token:'fake-business-token-from-signup'}) : Response.json({error:{code:100}},{status:400});
   if (String(url).includes('/uploads?')) return Response.json({id:'upload:session'});
   if (String(url).endsWith('/upload:session')) return Response.json({h:'sample-handle'});
   if (String(url).endsWith('/register')) return Response.json({success:true});
   if (String(url).includes('/phone_numbers') && numbers) return Response.json({data:numbers});
   if (String(url).includes('/phone_numbers')) return Response.json({data:[
-    {id:'111111111',display_phone_number:'+15550000001'},{id:'222222222',display_phone_number:'+15550000002'}]});
+    {id:'111111111',display_phone_number:'+15550000001',platform_type:'CLOUD_API'},{id:'222222222',display_phone_number:'+15550000002',platform_type:'CLOUD_API'}]});
   if (String(url).endsWith('/message_templates') && options.method==='POST') { created.push(JSON.parse(options.body)); return Response.json({id:'1'}); }
   if (String(url).includes('/message_templates')) return Response.json({data:[receipt,offer,...created.map(t=>({...t,status:'PENDING'}))]});
   if (String(url).endsWith('/subscribed_apps')) return Response.json({data:[{whatsapp_business_api_data:{id:'123456789'}}]});
@@ -91,7 +88,7 @@ test('owner connection, receipts, campaigns and webhook remain isolated and repl
     await assert.rejects(admin(staff,{action:'overview'}),e=>e.code==='permission-denied');
     await assert.rejects(admin(staff,{action:'connectNumber'}),e=>e.code==='permission-denied');
   });
-  const setup={action:'connectNumber',phone:'+15550000001',phoneNumberId:'111111111',businessAccountId:'333333333',accessToken:'fake-system-user-token-for-studio'};
+  const setup={action:'connectNumber',phone:'+15550000001',businessAccountId:'333333333',accessToken:'fake-system-user-token-for-studio'};
   await t.test('number is verified, encrypted and starts paused',async()=>{
     await admin(owner,setup);
     const saved=(await db.collection('whatsappConnections').doc(owner).get()).data();
@@ -198,7 +195,7 @@ test('owner connection, receipts, campaigns and webhook remain isolated and repl
     const b=bill('three'); b.whatsapp.capturedAt=new Date(Date.now()+1000).toISOString();
     const ref=s.collection('records').doc('bill_three'); await ref.set(b);
     await documentEvent(ref,f.whatsappBillCreated,{studioId:owner,recordId:'bill_three'}); await pay(ref,'bill_three');
-    await admin(owner,{...setup,phone:'+15550000002',phoneNumberId:'222222222'});
+    await admin(owner,{...setup,phone:'+15550000002'});
     await admin(owner,{action:'saveSettings',enabled:true,autoReceipts:true,receiptTemplate:receipt.name,receiptLanguage:'en'});
     const count=sends().length; await jobEvent('receipt_three'); assert.equal(sends().length,count);
     assert.equal((await s.collection('whatsappMessages').doc('receipt_three').get()).data().state,'skipped');
@@ -208,43 +205,21 @@ test('owner connection, receipts, campaigns and webhook remain isolated and repl
     await admin(owner,setup);
     assert.equal((await admin(owner,{action:'overview'})).connected,true);
   });
-  await t.test('the owner can connect by approving in Meta, without handling a token',async()=>{
-    const page=async(method,body)=>{
-      let code=200,result;
-      const res={set(){return this;},status(n){code=n;return this;},type(){return this;},sendStatus(n){code=n;return this;},
-        send(v){result=v;return this;},json(v){result=v;return this;}};
-      await f.whatsappConnect({method,body},res);
-      return {code,result};
-    };
-    await assert.rejects(admin(staff,{action:'startConnect'}),e=>e.code==='permission-denied');
-    const start=async()=>new URL((await admin(other,{action:'startConnect'})).url).hash.slice(1);
-    await db.collection('studios').doc(other).set({name:'Other Studio'});
-    const ticket=await start();
-    const html=(await page('GET')).result;
-    assert.ok(html.includes("config_id:'987654321'") && !html.includes('fake-app-secret'));
-    assert.equal((await page('POST',{ticket:'x'.repeat(43)})).code,403);
-    assert.equal((await page('POST',{ticket})).result.studio,'Other Studio');
-    const finish={ticket,code:'good-code',businessAccountId:'444444444',phoneNumberId:'555555555'};
-    numbers=[{id:'666666666',display_phone_number:'+15550000006'}];
-    assert.equal((await page('POST',{...finish,code:'bad-code'})).code,502);
-    assert.equal((await page('POST',finish)).code,400,'A number the token cannot see is refused.');
+  await t.test('an account with one number needs only its ID and token',async()=>{
+    const connect=extra=>admin(other,{action:'connectNumber',businessAccountId:'444444444',accessToken:'fake-system-user-token-for-other',...extra});
+    await assert.rejects(connect(),e=>e.code==='invalid-argument' && /more than one/.test(e.message));
+    await assert.rejects(connect({phone:'+15550000099'}),e=>/does not belong/.test(e.message));
     numbers=[{id:'555555555',display_phone_number:'+15550000005',platform_type:'CLOUD_API'}];
-    assert.deepEqual((await page('POST',finish)).result,{ok:true,phone:'15550000005',templatesSubmitted:true});
-    assert.equal(calls.some(c=>String(c.url).endsWith('/register')),false,'An active number is not registered again.');
+    created.length=0;
+    assert.deepEqual(await connect(),{ok:true,phone:'15550000005',templatesSubmitted:true});
     assert.deepEqual(created.map(t=>t.name),['studio_bill_feedback','studio_offer']);
-    assert.equal((await page('POST',finish)).code,403,'A ticket works once.');
-    const view=await admin(other,{action:'overview'});
-    assert.equal(view.phone,'15550000005'); assert.equal(view.settings.enabled,false);
-    numbers=[{id:'555555555',display_phone_number:'+15550000005',platform_type:'NOT_APPLICABLE'}];
-    assert.equal((await page('POST',{...finish,ticket:await start()})).code,200);
+    assert.ok(calls.some(c=>String(c.url).endsWith('/444444444/subscribed_apps') && c.options.method==='POST'));
+    assert.equal(calls.some(c=>String(c.url).endsWith('/register')),false,'An active number is not registered again.');
+    numbers=[{...numbers[0],platform_type:'NOT_APPLICABLE'}];
+    await connect();
     assert.equal(calls.filter(c=>String(c.url).endsWith('/register')).length,1);
     assert.equal(created.length,2,'Existing templates are not submitted twice.');
-    numbers=[{id:'111111111',display_phone_number:'+15550000001',platform_type:'CLOUD_API'}];
-    assert.equal((await page('POST',{...finish,phoneNumberId:'111111111',ticket:await start()})).code,409,"Another studio's number.");
-    const expired=await start();
-    const {hash}=require('../lib/whatsapp');
-    await db.collection('whatsappConnectTickets').doc(hash(expired)).update({expiresAt:new Date(Date.now()-1)});
-    assert.equal((await page('POST',{...finish,ticket:expired})).code,403);
+    assert.equal((await admin(other,{action:'overview'})).settings.enabled,false);
     numbers=null;
   });
 });

@@ -14,13 +14,11 @@ class WhatsappScreen extends ConsumerStatefulWidget {
   ConsumerState<WhatsappScreen> createState() => _WhatsappScreenState();
 }
 
-class _WhatsappScreenState extends ConsumerState<WhatsappScreen>
-    with WidgetsBindingObserver {
+class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
   static const _feedbackTemplate = 'studio_bill_feedback';
   static const _offerTemplateName = 'studio_offer';
   Map<String, dynamic>? _overview;
   List<Map<String, dynamic>> _contacts = [], _templates = [], _standard = [];
-  bool _awaitingMeta = false;
   final _selected = <String>{};
   final _values = <TextEditingController>[];
   final _image = TextEditingController();
@@ -67,21 +65,11 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Back from Meta's approval page in the browser.
-    if (state == AppLifecycleState.resumed && _awaitingMeta && !_busy) {
-      _load();
-    }
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     for (final c in _values) {
       c.dispose();
     }
@@ -115,7 +103,6 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen>
         _enabled = config['enabled'] == true;
         _receipts = config['autoReceipts'] == true;
         _standard = _maps(response['standard']);
-        if (overview['connected'] == true) _awaitingMeta = false;
         _receiptTemplate = templates.any((t) => _key(t) == receipt)
             ? receipt
             : templates
@@ -144,21 +131,6 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen>
     }
   }
 
-  Future<void> _connect() async {
-    setState(() => _busy = true);
-    try {
-      final result = await _api.call('startConnect');
-      final opened = await ref
-          .read(whatsappLauncherProvider)(Uri.parse(result['url'] as String));
-      if (!opened) throw const WhatsappException('Could not open the browser.');
-      _awaitingMeta = true;
-    } catch (e) {
-      _say(e is WhatsappException ? e.message : 'Could not open the browser.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   Future<void> _submitTemplates() async {
     setState(() => _busy = true);
     try {
@@ -171,7 +143,7 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen>
     }
   }
 
-  Future<void> _connectManually() async {
+  Future<void> _connect() async {
     final connected = await showDialog<bool>(
         context: context,
         builder: (_) => _ConnectionDialog(
@@ -447,25 +419,18 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen>
                                   const Padding(
                                       padding: EdgeInsets.only(top: 8),
                                       child: Text(
-                                          'Facebook opens in your browser. Choose your WhatsApp number and approve StudioFlow there. Your Facebook password is never shared with StudioFlow.')),
-                                if (_overview!['expiresAt'] != null)
-                                  Text(
-                                      'Connect again before ${(_overview!['expiresAt'] as String).split('T').first}. Meta’s approval ends then.'),
+                                          'Use the WhatsApp number in your own Meta account. You need its business account ID and an access token from Meta. Your Facebook password is never needed.')),
                                 const SizedBox(height: 12),
                                 if (connected)
                                   OutlinedButton.icon(
                                       onPressed: _busy ? null : _connect,
                                       icon: const Icon(Icons.link),
-                                      label: const Text('Connect again'))
+                                      label: const Text('Change connection'))
                                 else
                                   FilledButton.icon(
                                       onPressed: _busy ? null : _connect,
                                       icon: const Icon(Icons.link),
                                       label: const Text('Connect WhatsApp')),
-                                TextButton(
-                                    onPressed: _busy ? null : _connectManually,
-                                    child:
-                                        const Text('Enter Meta details instead')),
                                 if (connected) ..._approval(),
                                 SwitchListTile(
                                     contentPadding: EdgeInsets.zero,
@@ -665,15 +630,13 @@ class _ConnectionDialog extends StatefulWidget {
 class _ConnectionDialogState extends State<_ConnectionDialog> {
   late final _phone = TextEditingController(
       text: widget.phone.isEmpty ? '' : '+${widget.phone}');
-  final _phoneId = TextEditingController(),
-      _accountId = TextEditingController(),
+  final _accountId = TextEditingController(),
       _token = TextEditingController();
   bool _busy = false;
   String? _error;
   @override
   void dispose() {
     _phone.dispose();
-    _phoneId.dispose();
     _accountId.dispose();
     _token.dispose();
     super.dispose();
@@ -687,7 +650,6 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
     try {
       await widget.api.call('connectNumber', {
         'phone': _phone.text.trim(),
-        'phoneNumberId': _phoneId.text.trim(),
         'businessAccountId': _accountId.text.trim(),
         'accessToken': _token.text.trim()
       });
@@ -708,17 +670,8 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
             child: SingleChildScrollView(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Text(
-                  'Use the studio’s number registered with the WhatsApp Business Platform. The account must grant access to the StudioFlow Meta app. Phone app use alone does not provide API access.'),
+                  'Both come from your own Meta account, in Business settings. You only do this once.'),
               const SizedBox(height: 16),
-              TextField(
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                      labelText: 'Business number with country code')),
-              TextField(
-                  controller: _phoneId,
-                  decoration:
-                      const InputDecoration(labelText: 'Meta phone number ID')),
               TextField(
                   controller: _accountId,
                   decoration: const InputDecoration(
@@ -732,6 +685,13 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
                       labelText: 'Business access token',
                       helperText:
                           'Encrypted on the server. Saved tokens are never shown here.')),
+              TextField(
+                  controller: _phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                      labelText: 'Business number (optional)',
+                      helperText:
+                          'Only if your account has several. Start with +91.')),
               const SizedBox(height: 12),
               const Text(
                   'The number is verified with Meta. Messaging starts paused after connecting.'),
