@@ -59,7 +59,7 @@ test('campaign recipients are unique and exclude non-consenting or stopped custo
   const contacts=[{phone:'919876543210',marketing:true},{phone:'919123456789',marketing:true,blocked:true},{phone:'919999999999',marketing:false}];
   assert.deepEqual(w.recipients(contacts,['919876543210','919876543210','919123456789','919999999999']),['919876543210']);
   assert.throws(()=>w.recipients(contacts,[]),w.InputError);
-  assert.throws(()=>w.recipients(contacts,Array(101).fill('919876543210')),w.InputError);
+  assert.throws(()=>w.recipients(contacts,Array(1001).fill('919876543210')),w.InputError);
 });
 test('only approved templates with the correct category and supported components can be used',()=>{
   assert.equal(w.approvedTemplate(template(),'marketing'),true);
@@ -130,4 +130,24 @@ test('offer posters accept PNG and JPEG bytes and reject other or oversized uplo
   for(const input of ['',Buffer.from('<svg/>').toString('base64'),'not base64','A'.repeat(8*1024*1024)]) {
     assert.throws(()=>w.offerImage(input),w.InputError);
   }
+});
+
+test('the StudioFlow templates pass the same checks as any approved template',()=>{
+  const [receipt,offer]=w.standardTemplates('handle').map(t=>({...t,status:'APPROVED'}));
+  assert.equal(w.approvedTemplate(receipt,'receipt'),true);
+  assert.equal(w.approvedTemplate(offer,'marketing'),true);
+  assert.equal(w.isStop(offer.components.at(-1).buttons[0].text),true);
+});
+test('feedback buttons name their own bill, and other templates get none',()=>{
+  const payload=w.receiptPayload(bill(),w.standardTemplates('h')[0],'media');
+  const buttons=payload.components.filter(c=>c.type==='button');
+  assert.deepEqual(buttons.map(b=>w.feedbackReply(b.parameters[0].payload)),
+    ['great','okay','bad'].map(rating=>({rating,jobId:'receipt_b1'})));
+  assert.equal(w.receiptPayload(bill(),template(true),'media').components.some(c=>c.type==='button'),false);
+  for (const bad of ['feedback:great:../x','feedback:best:receipt_b1','Great',null]) assert.equal(w.feedbackReply(bad),null);
+});
+test('a bill is paid only when confirmed payments cover it',()=>{
+  const b=bill(); assert.equal(w.isPaid(b),false);
+  b.confirmed={p1:{by:'Owner'}}; assert.equal(w.isPaid(b),true);
+  b.payments[0].amountMinor=20000; assert.equal(w.isPaid(b),false);
 });

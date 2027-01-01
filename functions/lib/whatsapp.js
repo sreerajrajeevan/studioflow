@@ -124,8 +124,9 @@ function campaignPayload(template, input) {
   return {name:template.name, language:{code:template.language}, components};
 }
 
+const MAX_RECIPIENTS = 1000;
 function recipients(contacts, requested) {
-  if (!Array.isArray(requested) || !requested.length || requested.length > 100) fail('Choose 1–100 customers for this campaign.');
+  if (!Array.isArray(requested) || !requested.length || requested.length > MAX_RECIPIENTS) fail('Choose 1–1000 customers for this message.');
   const ids = [...new Set(requested)];
   if (ids.some(p=>typeof p!=='string' || !/^[1-9]\d{6,14}$/.test(p))) fail('Invalid customer selection.');
   const byPhone = new Map(contacts.map(c=>[c.phone,c]));
@@ -143,16 +144,49 @@ function amount(b) {
   if (!Number.isSafeInteger(b.totalMinor) || b.totalMinor < 0) fail('Invalid invoice total.');
   return `${b.currency || 'INR'} ${(b.totalMinor/100).toFixed(2)}`;
 }
-function paymentLabel(b) {
+function isPaid(b) {
   const confirmed = (b.payments || []).filter(p => ['CONFIRMED_MANUAL','VERIFIED_PROVIDER'].includes(p.status) || b.confirmed?.[p.id])
     .reduce((sum,p)=>sum+p.amountMinor,0);
-  return confirmed >= b.totalMinor ? 'Payment confirmed' : 'Payment pending';
+  return confirmed >= b.totalMinor;
+}
+const paymentLabel = b => isPaid(b) ? 'Payment confirmed' : 'Payment pending';
+
+// The three feedback buttons of the StudioFlow receipt template. Other approved
+// receipt templates keep working, without feedback.
+const FEEDBACK = [['great','Great'],['okay','Okay'],['bad','Not good']];
+const FEEDBACK_TEMPLATE = 'studio_bill_feedback', OFFER_TEMPLATE = 'studio_offer';
+function hasFeedback(template) {
+  const buttons = template.components.find(c=>c.type==='BUTTONS')?.buttons || [];
+  return buttons.length===FEEDBACK.length && buttons.every((b,i)=>b.type==='QUICK_REPLY' && b.text===FEEDBACK[i][1]);
+}
+function feedbackReply(payload) {
+  const m = /^feedback:(great|okay|bad):(receipt_[a-zA-Z0-9_-]{1,170})$/.exec(typeof payload==='string' ? payload : '');
+  return m ? {rating:m[1],jobId:m[2]} : null;
+}
+function standardTemplates(headerHandle) {
+  return [
+    {name:FEEDBACK_TEMPLATE,language:'en',category:'UTILITY',components:[
+      {type:'HEADER',format:'DOCUMENT',example:{header_handle:[headerHandle]}},
+      {type:'BODY',text:'Hi {{1}}, thank you for visiting {{2}}. Your bill {{3}} for {{4}} is attached. Status: {{5}}. How was your visit? Tap a button below to tell us.',
+        example:{body_text:[['Anu','Test Studio','INV-2027-000001','INR 250.00','Payment confirmed']]}},
+      {type:'FOOTER',text:'Reply STOP to stop messages'},
+      {type:'BUTTONS',buttons:FEEDBACK.map(([,text])=>({type:'QUICK_REPLY',text}))},
+    ]},
+    {name:OFFER_TEMPLATE,language:'en',category:'MARKETING',components:[
+      {type:'BODY',text:'Hello from {{1}}! {{2}} We look forward to seeing you again soon.',
+        example:{body_text:[['Test Studio','Get 20% off all haircuts this weekend.']]}},
+      {type:'FOOTER',text:'Reply STOP to stop messages'},
+      {type:'BUTTONS',buttons:[{type:'QUICK_REPLY',text:'Stop messages'}]},
+    ]},
+  ];
 }
 function receiptPayload(b, template, mediaId) {
   return {name:template.name, language:{code:template.language}, components:[
     {type:'header',parameters:[{type:'document',document:{id:mediaId,filename:`${invoiceNumber(b)}.pdf`}}]},
     {type:'body',parameters:[b.customerName || 'Customer', b.studioSnapshot?.businessName || 'Our studio',
       invoiceNumber(b),amount(b),paymentLabel(b)].map(v=>({type:'text',text:String(v).replace(/[\r\n\t]/g,' ').slice(0,500)}))},
+    ...(hasFeedback(template) ? FEEDBACK.map(([rating],i)=>({type:'button',sub_type:'quick_reply',index:String(i),
+      parameters:[{type:'payload',payload:`feedback:${rating}:receipt_${b.id}`}]})) : []),
   ]};
 }
 
@@ -208,5 +242,5 @@ function offerImage(base64) {
 }
 
 module.exports = {InputError,hash,sealToken,openToken,phoneNumber,consentForBill,contactFromBill,canSend,approvedTemplate,
-  templateSummary,campaignPayload,recipients,invoiceNumber,amount,paymentLabel,receiptPayload,
+  templateSummary,standardTemplates,FEEDBACK_TEMPLATE,OFFER_TEMPLATE,hasFeedback,feedbackReply,isPaid,MAX_RECIPIENTS,campaignPayload,recipients,invoiceNumber,amount,paymentLabel,receiptPayload,
   invoicePdf,verifySignature,deliveryState,isStop,offerImage};

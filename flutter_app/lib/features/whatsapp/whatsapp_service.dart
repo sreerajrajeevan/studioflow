@@ -169,6 +169,7 @@ class WhatsappApi {
 final whatsappApiProvider = Provider<WhatsappApi>((ref) => WhatsappApi());
 
 String whatsappStateLabel(String state) => switch (state) {
+      'waiting' => 'Sends when the payment is confirmed',
       'queued' => 'Queued',
       'sending' => 'Sending · delivery not yet confirmed',
       'accepted' => 'Accepted by WhatsApp',
@@ -179,4 +180,11 @@ String whatsappStateLabel(String state) => switch (state) {
       'failed' => 'Failed',
       'unknown' => 'Delivery unknown · check before sending again',
       _ => state,
+    };
+
+String? whatsappRatingLabel(Object? rating) => switch (rating) {
+      'great' => 'Great',
+      'okay' => 'Okay',
+      'bad' => 'Not good',
+      _ => null,
     };

@@ -15,8 +15,10 @@ class WhatsappScreen extends ConsumerStatefulWidget {
 }
 
 class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
+  static const _feedbackTemplate = 'studio_bill_feedback';
+  static const _offerTemplateName = 'studio_offer';
   Map<String, dynamic>? _overview;
-  List<Map<String, dynamic>> _contacts = [], _templates = [];
+  List<Map<String, dynamic>> _contacts = [], _templates = [], _standard = [];
   final _selected = <String>{};
   final _values = <TextEditingController>[];
   final _image = TextEditingController();
@@ -100,15 +102,23 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
         _templates = templates;
         _enabled = config['enabled'] == true;
         _receipts = config['autoReceipts'] == true;
-        _receiptTemplate =
-            templates.any((t) => _key(t) == receipt) ? receipt : null;
+        _standard = _maps(response['standard']);
+        _receiptTemplate = templates.any((t) => _key(t) == receipt)
+            ? receipt
+            : templates
+                .where((t) =>
+                    t['name'] == _feedbackTemplate &&
+                    t['category'] == 'UTILITY')
+                .map(_key)
+                .firstOrNull;
         _selected.removeWhere(
             (p) => !_contacts.any((c) => c['phone'] == p && _eligible(c)));
-        _offerTemplate = null;
-        for (final c in _values) {
-          c.dispose();
+        // Keep a message that is being written when the page refreshes.
+        final offers = templates.where((t) => t['category'] == 'MARKETING');
+        if (!offers.any((t) => _key(t) == _offerTemplate)) {
+          _setOffer(
+              offers.where((t) => t['name'] == _offerTemplateName).firstOrNull);
         }
-        _values.clear();
       });
     } catch (e) {
       if (mounted) {
@@ -116,6 +126,18 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
             ? e.message
             : 'Could not load WhatsApp. Try again.');
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _submitTemplates() async {
+    setState(() => _busy = true);
+    try {
+      await _api.call('createTemplates');
+      await _load();
+    } catch (e) {
+      _say(e.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -167,20 +189,29 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
   }
 
   void _chooseOffer(String? value) {
-    final t = _templates.where((t) => _key(t) == value).firstOrNull;
-    setState(() {
-      _offerTemplate = value;
-      for (final c in _values) {
-        c.dispose();
-      }
-      _values.clear();
-      for (var i = 0; i < (t?['variables'] as int? ?? 0); i++) {
-        _values.add(TextEditingController());
-      }
-    });
+    setState(() =>
+        _setOffer(_templates.where((t) => _key(t) == value).firstOrNull));
   }
 
-  Future<void> _preview() async {
+  void _setOffer(Map<String, dynamic>? t) {
+    _offerTemplate = t == null ? null : _key(t);
+    for (final c in _values) {
+      c.dispose();
+    }
+    _values.clear();
+    for (var i = 0; i < (t?['variables'] as int? ?? 0); i++) {
+      _values.add(TextEditingController());
+    }
+    if (t?['name'] == _offerTemplateName && _values.length == 2) {
+      _values.first.text = ref.read(brandingProvider).businessName;
+    }
+  }
+
+  String _fieldLabel(int i) => _offerTemplate == '$_offerTemplateName|en'
+      ? const ['Studio name', 'Your message'][i]
+      : 'Template field ${i + 1}';
+
+  Future<void> _preview({required bool everyone}) async {
     final t = _templates.where((t) => _key(t) == _offerTemplate).firstOrNull;
     if (t == null) {
       _say('Choose an approved offer template.');
@@ -192,7 +223,7 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
     });
     try {
       final preview = await _api.call('previewCampaign', {
-        'phones': _selected.toList(),
+        if (everyone) 'everyone': true else 'phones': _selected.toList(),
         'templateName': t['name'],
         'language': t['language'],
         'values': _values.map((c) => c.text.trim()).toList(),
@@ -204,7 +235,7 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
       final send = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-                  title: Text('Send offer to ${preview['count']} customers?'),
+                  title: Text('Send to ${preview['count']} customers?'),
                   content: SingleChildScrollView(
                       child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -240,6 +271,7 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
       if (!mounted) return;
       setState(() {
         _selected.clear();
+        _setOffer(t);
         _notice =
             '${result['count']} messages queued. Refresh to see delivery updates.';
       });
@@ -299,6 +331,29 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
               ? (v) => setState(() => _receiptTemplate = v)
               : _chooseOffer);
 
+  /// Where Meta's review of StudioFlow's two message templates stands.
+  List<Widget> _approval() {
+    final missing = _standard.any((t) => t['status'] == 'MISSING');
+    final waiting = _standard
+        .where((t) => t['status'] != 'APPROVED' && t['status'] != 'MISSING');
+    final recategorised = _standard.any((t) =>
+        t['name'] == _feedbackTemplate &&
+        t['status'] == 'APPROVED' &&
+        t['category'] != 'UTILITY');
+    return [
+      for (final t in waiting)
+        Text(
+            '${t['name'] == _feedbackTemplate ? 'Bill message' : 'Offer message'}: ${t['status'] == 'REJECTED' ? 'Meta did not approve the wording.' : 'waiting for Meta’s approval.'}'),
+      if (recategorised)
+        const Text(
+            'Meta classed the bill message as marketing, so it cannot be used for bills. Ask for a review in WhatsApp Manager.'),
+      if (missing)
+        OutlinedButton(
+            onPressed: _busy ? null : _submitTemplates,
+            child: const Text('Submit message wording to Meta')),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     if (ref.watch(roleProvider) != AppRole.owner) {
@@ -312,6 +367,7 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
     }
     final theme = Theme.of(context);
     final connected = _overview?['connected'] == true;
+    final audience = _overview?['audience'] as int? ?? 0;
     final offer =
         _templates.where((t) => _key(t) == _offerTemplate).firstOrNull;
     return Scaffold(
@@ -343,8 +399,7 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
                                 TextButton.icon(
                                     onPressed: _busy ? null : _connect,
                                     icon: const Icon(Icons.link),
-                                    label: const Text(
-                                        'Update business connection')),
+                                    label: const Text('Connect WhatsApp')),
                               ]))),
                 if (_overview != null) ...[
                   Card(
@@ -358,13 +413,25 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
                                         ? 'Business number connected'
                                         : 'Connect this studio’s business number',
                                     style: theme.textTheme.titleMedium),
-                                if (connected) Text('+${_overview!['phone']}'),
-                                TextButton.icon(
-                                    onPressed: _busy ? null : _connect,
-                                    icon: const Icon(Icons.link),
-                                    label: Text(connected
-                                        ? 'Update business connection'
-                                        : 'Connect business number')),
+                                if (connected)
+                                  Text('+${_overview!['phone']}')
+                                else
+                                  const Padding(
+                                      padding: EdgeInsets.only(top: 8),
+                                      child: Text(
+                                          'Use the WhatsApp number in your own Meta account. You need its business account ID and an access token from Meta. Your Facebook password is never needed.')),
+                                const SizedBox(height: 12),
+                                if (connected)
+                                  OutlinedButton.icon(
+                                      onPressed: _busy ? null : _connect,
+                                      icon: const Icon(Icons.link),
+                                      label: const Text('Change connection'))
+                                else
+                                  FilledButton.icon(
+                                      onPressed: _busy ? null : _connect,
+                                      icon: const Icon(Icons.link),
+                                      label: const Text('Connect WhatsApp')),
+                                if (connected) ..._approval(),
                                 SwitchListTile(
                                     contentPadding: EdgeInsets.zero,
                                     title: const Text('WhatsApp sending'),
@@ -377,10 +444,10 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
                                 SwitchListTile(
                                     contentPadding: EdgeInsets.zero,
                                     title: const Text(
-                                        'Automatic bill and thank-you'),
+                                        'Send the bill after payment'),
                                     value: _receipts,
                                     subtitle: const Text(
-                                        'One PDF receipt message after a bill syncs, when the customer requested it.'),
+                                        'Sends the PDF bill, a thank-you and feedback buttons once the payment is confirmed.'),
                                     onChanged: connected && !_busy
                                         ? (v) => setState(() => _receipts = v)
                                         : null),
@@ -393,9 +460,66 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
                                         const Text('Save messaging settings'))
                               ]))),
                   const SizedBox(height: 18),
+                  Text('Message your customers',
+                      style: theme.textTheme.titleLarge),
+                  Text(audience == 0
+                      ? 'No customers have agreed to offers yet. Ask them while billing.'
+                      : '$audience ${audience == 1 ? 'customer has' : 'customers have'} agreed to receive offers.'),
+                  const SizedBox(height: 12),
+                  _templatePicker(receipt: false),
+                  if (offer != null)
+                    Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(offer['text'] as String)),
+                  for (var i = 0; i < _values.length; i++)
+                    Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: TextField(
+                            controller: _values[i],
+                            maxLength: 500,
+                            decoration: InputDecoration(
+                                labelText: _fieldLabel(i)))),
+                  if (offer?['header'] == 'IMAGE')
+                    OutlinedButton.icon(
+                        onPressed: _busy ? null : _pickImage,
+                        icon: const Icon(Icons.image_outlined),
+                        label: Text(_offerImageName ?? 'Choose offer image')),
+                  if (offer?['header'] == 'IMAGE' && _offerImage == null)
+                    TextField(
+                        controller: _image,
+                        keyboardType: TextInputType.url,
+                        decoration: const InputDecoration(
+                            labelText: 'Offer image URL',
+                            helperText:
+                                'Public HTTPS link to your offer image')),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                      onPressed: connected &&
+                              _enabled &&
+                              !_busy &&
+                              offer != null &&
+                              audience > 0
+                          ? () => _preview(everyone: true)
+                          : null,
+                      icon: const Icon(Icons.campaign_outlined),
+                      label: Text('Send to all $audience customers')),
+                  if (_selected.isNotEmpty)
+                    OutlinedButton(
+                        onPressed: connected &&
+                                _enabled &&
+                                !_busy &&
+                                offer != null
+                            ? () => _preview(everyone: false)
+                            : null,
+                        child: Text('Send to ${_selected.length} selected')),
+                  if (_notice != null)
+                    Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(_notice!)),
+                  const SizedBox(height: 18),
                   Text('Customers', style: theme.textTheme.titleLarge),
                   const Text(
-                      'Customers appear after a new bill syncs with a WhatsApp choice. Select customers who agreed to offers.'),
+                      'Customers appear after a new bill syncs with a WhatsApp choice. To message only some of them, select up to 100.'),
                   if (_contacts.isEmpty)
                     const Padding(
                         padding: EdgeInsets.all(16),
@@ -432,51 +556,6 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
                         onPressed: _loadingMore ? null : _more,
                         child: Text(
                             _loadingMore ? 'Loading…' : 'Load more customers')),
-                  const SizedBox(height: 18),
-                  Text('Send an offer', style: theme.textTheme.titleLarge),
-                  Text(
-                      '${_selected.length} customers selected · up to 100 per campaign'),
-                  const SizedBox(height: 12),
-                  _templatePicker(receipt: false),
-                  if (offer != null)
-                    Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Text(offer['text'] as String)),
-                  for (var i = 0; i < _values.length; i++)
-                    Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: TextField(
-                            controller: _values[i],
-                            maxLength: 500,
-                            decoration: InputDecoration(
-                                labelText: 'Template field ${i + 1}'))),
-                  if (offer?['header'] == 'IMAGE')
-                    OutlinedButton.icon(
-                        onPressed: _busy ? null : _pickImage,
-                        icon: const Icon(Icons.image_outlined),
-                        label: Text(_offerImageName ?? 'Choose offer image')),
-                  if (offer?['header'] == 'IMAGE' && _offerImage == null)
-                    TextField(
-                        controller: _image,
-                        keyboardType: TextInputType.url,
-                        decoration: const InputDecoration(
-                            labelText: 'Offer image URL',
-                            helperText:
-                                'Public HTTPS link to your offer image')),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                      onPressed: connected &&
-                              _enabled &&
-                              !_busy &&
-                              _selected.isNotEmpty
-                          ? _preview
-                          : null,
-                      icon: const Icon(Icons.preview_outlined),
-                      label: const Text('Preview campaign')),
-                  if (_notice != null)
-                    Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Text(_notice!)),
                   const SizedBox(height: 22),
                   Text('Recent campaigns', style: theme.textTheme.titleLarge),
                   for (final c in _maps(_overview!['campaigns']))
@@ -500,6 +579,27 @@ class _WhatsappScreenState extends ConsumerState<WhatsappScreen> {
                                         },
                                   child: const Text('Cancel remaining'))
                               : null),
+                  const SizedBox(height: 18),
+                  Text('Customer feedback', style: theme.textTheme.titleLarge),
+                  if (_maps(_overview!['feedback']).isEmpty)
+                    const Text('Replies to your bill messages appear here.'),
+                  for (final m in _maps(_overview!['feedback']))
+                    ListTile(
+                        leading: Icon(switch (m['rating']) {
+                          'great' => Icons.sentiment_satisfied_alt_outlined,
+                          'bad' => Icons.sentiment_dissatisfied_outlined,
+                          'okay' => Icons.sentiment_neutral_outlined,
+                          _ => Icons.chat_outlined,
+                        }),
+                        title: Text([
+                          if (whatsappRatingLabel(m['rating']) != null)
+                            whatsappRatingLabel(m['rating'])!,
+                          '${m['customerName']}',
+                        ].join(' · ')),
+                        subtitle: Text([
+                          '${m['invoiceNumber']} · +${m['phone']}',
+                          if (m['comment'] != null) '${m['comment']}',
+                        ].join('\n'))),
                   const SizedBox(height: 18),
                   Text('Recent messages', style: theme.textTheme.titleLarge),
                   const Text(
@@ -530,15 +630,13 @@ class _ConnectionDialog extends StatefulWidget {
 class _ConnectionDialogState extends State<_ConnectionDialog> {
   late final _phone = TextEditingController(
       text: widget.phone.isEmpty ? '' : '+${widget.phone}');
-  final _phoneId = TextEditingController(),
-      _accountId = TextEditingController(),
+  final _accountId = TextEditingController(),
       _token = TextEditingController();
   bool _busy = false;
   String? _error;
   @override
   void dispose() {
     _phone.dispose();
-    _phoneId.dispose();
     _accountId.dispose();
     _token.dispose();
     super.dispose();
@@ -552,7 +650,6 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
     try {
       await widget.api.call('connectNumber', {
         'phone': _phone.text.trim(),
-        'phoneNumberId': _phoneId.text.trim(),
         'businessAccountId': _accountId.text.trim(),
         'accessToken': _token.text.trim()
       });
@@ -573,17 +670,8 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
             child: SingleChildScrollView(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Text(
-                  'Use the studio’s number registered with the WhatsApp Business Platform. The account must grant access to the StudioFlow Meta app. Phone app use alone does not provide API access.'),
+                  'Both come from your own Meta account, in Business settings. You only do this once.'),
               const SizedBox(height: 16),
-              TextField(
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                      labelText: 'Business number with country code')),
-              TextField(
-                  controller: _phoneId,
-                  decoration:
-                      const InputDecoration(labelText: 'Meta phone number ID')),
               TextField(
                   controller: _accountId,
                   decoration: const InputDecoration(
@@ -597,6 +685,13 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
                       labelText: 'Business access token',
                       helperText:
                           'Encrypted on the server. Saved tokens are never shown here.')),
+              TextField(
+                  controller: _phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                      labelText: 'Business number (optional)',
+                      helperText:
+                          'Only if your account has several. Start with +91.')),
               const SizedBox(height: 12),
               const Text(
                   'The number is verified with Meta. Messaging starts paused after connecting.'),

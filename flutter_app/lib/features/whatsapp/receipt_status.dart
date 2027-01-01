@@ -56,8 +56,10 @@ class _WhatsappReceiptStatusState extends ConsumerState<WhatsappReceiptStatus> {
             ? 'Checking status…'
             : _error ??
                 (_message == null
-                    ? 'No message is queued. Requested receipts are queued after the invoice syncs, when messaging is enabled.'
-                    : '${whatsappStateLabel(_message!['state'] as String)}${_message!['reason'] != null ? '\n${_message!['reason']}' : ''}')),
+                    ? 'No message is queued. Bills are sent after the invoice syncs and its payment is confirmed, when messaging is enabled.'
+                    : '${whatsappStateLabel(_message!['state'] as String)}${_message!['reason'] != null ? '\n${_message!['reason']}' : ''}'
+                        '${whatsappRatingLabel(_message!['rating']) != null ? '\nCustomer rating: ${whatsappRatingLabel(_message!['rating'])}' : ''}'
+                        '${_message!['comment'] != null ? '\n“${_message!['comment']}”' : ''}')),
         trailing: IconButton(
             onPressed: _loading ? null : _refresh,
             icon: const Icon(Icons.refresh),

@@ -1,10 +1,10 @@
 'use strict';
 
-const {randomUUID} = require('node:crypto');
+const {randomUUID,randomInt} = require('node:crypto');
 const {initializeApp} = require('firebase-admin/app');
 const {getFirestore, FieldValue} = require('firebase-admin/firestore');
 const {onCall, onRequest, HttpsError} = require('firebase-functions/v2/https');
-const {onDocumentCreated} = require('firebase-functions/v2/firestore');
+const {onDocumentCreated,onDocumentUpdated} = require('firebase-functions/v2/firestore');
 const {defineSecret} = require('firebase-functions/params');
 const {setGlobalOptions} = require('firebase-functions/v2');
 const w = require('./lib/whatsapp');
@@ -60,6 +60,55 @@ async function templates(c) {
   throw new HttpsError('resource-exhausted','Too many templates. Contact the integration administrator.');
 }
 
+async function saveConnection(s,uid,c) {
+  const sealed = w.sealToken(c.accessToken,s.id,tokenKey.value());
+  const pin = c.pin ? w.sealToken(c.pin,s.id,tokenKey.value()) : null;
+  await db.runTransaction(async tx=>{
+    const route = db.collection('whatsappPhoneRoutes').doc(c.phoneNumberId);
+    const connectionRef = db.collection('whatsappConnections').doc(s.id);
+    const [routeSnapshot,connectionSnapshot] = await Promise.all([tx.get(route),tx.get(connectionRef)]);
+    const existing = routeSnapshot.data();
+    const previous = connectionSnapshot.data();
+    if (existing && existing.studioId!==s.id) throw new HttpsError('already-exists','This number is already linked to another studio.');
+    if (previous && previous.phoneNumberId!==c.phoneNumberId) tx.delete(db.collection('whatsappPhoneRoutes').doc(previous.phoneNumberId));
+    tx.set(route,{studioId:s.id,businessAccountId:c.businessAccountId});
+    tx.set(connectionRef,{phone:c.phone,phoneNumberId:c.phoneNumberId,
+      businessAccountId:c.businessAccountId,token:sealed,
+      // The two-step PIN set on first registration. Meta asks for it again if
+      // the number is ever registered elsewhere.
+      registrationPin:pin || (previous?.phoneNumberId===c.phoneNumberId ? previous.registrationPin || null : null),
+      updatedAt:iso(),updatedBy:uid});
+    // A newly connected or changed number starts paused. Existing queued
+    // messages must not silently move to a different sender.
+    tx.set(s.collection('whatsapp').doc('settings'),{enabled:false,autoReceipts:false,receiptTemplate:'',receiptLanguage:'',updatedAt:iso(),updatedBy:uid});
+  });
+}
+
+// Meta's reviewers need a sample PDF for a template with a document header.
+async function sampleHandle(c) {
+  const pdf = await w.invoicePdf({studioSnapshot:{businessName:'Sample Studio'},customerName:'Sample Customer',
+    prefix:'INV',year:'2027',serial:1,createdAt:'Sample',currency:'INR',subtotalMinor:25000,discountMinor:0,taxMinor:0,
+    totalMinor:25000,payments:[{amountMinor:25000,status:'CONFIRMED_MANUAL'}],lines:[{serviceName:'Haircut',quantity:1,priceMinor:25000}]});
+  const session = await graph(c,`${process.env.WHATSAPP_APP_ID}/uploads?file_name=sample.pdf&file_length=${pdf.length}&file_type=application/pdf`,{method:'POST'});
+  const response = await fetch(`https://graph.facebook.com/${apiVersion}/${session.id}`,{method:'POST',
+    headers:{Authorization:`OAuth ${c.accessToken}`,file_offset:'0'},body:pdf,signal:AbortSignal.timeout(25000),redirect:'error'});
+  const data = await response.json().catch(()=>({}));
+  if (!response.ok || !data.h) throw new ProviderError(Number(data.error?.code) || response.status);
+  return data.h;
+}
+
+/// Submits the two StudioFlow templates for Meta's approval. Ones that exist
+/// already, in any state, are left alone.
+async function ensureTemplates(c) {
+  const present = new Set((await templates(c)).filter(t=>t.language==='en').map(t=>t.name));
+  const wanted = [w.FEEDBACK_TEMPLATE,w.OFFER_TEMPLATE].filter(name=>!present.has(name));
+  if (!wanted.length) return;
+  const handle = wanted.includes(w.FEEDBACK_TEMPLATE) ? await sampleHandle(c) : '';
+  for (const t of w.standardTemplates(handle).filter(t=>wanted.includes(t.name))) {
+    await graph(c,`${c.businessAccountId}/message_templates`,{method:'POST',body:t});
+  }
+}
+
 async function identity(request) {
   const auth = request.auth;
   if (!auth?.token.email_verified || auth.token.firebase?.sign_in_provider !== 'google.com') {
@@ -79,7 +128,8 @@ async function identity(request) {
 function publicJob(d) {
   return {id:d.id,kind:d.kind,phone:d.phone,customerName:d.customerName || '',
     state:d.state,reason:d.reason || null,invoiceNumber:d.invoiceNumber || null,
-    createdAt:d.createdAt,updatedAt:d.updatedAt,providerCode:d.providerCode || null};
+    createdAt:d.createdAt,updatedAt:d.updatedAt,providerCode:d.providerCode || null,
+    rating:d.rating || null,comment:d.comment || null,feedbackAt:d.feedbackAt || null};
 }
 
 exports.whatsappAdmin = onCall({secrets:[tokenKey],timeoutSeconds:120},async request=>{
@@ -94,44 +144,51 @@ exports.whatsappAdmin = onCall({secrets:[tokenKey],timeoutSeconds:120},async req
         throw new HttpsError('permission-denied','Invoice is not available to this account.');
       }
       const job = (await s.collection('whatsappMessages').doc(`receipt_${input.billId}`).get()).data();
+      if (!job && bill.status==='FINALIZED' && w.consentForBill(bill)?.receipt && !w.isPaid(bill)) {
+        return {message:{kind:'receipt',state:'waiting',reason:null}};
+      }
       return {message:job ? publicJob(job) : null};
     }
     if (account.role !== 'OWNER') throw new HttpsError('permission-denied','Only the owner can manage WhatsApp campaigns.');
     const settings = s.collection('whatsapp').doc('settings');
     if (input.action === 'connectNumber') {
-      const phone = w.phoneNumber(input.phone || '', '');
-      if (!phone || !String(input.phone).startsWith('+') || !/^\d{5,30}$/.test(input.phoneNumberId || '') ||
+      const wanted = input.phone ? w.phoneNumber(input.phone,'') : null;
+      if ((input.phone && (!wanted || !String(input.phone).startsWith('+'))) ||
         !/^\d{5,30}$/.test(input.businessAccountId || '') || typeof input.accessToken!=='string' ||
-        input.accessToken.length<20 || input.accessToken.length>4096) throw new w.InputError('Enter the business number, Meta account IDs and access token.');
-      const candidate = {phoneNumberId:input.phoneNumberId,businessAccountId:input.businessAccountId,accessToken:input.accessToken};
-      const numbers = await graph(candidate,`${candidate.businessAccountId}/phone_numbers?fields=id,display_phone_number,verified_name&limit=100`);
-      const matching = numbers.data?.find(p=>p.id===candidate.phoneNumberId && w.phoneNumber(p.display_phone_number,'')===phone);
-      if (!matching) throw new w.InputError('This number does not belong to the selected WhatsApp Business account.');
+        input.accessToken.length<20 || input.accessToken.length>4096) throw new w.InputError('Enter the WhatsApp Business account ID and access token.');
+      if (!process.env.WHATSAPP_APP_ID) throw new HttpsError('failed-precondition','The Meta app ID is missing on the messaging server.');
+      const candidate = {businessAccountId:input.businessAccountId,accessToken:input.accessToken};
+      const numbers = (await graph(candidate,`${candidate.businessAccountId}/phone_numbers?fields=id,display_phone_number,platform_type&limit=100`)).data || [];
+      const choices = wanted ? numbers.filter(n=>w.phoneNumber(n.display_phone_number,'')===wanted) : numbers;
+      if (!choices.length) throw new w.InputError('This number does not belong to the selected WhatsApp Business account.');
+      if (choices.length>1) throw new w.InputError('This account has more than one number. Enter the one to send from, starting with +.');
+      candidate.phoneNumberId = choices[0].id;
+      candidate.phone = w.phoneNumber(choices[0].display_phone_number,'');
+      if (!candidate.phone) throw new w.InputError('Meta did not return a usable phone number.');
       await templates(candidate);
-      const sealed = w.sealToken(candidate.accessToken,s.id,tokenKey.value());
-      await db.runTransaction(async tx=>{
-        const route = db.collection('whatsappPhoneRoutes').doc(candidate.phoneNumberId);
-        const connectionRef = db.collection('whatsappConnections').doc(s.id);
-        const [routeSnapshot,connectionSnapshot] = await Promise.all([tx.get(route),tx.get(connectionRef)]);
-        const existing = routeSnapshot.data();
-        const previous = connectionSnapshot.data();
-        if (existing && existing.studioId!==s.id) throw new HttpsError('already-exists','This number is already linked to another studio.');
-        if (previous && previous.phoneNumberId!==candidate.phoneNumberId) tx.delete(db.collection('whatsappPhoneRoutes').doc(previous.phoneNumberId));
-        tx.set(route,{studioId:s.id,businessAccountId:candidate.businessAccountId});
-        tx.set(connectionRef,{phone,phoneNumberId:candidate.phoneNumberId,
-          businessAccountId:candidate.businessAccountId,token:sealed,updatedAt:iso(),updatedBy:uid});
-        // A newly connected or changed number starts paused. Existing queued
-        // messages must not silently move to a different sender.
-        tx.set(settings,{enabled:false,autoReceipts:false,receiptTemplate:'',receiptLanguage:'',updatedAt:iso(),updatedBy:uid});
-      });
-      return {ok:true,phone};
+      // Delivery updates, feedback and STOP replies arrive through this.
+      await graph(candidate,`${candidate.businessAccountId}/subscribed_apps`,{method:'POST'});
+      // A number already on the platform must not be registered again. That
+      // could break the owner's existing setup.
+      if (choices[0].platform_type!=='CLOUD_API') {
+        candidate.pin = String(randomInt(0,1000000)).padStart(6,'0');
+        await graph(candidate,`${candidate.phoneNumberId}/register`,{method:'POST',body:{messaging_product:'whatsapp',pin:candidate.pin}});
+      }
+      await saveConnection(s,uid,candidate);
+      // The owner can submit these from the app if Meta refuses them here.
+      let templatesSubmitted = true;
+      try { await ensureTemplates(candidate); } catch { templatesSubmitted = false; }
+      return {ok:true,phone:candidate.phone,templatesSubmitted};
     }
     const c = await connection(s.id);
     if (input.action === 'overview') {
-      const [cfg,msg,campaigns] = await Promise.all([settings.get(),
+      const [cfg,msg,campaigns,audience,feedback] = await Promise.all([settings.get(),
         s.collection('whatsappMessages').orderBy('createdAt','desc').limit(30).get(),
-        s.collection('whatsappCampaigns').orderBy('createdAt','desc').limit(15).get()]);
-      return {connected:c !== null,phone:c?.phone || null,settings:cfg.data() || {enabled:false,autoReceipts:false},
+        s.collection('whatsappCampaigns').orderBy('createdAt','desc').limit(15).get(),
+        s.collection('whatsappContacts').where('marketing','==',true).count().get(),
+        s.collection('whatsappMessages').orderBy('feedbackAt','desc').limit(20).get()]);
+      return {connected:c !== null,phone:c?.phone || null,
+        audience:audience.data().count,feedback:feedback.docs.map(d=>publicJob(d.data())),settings:cfg.data() || {enabled:false,autoReceipts:false},
         messages:msg.docs.map(d=>publicJob(d.data())),
         campaigns:campaigns.docs.map(d=>{const v=d.data();return {id:d.id,state:v.state,count:v.count,
           templateName:v.templateName,preview:v.preview,createdAt:v.createdAt};}),
@@ -157,16 +214,26 @@ exports.whatsappAdmin = onCall({secrets:[tokenKey],timeoutSeconds:120},async req
     if (!c) throw new HttpsError('failed-precondition','Connect the studio WhatsApp Business Platform number before enabling messages.');
     if (input.action === 'templates') {
       const all = await templates(c);
-      return {templates:all.filter(t=>w.approvedTemplate(t,'receipt') || w.approvedTemplate(t,'marketing')).map(w.templateSummary)};
+      return {templates:all.filter(t=>w.approvedTemplate(t,'receipt') || w.approvedTemplate(t,'marketing')).map(w.templateSummary),
+        // Lets the owner see where Meta's review of the built-in ones stands.
+        standard:[w.FEEDBACK_TEMPLATE,w.OFFER_TEMPLATE].map(name=>{
+          const t = all.find(t=>t.name===name && t.language==='en');
+          return {name,status:t?.status || 'MISSING',category:t?.category || null};
+        })};
+    }
+    if (input.action === 'createTemplates') {
+      if (!process.env.WHATSAPP_APP_ID) throw new HttpsError('failed-precondition','The Meta app ID is missing on the messaging server.');
+      await ensureTemplates(c);
+      return {ok:true};
     }
     if (input.action === 'saveSettings') {
       if (typeof input.enabled !== 'boolean' || typeof input.autoReceipts !== 'boolean') throw new w.InputError('Invalid settings.');
       if (input.enabled) {
         const appId = process.env.WHATSAPP_APP_ID;
-        if (!appId) throw new HttpsError('failed-precondition','The StudioFlow Meta app and webhook need to be configured.');
+        if (!appId) throw new HttpsError('failed-precondition','The Meta app ID is missing on the messaging server.');
         const subscriptions = await graph(c,`${c.businessAccountId}/subscribed_apps`);
         if (!subscriptions.data?.some(a=>(a.whatsapp_business_api_data?.id || a.id)===appId)) {
-          throw new w.InputError('Subscribe this business account to the StudioFlow app webhook before enabling messages.');
+          throw new w.InputError('Connect the number again before enabling messages. Its updates are not linked to your Meta app.');
         }
       }
       if (input.autoReceipts) {
@@ -178,8 +245,9 @@ exports.whatsappAdmin = onCall({secrets:[tokenKey],timeoutSeconds:120},async req
       return {ok:true};
     }
     if (input.action === 'previewCampaign') {
-      if (!Array.isArray(input.phones) || !input.phones.length || input.phones.length>100 || input.phones.some(p=>!/^\d{7,15}$/.test(p))) {
-        throw new w.InputError('Choose 1–100 opted-in customers.');
+      if (input.everyone !== true && (!Array.isArray(input.phones) || !input.phones.length || input.phones.length>100 ||
+        input.phones.some(p=>typeof p!=='string' || !/^\d{7,15}$/.test(p)))) {
+        throw new w.InputError('Choose 1–100 customers, or send to everyone who agreed.');
       }
       const cfg = (await settings.get()).data();
       if (!cfg?.enabled) throw new w.InputError('Turn on WhatsApp sending first.');
@@ -195,14 +263,22 @@ exports.whatsappAdmin = onCall({secrets:[tokenKey],timeoutSeconds:120},async req
         uploadedImageId=uploaded.id;
       }
       const payload = w.campaignPayload(t,{values:input.values,imageUrl:input.imageUrl,uploadedImageId});
-      const contacts = await db.getAll(...[...new Set(input.phones)].map(p=>s.collection('whatsappContacts').doc(p)));
-      const eligible = w.recipients(contacts.filter(d=>d.exists).map(d=>d.data()),input.phones);
+      let contacts, phones = input.phones;
+      if (input.everyone === true) {
+        // Read on the server, so "everyone" never depends on which page of
+        // customers the phone had loaded.
+        contacts = (await s.collection('whatsappContacts').where('marketing','==',true).limit(w.MAX_RECIPIENTS+1).get()).docs;
+        if (contacts.length>w.MAX_RECIPIENTS) throw new w.InputError('More than 1,000 customers agreed to offers. Select customers in smaller groups.');
+        if (!contacts.length) throw new w.InputError('No customers have agreed to offers yet.');
+        phones = contacts.map(d=>d.data().phone);
+      } else contacts = await db.getAll(...[...new Set(phones)].map(p=>s.collection('whatsappContacts').doc(p)));
+      const eligible = w.recipients(contacts.filter(d=>d.exists).map(d=>d.data()),phones);
       if (!eligible.length) throw new w.InputError('None of the selected customers currently allow offers.');
       const id = randomUUID();
       const preview = t.components.find(c=>c.type==='BODY').text.replace(/\{\{(\d+)\}\}/g,(_,n)=>input.values[Number(n)-1]);
       await s.collection('whatsappCampaigns').doc(id).create({state:'DRAFT',payload,recipients:eligible,
         senderPhoneNumberId:c.phoneNumberId,templateName:t.name,language:t.language,preview,count:eligible.length,createdAt:iso(),createdBy:uid});
-      return {id,count:eligible.length,excluded:input.phones.length-eligible.length,preview};
+      return {id,count:eligible.length,excluded:phones.length-eligible.length,preview};
     }
     if (input.action === 'sendCampaign') {
       if (!safeId(input.campaignId)) throw new w.InputError('Invalid campaign.');
@@ -240,13 +316,9 @@ exports.whatsappAdmin = onCall({secrets:[tokenKey],timeoutSeconds:120},async req
   }
 });
 
-exports.whatsappBillCreated = onDocumentCreated({document:'studios/{studioId}/records/{recordId}',
-  secrets:[tokenKey],retry:true},async event=>{
-  const bill = event.data?.data();
-  if (bill?.kind !== 'bills' || bill.status !== 'FINALIZED') return;
+async function queueReceipt(s,bill) {
   const consent = w.consentForBill(bill);
   if (!consent) return;
-  const s = studio(event.params.studioId);
   const contactRef = s.collection('whatsappContacts').doc(consent.phone);
   const jobRef = s.collection('whatsappMessages').doc(`receipt_${bill.id}`);
   const settingsRef = s.collection('whatsapp').doc('settings');
@@ -254,16 +326,29 @@ exports.whatsappBillCreated = onDocumentCreated({document:'studios/{studioId}/re
   await db.runTransaction(async tx=>{
     const [contact,job,cfg] = await Promise.all([tx.get(contactRef),tx.get(jobRef),tx.get(settingsRef)]);
     tx.set(contactRef,w.contactFromBill(bill,contact.data()));
-    if (!consent.receipt || job.exists) return;
+    // An unpaid bill waits. Confirming its payment queues the message.
+    if (!consent.receipt || job.exists || !w.isPaid(bill)) return;
     const settings = cfg.data();
     const enabled = settings?.enabled === true && settings.autoReceipts === true && connected !== null;
     tx.create(jobRef,{id:jobRef.id,kind:'receipt',billId:bill.id,phone:consent.phone,
       senderPhoneNumberId:connected?.phoneNumberId || '',
       customerName:bill.customerName || '',employeeId:bill.employeeId,
       invoiceNumber:w.invoiceNumber(bill),state:enabled?'queued':'skipped',
-      reason:enabled?null:'Automatic receipts were not enabled when this bill synced.',
+      reason:enabled?null:'Automatic bills were not enabled when this bill was paid.',
       templateName:settings?.receiptTemplate || '',language:settings?.receiptLanguage || '',createdAt:iso(),updatedAt:iso()});
   });
+}
+
+const billTrigger = {document:'studios/{studioId}/records/{recordId}',secrets:[tokenKey],retry:true};
+exports.whatsappBillCreated = onDocumentCreated(billTrigger,async event=>{
+  const bill = event.data?.data();
+  if (bill?.kind !== 'bills' || bill.status !== 'FINALIZED') return;
+  await queueReceipt(studio(event.params.studioId),bill);
+});
+exports.whatsappBillPaid = onDocumentUpdated(billTrigger,async event=>{
+  const before = event.data?.before.data(), bill = event.data?.after.data();
+  if (bill?.kind !== 'bills' || bill.status !== 'FINALIZED' || !w.isPaid(bill) || w.isPaid(before)) return;
+  await queueReceipt(studio(event.params.studioId),bill);
 });
 
 exports.whatsappMessageCreated = onDocumentCreated({document:'studios/{studioId}/whatsappMessages/{messageId}',
@@ -329,6 +414,7 @@ exports.whatsappMessageCreated = onDocumentCreated({document:'studios/{studioId}
     await db.runTransaction(async tx=>{
       const current = (await tx.get(ref)).data();
       tx.update(ref,{state:w.deliveryState(current.state,'accepted'),providerMessageId:messageId,updatedAt:iso()});
+      if (job.kind==='receipt') tx.set(s.collection('whatsappContacts').doc(job.phone),{lastReceiptId:ref.id},{merge:true});
     });
   } catch (error) {
     const state = error instanceof w.InputError ? 'skipped' :
@@ -343,6 +429,29 @@ exports.whatsappMessageCreated = onDocumentCreated({document:'studios/{studioId}
     });
   }
 });
+
+// A tapped button rates its own bill. A typed reply within a week is kept as the
+// comment for that customer's latest bill, or for the message it quotes.
+async function saveFeedback(s,contactRef,phone,message) {
+  const at = new Date(Number(message.timestamp)*1000);
+  if (!Number.isFinite(at.getTime())) return;
+  const reply = w.feedbackReply(message.button?.payload);
+  const comment = typeof message.text?.body==='string' ? message.text.body.trim().slice(0,1000) : '';
+  if (!reply && !comment) return;
+  await db.runTransaction(async tx=>{
+    const jobId = reply?.jobId || (await tx.get(contactRef)).data()?.lastReceiptId;
+    if (!safeId(jobId)) return;
+    const jobRef = s.collection('whatsappMessages').doc(jobId);
+    const job = (await tx.get(jobRef)).data();
+    if (job?.kind!=='receipt' || job.phone!==phone) return;
+    if (!reply && at.getTime()-Date.parse(job.createdAt)>7*86400000) return;
+    // Meta may redeliver or reorder webhooks. The newest answer wins.
+    const key = reply ? 'ratedAt' : 'commentedAt';
+    if (job[key] && job[key]>=at.toISOString()) return;
+    tx.update(jobRef,{...(reply?{rating:reply.rating}:{comment}),[key]:at.toISOString(),
+      feedbackAt:[job.feedbackAt || '',at.toISOString()].sort().at(-1)});
+  });
+}
 
 exports.whatsappWebhook = onRequest({secrets:[appSecret,verifyToken],maxInstances:2},async (req,res)=>{
   if (req.method==='GET') {
@@ -382,13 +491,13 @@ exports.whatsappWebhook = onRequest({secrets:[appSecret,verifyToken],maxInstance
       }
       for (const message of value.messages || []) {
         const text = message.text?.body || message.button?.payload || message.interactive?.button_reply?.id;
-        if (!w.isStop(text)) continue;
         let phone = w.phoneNumber(message.from || '', '');
         if (!phone && typeof message.from_user_id==='string') {
           phone = (await s.collection('whatsappUsers').doc(w.hash(message.from_user_id)).get()).data()?.phone;
         }
         if (!phone) continue;
         const ref = s.collection('whatsappContacts').doc(phone);
+        if (!w.isStop(text)) { await saveFeedback(s,ref,phone,message); continue; }
         await db.runTransaction(async tx=>{
           const previous = (await tx.get(ref)).data();
           // WhatsApp timestamps have second precision. An opt-out wins over
