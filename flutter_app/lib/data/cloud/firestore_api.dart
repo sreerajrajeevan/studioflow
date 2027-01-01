@@ -9,6 +9,7 @@ import 'package:firebase_core/firebase_core.dart';
 
 import '../../core/money.dart';
 import '../../core/daily_pay_engine.dart';
+import '../../core/leave_rules.dart';
 import '../daily_pay.dart';
 import 'cloud_api.dart';
 import 'cloud_store.dart';
@@ -30,6 +31,9 @@ class FirestoreApi extends CloudApi {
        _testUid = uid,
        _testEmail = email,
        super(baseUrl: 'https://unused.invalid', tokens: MemoryTokenStore());
+
+  @override
+  bool get supportsLeave => true;
 
   final CloudStore store;
   final FirebaseFirestore? _database;
@@ -378,7 +382,15 @@ class FirestoreApi extends CloudApi {
       records = records.where('employeeId', isEqualTo: a.employeeId);
     for (final row in await changed(records)) {
       final kind = row['kind'] as String;
-      final data = kind == 'bills' ? _billView(checkedBill(row)) : row;
+      final data = switch (kind) {
+        'bills' => _billView(checkedBill(row)),
+        'attendance' => {
+            ...row,
+            for (final key in ['checkInAt', 'receivedAt'])
+              key: (row[key] as Timestamp?)?.toDate().toUtc().toIso8601String(),
+          },
+        _ => row,
+      };
       (out[kind] ??= <_Json>[]).add(data);
     }
     return out;
@@ -414,18 +426,13 @@ class FirestoreApi extends CloudApi {
           return _access(s, id, revoke: true, inactive: data);
         batch.set(s.collection('employees').doc(id), data);
       case 'attendance':
-        final date = parts[1];
-        batch.set(s.collection('records').doc('att_${date}_$id'), {
-          ...data,
-          'kind': 'attendance',
-          'employeeId': id,
-          'date': date,
-          ...payDateFields(
-            DateTime.parse('${date}T00:00:00Z')
-                .subtract(const Duration(minutes: 330)),
-          ),
-          'markedBy': a.ownerName,
-        });
+        await _putAttendance(s, a, parts[1], id, data);
+        await DailyPayRepository(db, a.studioId)
+            .reconcile('att_${parts[1]}_$id');
+        return null;
+      case 'leaves':
+        await _putLeave(s, id, data);
+        return null;
       case 'advances':
         final ref = s.collection('records').doc('adv_$id');
         await db.runTransaction((tx) async {
@@ -443,10 +450,89 @@ class FirestoreApi extends CloudApi {
         throw CloudApiException('Unsupported write.', status: 400);
     }
     await batch.commit();
-    if (parts.first == 'attendance')
-      await DailyPayRepository(db, a.studioId).reconcile('att_${parts[1]}_$id');
     return null;
   });
+
+  /// A team member can only add today's login, once. Only the owner can
+  /// add or change any other day (firestore.rules enforces the same).
+  Future<void> _putAttendance(
+    _Ref s,
+    CloudAccount a,
+    String date,
+    String employeeId,
+    _Json data,
+  ) => _refusable(() async {
+    final ref = s.collection('records').doc('att_${date}_$employeeId');
+    await db.runTransaction((tx) async {
+      final old = (await tx.get(ref)).data();
+      if (a.isStaff) {
+        if (old != null) {
+          // An interrupted upload is retried; anything else is the owner's.
+          if (old['status'] == data['status']) return;
+          throw CloudApiException('The owner has set this day.', status: 409);
+        }
+        if (date != payDateFields(DateTime.now())['payDate']) {
+          throw CloudApiException(
+            'This day has passed. Ask the owner to add it.',
+            status: 409,
+          );
+        }
+      }
+      final checkIn = data['checkInAt'] as String?;
+      tx.set(ref, {
+        ...data,
+        if (checkIn != null)
+          'checkInAt': Timestamp.fromDate(DateTime.parse(checkIn)),
+        if (checkIn != null) 'receivedAt': old?['receivedAt'] ?? now,
+        'kind': 'attendance',
+        'employeeId': employeeId,
+        'date': date,
+        ...payDateFields(
+          DateTime.parse('${date}T00:00:00Z')
+              .subtract(const Duration(minutes: 330)),
+        ),
+        'markedBy': a.ownerName,
+      });
+      tx.set(marker(s), stamp);
+    });
+  });
+
+  Future<void> _putLeave(_Ref s, String id, _Json data) => _refusable(() async {
+    final ref = s.collection('records').doc('leave_$id');
+    await db.runTransaction((tx) async {
+      final old = (await tx.get(ref)).data();
+      if (!leaveCanReplace(
+        old == null ? null : leaveVersionOf(old),
+        leaveVersionOf(data),
+      )) {
+        throw CloudApiException('This leave has changed.', status: 409);
+      }
+      tx.set(ref, {...data, 'kind': 'leaves', 'id': id});
+      tx.set(marker(s), stamp);
+    });
+  });
+
+  /// The rules can refuse one record (a passed date, a wrong phone
+  /// clock) without this phone having lost access: report it as that
+  /// record's conflict so the rest of the sync goes on.
+  static Future<void> _refusable(Future<void> Function() write) async {
+    try {
+      await write();
+    } on FirebaseException catch (e) {
+      if (e.code != 'permission-denied') rethrow;
+      throw CloudApiException(
+        'The studio did not accept this. Check the date on this phone, or '
+        'ask the owner.',
+        status: 409,
+      );
+    }
+  }
+
+  static LeaveVersion leaveVersionOf(Map<String, Object?> m) => (
+    status: LeaveStatus.parse(m['status'] as String),
+    requestedAt: DateTime.parse(m['requestedAt'] as String),
+    cancelRequestedAt: DateTime.tryParse('${m['cancelRequestedAt']}'),
+  );
 
   static _Json _billView(_Json row) {
     final confirmations = row['confirmed'] as Map? ?? {};

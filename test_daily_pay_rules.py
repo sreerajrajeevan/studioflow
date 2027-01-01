@@ -90,7 +90,9 @@ contribute(gb,105000,29500,400000,100000,626,20000,denied=True)
 commit(owner,w(s+'/paySetups/e',**dict(setup,grade='junior',groomingEnabled=False)))
 issue('disabledGroom',350000,dict(g,perKm=300,perHalfHour=7500,travel=375,extraTime=15000,employeeTotal=65375),denied=True)
 # Existing day retains Senior grade even after reassignment.
-commit(staff,w(s+'/records/'+attid,**dict(att,status='HALF_DAY')))
+# Only the owner corrects a marked day; staff would be setting their own wage.
+commit(staff,w(s+'/records/'+attid,**dict(att,status='HALF_DAY')),denied=True)
+commit(owner,w(s+'/records/'+attid,**dict(att,status='HALF_DAY')))
 half=dict(state,units=5000,wage=52500,total=142313,revision=state['revision']+1,lastSource=attid,operation='attendance')
 apply(half)
 assert balance['base']==142313 and state['incentive']==29500

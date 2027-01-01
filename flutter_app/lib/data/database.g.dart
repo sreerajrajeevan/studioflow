@@ -6582,9 +6582,30 @@ class $AttendanceRecordsTable extends AttendanceRecords
   late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
       'updated_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _checkInAtMeta =
+      const VerificationMeta('checkInAt');
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, employeeId, dateKey, status, markedBy, markedAt, updatedAt];
+  late final GeneratedColumn<DateTime> checkInAt = GeneratedColumn<DateTime>(
+      'check_in_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _receivedAtMeta =
+      const VerificationMeta('receivedAt');
+  @override
+  late final GeneratedColumn<DateTime> receivedAt = GeneratedColumn<DateTime>(
+      'received_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        employeeId,
+        dateKey,
+        status,
+        markedBy,
+        markedAt,
+        updatedAt,
+        checkInAt,
+        receivedAt
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -6636,6 +6657,18 @@ class $AttendanceRecordsTable extends AttendanceRecords
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('check_in_at')) {
+      context.handle(
+          _checkInAtMeta,
+          checkInAt.isAcceptableOrUnknown(
+              data['check_in_at']!, _checkInAtMeta));
+    }
+    if (data.containsKey('received_at')) {
+      context.handle(
+          _receivedAtMeta,
+          receivedAt.isAcceptableOrUnknown(
+              data['received_at']!, _receivedAtMeta));
+    }
     return context;
   }
 
@@ -6663,6 +6696,10 @@ class $AttendanceRecordsTable extends AttendanceRecords
           .read(DriftSqlType.dateTime, data['${effectivePrefix}marked_at'])!,
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      checkInAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}check_in_at']),
+      receivedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}received_at']),
     );
   }
 
@@ -6680,6 +6717,13 @@ class AttendanceRow extends DataClass implements Insertable<AttendanceRow> {
   final String markedBy;
   final DateTime markedAt;
   final DateTime updatedAt;
+
+  /// When the person marked themselves present, by the phone's clock.
+  /// Null when the owner filled the day in afterwards.
+  final DateTime? checkInAt;
+
+  /// When the server received that login (synced studios only).
+  final DateTime? receivedAt;
   const AttendanceRow(
       {required this.id,
       required this.employeeId,
@@ -6687,7 +6731,9 @@ class AttendanceRow extends DataClass implements Insertable<AttendanceRow> {
       required this.status,
       required this.markedBy,
       required this.markedAt,
-      required this.updatedAt});
+      required this.updatedAt,
+      this.checkInAt,
+      this.receivedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -6698,6 +6744,12 @@ class AttendanceRow extends DataClass implements Insertable<AttendanceRow> {
     map['marked_by'] = Variable<String>(markedBy);
     map['marked_at'] = Variable<DateTime>(markedAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || checkInAt != null) {
+      map['check_in_at'] = Variable<DateTime>(checkInAt);
+    }
+    if (!nullToAbsent || receivedAt != null) {
+      map['received_at'] = Variable<DateTime>(receivedAt);
+    }
     return map;
   }
 
@@ -6710,6 +6762,12 @@ class AttendanceRow extends DataClass implements Insertable<AttendanceRow> {
       markedBy: Value(markedBy),
       markedAt: Value(markedAt),
       updatedAt: Value(updatedAt),
+      checkInAt: checkInAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(checkInAt),
+      receivedAt: receivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receivedAt),
     );
   }
 
@@ -6724,6 +6782,8 @@ class AttendanceRow extends DataClass implements Insertable<AttendanceRow> {
       markedBy: serializer.fromJson<String>(json['markedBy']),
       markedAt: serializer.fromJson<DateTime>(json['markedAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      checkInAt: serializer.fromJson<DateTime?>(json['checkInAt']),
+      receivedAt: serializer.fromJson<DateTime?>(json['receivedAt']),
     );
   }
   @override
@@ -6737,6 +6797,8 @@ class AttendanceRow extends DataClass implements Insertable<AttendanceRow> {
       'markedBy': serializer.toJson<String>(markedBy),
       'markedAt': serializer.toJson<DateTime>(markedAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'checkInAt': serializer.toJson<DateTime?>(checkInAt),
+      'receivedAt': serializer.toJson<DateTime?>(receivedAt),
     };
   }
 
@@ -6747,7 +6809,9 @@ class AttendanceRow extends DataClass implements Insertable<AttendanceRow> {
           String? status,
           String? markedBy,
           DateTime? markedAt,
-          DateTime? updatedAt}) =>
+          DateTime? updatedAt,
+          Value<DateTime?> checkInAt = const Value.absent(),
+          Value<DateTime?> receivedAt = const Value.absent()}) =>
       AttendanceRow(
         id: id ?? this.id,
         employeeId: employeeId ?? this.employeeId,
@@ -6756,6 +6820,8 @@ class AttendanceRow extends DataClass implements Insertable<AttendanceRow> {
         markedBy: markedBy ?? this.markedBy,
         markedAt: markedAt ?? this.markedAt,
         updatedAt: updatedAt ?? this.updatedAt,
+        checkInAt: checkInAt.present ? checkInAt.value : this.checkInAt,
+        receivedAt: receivedAt.present ? receivedAt.value : this.receivedAt,
       );
   AttendanceRow copyWithCompanion(AttendanceRecordsCompanion data) {
     return AttendanceRow(
@@ -6767,6 +6833,9 @@ class AttendanceRow extends DataClass implements Insertable<AttendanceRow> {
       markedBy: data.markedBy.present ? data.markedBy.value : this.markedBy,
       markedAt: data.markedAt.present ? data.markedAt.value : this.markedAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      checkInAt: data.checkInAt.present ? data.checkInAt.value : this.checkInAt,
+      receivedAt:
+          data.receivedAt.present ? data.receivedAt.value : this.receivedAt,
     );
   }
 
@@ -6779,14 +6848,16 @@ class AttendanceRow extends DataClass implements Insertable<AttendanceRow> {
           ..write('status: $status, ')
           ..write('markedBy: $markedBy, ')
           ..write('markedAt: $markedAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('checkInAt: $checkInAt, ')
+          ..write('receivedAt: $receivedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
-      id, employeeId, dateKey, status, markedBy, markedAt, updatedAt);
+  int get hashCode => Object.hash(id, employeeId, dateKey, status, markedBy,
+      markedAt, updatedAt, checkInAt, receivedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -6797,7 +6868,9 @@ class AttendanceRow extends DataClass implements Insertable<AttendanceRow> {
           other.status == this.status &&
           other.markedBy == this.markedBy &&
           other.markedAt == this.markedAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.checkInAt == this.checkInAt &&
+          other.receivedAt == this.receivedAt);
 }
 
 class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRow> {
@@ -6808,6 +6881,8 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRow> {
   final Value<String> markedBy;
   final Value<DateTime> markedAt;
   final Value<DateTime> updatedAt;
+  final Value<DateTime?> checkInAt;
+  final Value<DateTime?> receivedAt;
   const AttendanceRecordsCompanion({
     this.id = const Value.absent(),
     this.employeeId = const Value.absent(),
@@ -6816,6 +6891,8 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRow> {
     this.markedBy = const Value.absent(),
     this.markedAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.checkInAt = const Value.absent(),
+    this.receivedAt = const Value.absent(),
   });
   AttendanceRecordsCompanion.insert({
     this.id = const Value.absent(),
@@ -6825,6 +6902,8 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRow> {
     required String markedBy,
     required DateTime markedAt,
     required DateTime updatedAt,
+    this.checkInAt = const Value.absent(),
+    this.receivedAt = const Value.absent(),
   })  : employeeId = Value(employeeId),
         dateKey = Value(dateKey),
         status = Value(status),
@@ -6839,6 +6918,8 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRow> {
     Expression<String>? markedBy,
     Expression<DateTime>? markedAt,
     Expression<DateTime>? updatedAt,
+    Expression<DateTime>? checkInAt,
+    Expression<DateTime>? receivedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -6848,6 +6929,8 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRow> {
       if (markedBy != null) 'marked_by': markedBy,
       if (markedAt != null) 'marked_at': markedAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (checkInAt != null) 'check_in_at': checkInAt,
+      if (receivedAt != null) 'received_at': receivedAt,
     });
   }
 
@@ -6858,7 +6941,9 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRow> {
       Value<String>? status,
       Value<String>? markedBy,
       Value<DateTime>? markedAt,
-      Value<DateTime>? updatedAt}) {
+      Value<DateTime>? updatedAt,
+      Value<DateTime?>? checkInAt,
+      Value<DateTime?>? receivedAt}) {
     return AttendanceRecordsCompanion(
       id: id ?? this.id,
       employeeId: employeeId ?? this.employeeId,
@@ -6867,6 +6952,8 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRow> {
       markedBy: markedBy ?? this.markedBy,
       markedAt: markedAt ?? this.markedAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      checkInAt: checkInAt ?? this.checkInAt,
+      receivedAt: receivedAt ?? this.receivedAt,
     );
   }
 
@@ -6894,6 +6981,12 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRow> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (checkInAt.present) {
+      map['check_in_at'] = Variable<DateTime>(checkInAt.value);
+    }
+    if (receivedAt.present) {
+      map['received_at'] = Variable<DateTime>(receivedAt.value);
+    }
     return map;
   }
 
@@ -6906,7 +6999,9 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRow> {
           ..write('status: $status, ')
           ..write('markedBy: $markedBy, ')
           ..write('markedAt: $markedAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('checkInAt: $checkInAt, ')
+          ..write('receivedAt: $receivedAt')
           ..write(')'))
         .toString();
   }
@@ -7286,6 +7381,531 @@ class AttendanceAuditEventsCompanion
           ..write('newStatus: $newStatus, ')
           ..write('actor: $actor, ')
           ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LeaveRequestsTable extends LeaveRequests
+    with TableInfo<$LeaveRequestsTable, LeaveRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LeaveRequestsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _employeeIdMeta =
+      const VerificationMeta('employeeId');
+  @override
+  late final GeneratedColumn<String> employeeId = GeneratedColumn<String>(
+      'employee_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES employees (id) ON DELETE RESTRICT'));
+  static const VerificationMeta _dateKeyMeta =
+      const VerificationMeta('dateKey');
+  @override
+  late final GeneratedColumn<String> dateKey = GeneratedColumn<String>(
+      'date_key', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  @override
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+      'reason', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _requestedAtMeta =
+      const VerificationMeta('requestedAt');
+  @override
+  late final GeneratedColumn<DateTime> requestedAt = GeneratedColumn<DateTime>(
+      'requested_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _requestedByMeta =
+      const VerificationMeta('requestedBy');
+  @override
+  late final GeneratedColumn<String> requestedBy = GeneratedColumn<String>(
+      'requested_by', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _cancelRequestedAtMeta =
+      const VerificationMeta('cancelRequestedAt');
+  @override
+  late final GeneratedColumn<DateTime> cancelRequestedAt =
+      GeneratedColumn<DateTime>('cancel_requested_at', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _decidedByMeta =
+      const VerificationMeta('decidedBy');
+  @override
+  late final GeneratedColumn<String> decidedBy = GeneratedColumn<String>(
+      'decided_by', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _decidedAtMeta =
+      const VerificationMeta('decidedAt');
+  @override
+  late final GeneratedColumn<DateTime> decidedAt = GeneratedColumn<DateTime>(
+      'decided_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        employeeId,
+        dateKey,
+        status,
+        reason,
+        requestedAt,
+        requestedBy,
+        cancelRequestedAt,
+        decidedBy,
+        decidedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'leave_requests';
+  @override
+  VerificationContext validateIntegrity(Insertable<LeaveRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('employee_id')) {
+      context.handle(
+          _employeeIdMeta,
+          employeeId.isAcceptableOrUnknown(
+              data['employee_id']!, _employeeIdMeta));
+    } else if (isInserting) {
+      context.missing(_employeeIdMeta);
+    }
+    if (data.containsKey('date_key')) {
+      context.handle(_dateKeyMeta,
+          dateKey.isAcceptableOrUnknown(data['date_key']!, _dateKeyMeta));
+    } else if (isInserting) {
+      context.missing(_dateKeyMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('reason')) {
+      context.handle(_reasonMeta,
+          reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta));
+    }
+    if (data.containsKey('requested_at')) {
+      context.handle(
+          _requestedAtMeta,
+          requestedAt.isAcceptableOrUnknown(
+              data['requested_at']!, _requestedAtMeta));
+    } else if (isInserting) {
+      context.missing(_requestedAtMeta);
+    }
+    if (data.containsKey('requested_by')) {
+      context.handle(
+          _requestedByMeta,
+          requestedBy.isAcceptableOrUnknown(
+              data['requested_by']!, _requestedByMeta));
+    } else if (isInserting) {
+      context.missing(_requestedByMeta);
+    }
+    if (data.containsKey('cancel_requested_at')) {
+      context.handle(
+          _cancelRequestedAtMeta,
+          cancelRequestedAt.isAcceptableOrUnknown(
+              data['cancel_requested_at']!, _cancelRequestedAtMeta));
+    }
+    if (data.containsKey('decided_by')) {
+      context.handle(_decidedByMeta,
+          decidedBy.isAcceptableOrUnknown(data['decided_by']!, _decidedByMeta));
+    }
+    if (data.containsKey('decided_at')) {
+      context.handle(_decidedAtMeta,
+          decidedAt.isAcceptableOrUnknown(data['decided_at']!, _decidedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LeaveRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LeaveRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      employeeId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}employee_id'])!,
+      dateKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}date_key'])!,
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      reason: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}reason']),
+      requestedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}requested_at'])!,
+      requestedBy: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}requested_by'])!,
+      cancelRequestedAt: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}cancel_requested_at']),
+      decidedBy: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}decided_by']),
+      decidedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}decided_at']),
+    );
+  }
+
+  @override
+  $LeaveRequestsTable createAlias(String alias) {
+    return $LeaveRequestsTable(attachedDatabase, alias);
+  }
+}
+
+class LeaveRow extends DataClass implements Insertable<LeaveRow> {
+  final String id;
+  final String employeeId;
+  final String dateKey;
+  final String status;
+  final String? reason;
+  final DateTime requestedAt;
+  final String requestedBy;
+  final DateTime? cancelRequestedAt;
+  final String? decidedBy;
+  final DateTime? decidedAt;
+  const LeaveRow(
+      {required this.id,
+      required this.employeeId,
+      required this.dateKey,
+      required this.status,
+      this.reason,
+      required this.requestedAt,
+      required this.requestedBy,
+      this.cancelRequestedAt,
+      this.decidedBy,
+      this.decidedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['employee_id'] = Variable<String>(employeeId);
+    map['date_key'] = Variable<String>(dateKey);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || reason != null) {
+      map['reason'] = Variable<String>(reason);
+    }
+    map['requested_at'] = Variable<DateTime>(requestedAt);
+    map['requested_by'] = Variable<String>(requestedBy);
+    if (!nullToAbsent || cancelRequestedAt != null) {
+      map['cancel_requested_at'] = Variable<DateTime>(cancelRequestedAt);
+    }
+    if (!nullToAbsent || decidedBy != null) {
+      map['decided_by'] = Variable<String>(decidedBy);
+    }
+    if (!nullToAbsent || decidedAt != null) {
+      map['decided_at'] = Variable<DateTime>(decidedAt);
+    }
+    return map;
+  }
+
+  LeaveRequestsCompanion toCompanion(bool nullToAbsent) {
+    return LeaveRequestsCompanion(
+      id: Value(id),
+      employeeId: Value(employeeId),
+      dateKey: Value(dateKey),
+      status: Value(status),
+      reason:
+          reason == null && nullToAbsent ? const Value.absent() : Value(reason),
+      requestedAt: Value(requestedAt),
+      requestedBy: Value(requestedBy),
+      cancelRequestedAt: cancelRequestedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cancelRequestedAt),
+      decidedBy: decidedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(decidedBy),
+      decidedAt: decidedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(decidedAt),
+    );
+  }
+
+  factory LeaveRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LeaveRow(
+      id: serializer.fromJson<String>(json['id']),
+      employeeId: serializer.fromJson<String>(json['employeeId']),
+      dateKey: serializer.fromJson<String>(json['dateKey']),
+      status: serializer.fromJson<String>(json['status']),
+      reason: serializer.fromJson<String?>(json['reason']),
+      requestedAt: serializer.fromJson<DateTime>(json['requestedAt']),
+      requestedBy: serializer.fromJson<String>(json['requestedBy']),
+      cancelRequestedAt:
+          serializer.fromJson<DateTime?>(json['cancelRequestedAt']),
+      decidedBy: serializer.fromJson<String?>(json['decidedBy']),
+      decidedAt: serializer.fromJson<DateTime?>(json['decidedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'employeeId': serializer.toJson<String>(employeeId),
+      'dateKey': serializer.toJson<String>(dateKey),
+      'status': serializer.toJson<String>(status),
+      'reason': serializer.toJson<String?>(reason),
+      'requestedAt': serializer.toJson<DateTime>(requestedAt),
+      'requestedBy': serializer.toJson<String>(requestedBy),
+      'cancelRequestedAt': serializer.toJson<DateTime?>(cancelRequestedAt),
+      'decidedBy': serializer.toJson<String?>(decidedBy),
+      'decidedAt': serializer.toJson<DateTime?>(decidedAt),
+    };
+  }
+
+  LeaveRow copyWith(
+          {String? id,
+          String? employeeId,
+          String? dateKey,
+          String? status,
+          Value<String?> reason = const Value.absent(),
+          DateTime? requestedAt,
+          String? requestedBy,
+          Value<DateTime?> cancelRequestedAt = const Value.absent(),
+          Value<String?> decidedBy = const Value.absent(),
+          Value<DateTime?> decidedAt = const Value.absent()}) =>
+      LeaveRow(
+        id: id ?? this.id,
+        employeeId: employeeId ?? this.employeeId,
+        dateKey: dateKey ?? this.dateKey,
+        status: status ?? this.status,
+        reason: reason.present ? reason.value : this.reason,
+        requestedAt: requestedAt ?? this.requestedAt,
+        requestedBy: requestedBy ?? this.requestedBy,
+        cancelRequestedAt: cancelRequestedAt.present
+            ? cancelRequestedAt.value
+            : this.cancelRequestedAt,
+        decidedBy: decidedBy.present ? decidedBy.value : this.decidedBy,
+        decidedAt: decidedAt.present ? decidedAt.value : this.decidedAt,
+      );
+  LeaveRow copyWithCompanion(LeaveRequestsCompanion data) {
+    return LeaveRow(
+      id: data.id.present ? data.id.value : this.id,
+      employeeId:
+          data.employeeId.present ? data.employeeId.value : this.employeeId,
+      dateKey: data.dateKey.present ? data.dateKey.value : this.dateKey,
+      status: data.status.present ? data.status.value : this.status,
+      reason: data.reason.present ? data.reason.value : this.reason,
+      requestedAt:
+          data.requestedAt.present ? data.requestedAt.value : this.requestedAt,
+      requestedBy:
+          data.requestedBy.present ? data.requestedBy.value : this.requestedBy,
+      cancelRequestedAt: data.cancelRequestedAt.present
+          ? data.cancelRequestedAt.value
+          : this.cancelRequestedAt,
+      decidedBy: data.decidedBy.present ? data.decidedBy.value : this.decidedBy,
+      decidedAt: data.decidedAt.present ? data.decidedAt.value : this.decidedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LeaveRow(')
+          ..write('id: $id, ')
+          ..write('employeeId: $employeeId, ')
+          ..write('dateKey: $dateKey, ')
+          ..write('status: $status, ')
+          ..write('reason: $reason, ')
+          ..write('requestedAt: $requestedAt, ')
+          ..write('requestedBy: $requestedBy, ')
+          ..write('cancelRequestedAt: $cancelRequestedAt, ')
+          ..write('decidedBy: $decidedBy, ')
+          ..write('decidedAt: $decidedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, employeeId, dateKey, status, reason,
+      requestedAt, requestedBy, cancelRequestedAt, decidedBy, decidedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LeaveRow &&
+          other.id == this.id &&
+          other.employeeId == this.employeeId &&
+          other.dateKey == this.dateKey &&
+          other.status == this.status &&
+          other.reason == this.reason &&
+          other.requestedAt == this.requestedAt &&
+          other.requestedBy == this.requestedBy &&
+          other.cancelRequestedAt == this.cancelRequestedAt &&
+          other.decidedBy == this.decidedBy &&
+          other.decidedAt == this.decidedAt);
+}
+
+class LeaveRequestsCompanion extends UpdateCompanion<LeaveRow> {
+  final Value<String> id;
+  final Value<String> employeeId;
+  final Value<String> dateKey;
+  final Value<String> status;
+  final Value<String?> reason;
+  final Value<DateTime> requestedAt;
+  final Value<String> requestedBy;
+  final Value<DateTime?> cancelRequestedAt;
+  final Value<String?> decidedBy;
+  final Value<DateTime?> decidedAt;
+  final Value<int> rowid;
+  const LeaveRequestsCompanion({
+    this.id = const Value.absent(),
+    this.employeeId = const Value.absent(),
+    this.dateKey = const Value.absent(),
+    this.status = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.requestedAt = const Value.absent(),
+    this.requestedBy = const Value.absent(),
+    this.cancelRequestedAt = const Value.absent(),
+    this.decidedBy = const Value.absent(),
+    this.decidedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LeaveRequestsCompanion.insert({
+    required String id,
+    required String employeeId,
+    required String dateKey,
+    required String status,
+    this.reason = const Value.absent(),
+    required DateTime requestedAt,
+    required String requestedBy,
+    this.cancelRequestedAt = const Value.absent(),
+    this.decidedBy = const Value.absent(),
+    this.decidedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        employeeId = Value(employeeId),
+        dateKey = Value(dateKey),
+        status = Value(status),
+        requestedAt = Value(requestedAt),
+        requestedBy = Value(requestedBy);
+  static Insertable<LeaveRow> custom({
+    Expression<String>? id,
+    Expression<String>? employeeId,
+    Expression<String>? dateKey,
+    Expression<String>? status,
+    Expression<String>? reason,
+    Expression<DateTime>? requestedAt,
+    Expression<String>? requestedBy,
+    Expression<DateTime>? cancelRequestedAt,
+    Expression<String>? decidedBy,
+    Expression<DateTime>? decidedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (employeeId != null) 'employee_id': employeeId,
+      if (dateKey != null) 'date_key': dateKey,
+      if (status != null) 'status': status,
+      if (reason != null) 'reason': reason,
+      if (requestedAt != null) 'requested_at': requestedAt,
+      if (requestedBy != null) 'requested_by': requestedBy,
+      if (cancelRequestedAt != null) 'cancel_requested_at': cancelRequestedAt,
+      if (decidedBy != null) 'decided_by': decidedBy,
+      if (decidedAt != null) 'decided_at': decidedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LeaveRequestsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? employeeId,
+      Value<String>? dateKey,
+      Value<String>? status,
+      Value<String?>? reason,
+      Value<DateTime>? requestedAt,
+      Value<String>? requestedBy,
+      Value<DateTime?>? cancelRequestedAt,
+      Value<String?>? decidedBy,
+      Value<DateTime?>? decidedAt,
+      Value<int>? rowid}) {
+    return LeaveRequestsCompanion(
+      id: id ?? this.id,
+      employeeId: employeeId ?? this.employeeId,
+      dateKey: dateKey ?? this.dateKey,
+      status: status ?? this.status,
+      reason: reason ?? this.reason,
+      requestedAt: requestedAt ?? this.requestedAt,
+      requestedBy: requestedBy ?? this.requestedBy,
+      cancelRequestedAt: cancelRequestedAt ?? this.cancelRequestedAt,
+      decidedBy: decidedBy ?? this.decidedBy,
+      decidedAt: decidedAt ?? this.decidedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (employeeId.present) {
+      map['employee_id'] = Variable<String>(employeeId.value);
+    }
+    if (dateKey.present) {
+      map['date_key'] = Variable<String>(dateKey.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
+    }
+    if (requestedAt.present) {
+      map['requested_at'] = Variable<DateTime>(requestedAt.value);
+    }
+    if (requestedBy.present) {
+      map['requested_by'] = Variable<String>(requestedBy.value);
+    }
+    if (cancelRequestedAt.present) {
+      map['cancel_requested_at'] = Variable<DateTime>(cancelRequestedAt.value);
+    }
+    if (decidedBy.present) {
+      map['decided_by'] = Variable<String>(decidedBy.value);
+    }
+    if (decidedAt.present) {
+      map['decided_at'] = Variable<DateTime>(decidedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LeaveRequestsCompanion(')
+          ..write('id: $id, ')
+          ..write('employeeId: $employeeId, ')
+          ..write('dateKey: $dateKey, ')
+          ..write('status: $status, ')
+          ..write('reason: $reason, ')
+          ..write('requestedAt: $requestedAt, ')
+          ..write('requestedBy: $requestedBy, ')
+          ..write('cancelRequestedAt: $cancelRequestedAt, ')
+          ..write('decidedBy: $decidedBy, ')
+          ..write('decidedAt: $decidedAt, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -11653,6 +12273,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $AttendanceRecordsTable(this);
   late final $AttendanceAuditEventsTable attendanceAuditEvents =
       $AttendanceAuditEventsTable(this);
+  late final $LeaveRequestsTable leaveRequests = $LeaveRequestsTable(this);
   late final $SalaryAdvancesTable salaryAdvances = $SalaryAdvancesTable(this);
   late final $PayrollSettingsTable payrollSettings =
       $PayrollSettingsTable(this);
@@ -11685,6 +12306,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         billingAuditEvents,
         attendanceRecords,
         attendanceAuditEvents,
+        leaveRequests,
         salaryAdvances,
         payrollSettings,
         payrollRuns,
@@ -12805,6 +13427,20 @@ final class $$EmployeesTableReferences
         manager.$state.copyWith(prefetchedData: cache));
   }
 
+  static MultiTypedResultKey<$LeaveRequestsTable, List<LeaveRow>>
+      _leaveRequestsRefsTable(_$AppDatabase db) =>
+          MultiTypedResultKey.fromTable(db.leaveRequests,
+              aliasName: 'employees__id__leave_requests__employee_id');
+
+  $$LeaveRequestsTableProcessedTableManager get leaveRequestsRefs {
+    final manager = $$LeaveRequestsTableTableManager($_db, $_db.leaveRequests)
+        .filter((f) => f.employeeId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_leaveRequestsRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+
   static MultiTypedResultKey<$SalaryAdvancesTable, List<AdvanceRow>>
       _salaryAdvancesRefsTable(_$AppDatabase db) =>
           MultiTypedResultKey.fromTable(db.salaryAdvances,
@@ -12876,6 +13512,27 @@ class $$EmployeesTableFilterComposer
             $$AttendanceRecordsTableFilterComposer(
               $db: $db,
               $table: $db.attendanceRecords,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+
+  Expression<bool> leaveRequestsRefs(
+      Expression<bool> Function($$LeaveRequestsTableFilterComposer f) f) {
+    final $$LeaveRequestsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.leaveRequests,
+        getReferencedColumn: (t) => t.employeeId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$LeaveRequestsTableFilterComposer(
+              $db: $db,
+              $table: $db.leaveRequests,
               $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
               joinBuilder: joinBuilder,
               $removeJoinBuilderFromRootComposer:
@@ -13014,6 +13671,27 @@ class $$EmployeesTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> leaveRequestsRefs<T extends Object>(
+      Expression<T> Function($$LeaveRequestsTableAnnotationComposer a) f) {
+    final $$LeaveRequestsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.leaveRequests,
+        getReferencedColumn: (t) => t.employeeId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$LeaveRequestsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.leaveRequests,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+
   Expression<T> salaryAdvancesRefs<T extends Object>(
       Expression<T> Function($$SalaryAdvancesTableAnnotationComposer a) f) {
     final $$SalaryAdvancesTableAnnotationComposer composer = $composerBuilder(
@@ -13048,7 +13726,9 @@ class $$EmployeesTableTableManager extends RootTableManager<
     (EmployeeRow, $$EmployeesTableReferences),
     EmployeeRow,
     PrefetchHooks Function(
-        {bool attendanceRecordsRefs, bool salaryAdvancesRefs})> {
+        {bool attendanceRecordsRefs,
+        bool leaveRequestsRefs,
+        bool salaryAdvancesRefs})> {
   $$EmployeesTableTableManager(_$AppDatabase db, $EmployeesTable table)
       : super(TableManagerState(
           db: db,
@@ -13122,11 +13802,14 @@ class $$EmployeesTableTableManager extends RootTableManager<
                   ))
               .toList(),
           prefetchHooksCallback: (
-              {attendanceRecordsRefs = false, salaryAdvancesRefs = false}) {
+              {attendanceRecordsRefs = false,
+              leaveRequestsRefs = false,
+              salaryAdvancesRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [
                 if (attendanceRecordsRefs) db.attendanceRecords,
+                if (leaveRequestsRefs) db.leaveRequests,
                 if (salaryAdvancesRefs) db.salaryAdvances
               ],
               addJoins: null,
@@ -13144,6 +13827,18 @@ class $$EmployeesTableTableManager extends RootTableManager<
                         managerFromTypedResult: (p0) =>
                             $$EmployeesTableReferences(db, table, p0)
                                 .attendanceRecordsRefs,
+                        currentColumn: 'id',
+                        referencedColumn: 'employee_id',
+                        typedResults: items),
+                  if (leaveRequestsRefs)
+                    await $_getPrefetchedDataByColumns<EmployeeRow,
+                            $EmployeesTable, LeaveRow, $LeaveRequestsTable>(
+                        currentTable: table,
+                        referencedTable: $$EmployeesTableReferences
+                            ._leaveRequestsRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$EmployeesTableReferences(db, table, p0)
+                                .leaveRequestsRefs,
                         currentColumn: 'id',
                         referencedColumn: 'employee_id',
                         typedResults: items),
@@ -13178,7 +13873,9 @@ typedef $$EmployeesTableProcessedTableManager = ProcessedTableManager<
     (EmployeeRow, $$EmployeesTableReferences),
     EmployeeRow,
     PrefetchHooks Function(
-        {bool attendanceRecordsRefs, bool salaryAdvancesRefs})>;
+        {bool attendanceRecordsRefs,
+        bool leaveRequestsRefs,
+        bool salaryAdvancesRefs})>;
 typedef $$BillDraftsTableCreateCompanionBuilder = BillDraftsCompanion Function({
   required String draftId,
   Value<String?> billingEmployeeId,
@@ -15686,6 +16383,8 @@ typedef $$AttendanceRecordsTableCreateCompanionBuilder
   required String markedBy,
   required DateTime markedAt,
   required DateTime updatedAt,
+  Value<DateTime?> checkInAt,
+  Value<DateTime?> receivedAt,
 });
 typedef $$AttendanceRecordsTableUpdateCompanionBuilder
     = AttendanceRecordsCompanion Function({
@@ -15696,6 +16395,8 @@ typedef $$AttendanceRecordsTableUpdateCompanionBuilder
   Value<String> markedBy,
   Value<DateTime> markedAt,
   Value<DateTime> updatedAt,
+  Value<DateTime?> checkInAt,
+  Value<DateTime?> receivedAt,
 });
 
 final class $$AttendanceRecordsTableReferences extends BaseReferences<
@@ -15745,6 +16446,12 @@ class $$AttendanceRecordsTableFilterComposer
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<DateTime> get checkInAt => $composableBuilder(
+      column: $table.checkInAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get receivedAt => $composableBuilder(
+      column: $table.receivedAt, builder: (column) => ColumnFilters(column));
+
   $$EmployeesTableFilterComposer get employeeId {
     final $$EmployeesTableFilterComposer composer = $composerBuilder(
         composer: this,
@@ -15793,6 +16500,12 @@ class $$AttendanceRecordsTableOrderingComposer
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<DateTime> get checkInAt => $composableBuilder(
+      column: $table.checkInAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get receivedAt => $composableBuilder(
+      column: $table.receivedAt, builder: (column) => ColumnOrderings(column));
+
   $$EmployeesTableOrderingComposer get employeeId {
     final $$EmployeesTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -15840,6 +16553,12 @@ class $$AttendanceRecordsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get checkInAt =>
+      $composableBuilder(column: $table.checkInAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get receivedAt => $composableBuilder(
+      column: $table.receivedAt, builder: (column) => column);
 
   $$EmployeesTableAnnotationComposer get employeeId {
     final $$EmployeesTableAnnotationComposer composer = $composerBuilder(
@@ -15894,6 +16613,8 @@ class $$AttendanceRecordsTableTableManager extends RootTableManager<
             Value<String> markedBy = const Value.absent(),
             Value<DateTime> markedAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
+            Value<DateTime?> checkInAt = const Value.absent(),
+            Value<DateTime?> receivedAt = const Value.absent(),
           }) =>
               AttendanceRecordsCompanion(
             id: id,
@@ -15903,6 +16624,8 @@ class $$AttendanceRecordsTableTableManager extends RootTableManager<
             markedBy: markedBy,
             markedAt: markedAt,
             updatedAt: updatedAt,
+            checkInAt: checkInAt,
+            receivedAt: receivedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -15912,6 +16635,8 @@ class $$AttendanceRecordsTableTableManager extends RootTableManager<
             required String markedBy,
             required DateTime markedAt,
             required DateTime updatedAt,
+            Value<DateTime?> checkInAt = const Value.absent(),
+            Value<DateTime?> receivedAt = const Value.absent(),
           }) =>
               AttendanceRecordsCompanion.insert(
             id: id,
@@ -15921,6 +16646,8 @@ class $$AttendanceRecordsTableTableManager extends RootTableManager<
             markedBy: markedBy,
             markedAt: markedAt,
             updatedAt: updatedAt,
+            checkInAt: checkInAt,
+            receivedAt: receivedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
@@ -16188,6 +16915,358 @@ typedef $$AttendanceAuditEventsTableProcessedTableManager
         ),
         AttendanceAuditRow,
         PrefetchHooks Function()>;
+typedef $$LeaveRequestsTableCreateCompanionBuilder = LeaveRequestsCompanion
+    Function({
+  required String id,
+  required String employeeId,
+  required String dateKey,
+  required String status,
+  Value<String?> reason,
+  required DateTime requestedAt,
+  required String requestedBy,
+  Value<DateTime?> cancelRequestedAt,
+  Value<String?> decidedBy,
+  Value<DateTime?> decidedAt,
+  Value<int> rowid,
+});
+typedef $$LeaveRequestsTableUpdateCompanionBuilder = LeaveRequestsCompanion
+    Function({
+  Value<String> id,
+  Value<String> employeeId,
+  Value<String> dateKey,
+  Value<String> status,
+  Value<String?> reason,
+  Value<DateTime> requestedAt,
+  Value<String> requestedBy,
+  Value<DateTime?> cancelRequestedAt,
+  Value<String?> decidedBy,
+  Value<DateTime?> decidedAt,
+  Value<int> rowid,
+});
+
+final class $$LeaveRequestsTableReferences
+    extends BaseReferences<_$AppDatabase, $LeaveRequestsTable, LeaveRow> {
+  $$LeaveRequestsTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static $EmployeesTable _employeeIdTable(_$AppDatabase db) =>
+      db.employees.createAlias('leave_requests__employee_id__employees__id');
+
+  $$EmployeesTableProcessedTableManager get employeeId {
+    final $_column = $_itemColumn<String>('employee_id')!;
+
+    final manager = $$EmployeesTableTableManager($_db, $_db.employees)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_employeeIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$LeaveRequestsTableFilterComposer
+    extends Composer<_$AppDatabase, $LeaveRequestsTable> {
+  $$LeaveRequestsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get dateKey => $composableBuilder(
+      column: $table.dateKey, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get reason => $composableBuilder(
+      column: $table.reason, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get requestedAt => $composableBuilder(
+      column: $table.requestedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get requestedBy => $composableBuilder(
+      column: $table.requestedBy, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get cancelRequestedAt => $composableBuilder(
+      column: $table.cancelRequestedAt,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get decidedBy => $composableBuilder(
+      column: $table.decidedBy, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get decidedAt => $composableBuilder(
+      column: $table.decidedAt, builder: (column) => ColumnFilters(column));
+
+  $$EmployeesTableFilterComposer get employeeId {
+    final $$EmployeesTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.employeeId,
+        referencedTable: $db.employees,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$EmployeesTableFilterComposer(
+              $db: $db,
+              $table: $db.employees,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$LeaveRequestsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LeaveRequestsTable> {
+  $$LeaveRequestsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get dateKey => $composableBuilder(
+      column: $table.dateKey, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get reason => $composableBuilder(
+      column: $table.reason, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get requestedAt => $composableBuilder(
+      column: $table.requestedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get requestedBy => $composableBuilder(
+      column: $table.requestedBy, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get cancelRequestedAt => $composableBuilder(
+      column: $table.cancelRequestedAt,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get decidedBy => $composableBuilder(
+      column: $table.decidedBy, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get decidedAt => $composableBuilder(
+      column: $table.decidedAt, builder: (column) => ColumnOrderings(column));
+
+  $$EmployeesTableOrderingComposer get employeeId {
+    final $$EmployeesTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.employeeId,
+        referencedTable: $db.employees,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$EmployeesTableOrderingComposer(
+              $db: $db,
+              $table: $db.employees,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$LeaveRequestsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LeaveRequestsTable> {
+  $$LeaveRequestsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get dateKey =>
+      $composableBuilder(column: $table.dateKey, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get requestedAt => $composableBuilder(
+      column: $table.requestedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get requestedBy => $composableBuilder(
+      column: $table.requestedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get cancelRequestedAt => $composableBuilder(
+      column: $table.cancelRequestedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get decidedBy =>
+      $composableBuilder(column: $table.decidedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get decidedAt =>
+      $composableBuilder(column: $table.decidedAt, builder: (column) => column);
+
+  $$EmployeesTableAnnotationComposer get employeeId {
+    final $$EmployeesTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.employeeId,
+        referencedTable: $db.employees,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$EmployeesTableAnnotationComposer(
+              $db: $db,
+              $table: $db.employees,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$LeaveRequestsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $LeaveRequestsTable,
+    LeaveRow,
+    $$LeaveRequestsTableFilterComposer,
+    $$LeaveRequestsTableOrderingComposer,
+    $$LeaveRequestsTableAnnotationComposer,
+    $$LeaveRequestsTableCreateCompanionBuilder,
+    $$LeaveRequestsTableUpdateCompanionBuilder,
+    (LeaveRow, $$LeaveRequestsTableReferences),
+    LeaveRow,
+    PrefetchHooks Function({bool employeeId})> {
+  $$LeaveRequestsTableTableManager(_$AppDatabase db, $LeaveRequestsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LeaveRequestsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LeaveRequestsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LeaveRequestsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> employeeId = const Value.absent(),
+            Value<String> dateKey = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<String?> reason = const Value.absent(),
+            Value<DateTime> requestedAt = const Value.absent(),
+            Value<String> requestedBy = const Value.absent(),
+            Value<DateTime?> cancelRequestedAt = const Value.absent(),
+            Value<String?> decidedBy = const Value.absent(),
+            Value<DateTime?> decidedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              LeaveRequestsCompanion(
+            id: id,
+            employeeId: employeeId,
+            dateKey: dateKey,
+            status: status,
+            reason: reason,
+            requestedAt: requestedAt,
+            requestedBy: requestedBy,
+            cancelRequestedAt: cancelRequestedAt,
+            decidedBy: decidedBy,
+            decidedAt: decidedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String employeeId,
+            required String dateKey,
+            required String status,
+            Value<String?> reason = const Value.absent(),
+            required DateTime requestedAt,
+            required String requestedBy,
+            Value<DateTime?> cancelRequestedAt = const Value.absent(),
+            Value<String?> decidedBy = const Value.absent(),
+            Value<DateTime?> decidedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              LeaveRequestsCompanion.insert(
+            id: id,
+            employeeId: employeeId,
+            dateKey: dateKey,
+            status: status,
+            reason: reason,
+            requestedAt: requestedAt,
+            requestedBy: requestedBy,
+            cancelRequestedAt: cancelRequestedAt,
+            decidedBy: decidedBy,
+            decidedAt: decidedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$LeaveRequestsTable, LeaveRow>(table),
+                    $$LeaveRequestsTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({employeeId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (employeeId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.employeeId,
+                    referencedTable:
+                        $$LeaveRequestsTableReferences._employeeIdTable(db),
+                    referencedColumn:
+                        $$LeaveRequestsTableReferences._employeeIdTable(db).id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$LeaveRequestsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $LeaveRequestsTable,
+    LeaveRow,
+    $$LeaveRequestsTableFilterComposer,
+    $$LeaveRequestsTableOrderingComposer,
+    $$LeaveRequestsTableAnnotationComposer,
+    $$LeaveRequestsTableCreateCompanionBuilder,
+    $$LeaveRequestsTableUpdateCompanionBuilder,
+    (LeaveRow, $$LeaveRequestsTableReferences),
+    LeaveRow,
+    PrefetchHooks Function({bool employeeId})>;
 typedef $$SalaryAdvancesTableCreateCompanionBuilder = SalaryAdvancesCompanion
     Function({
   required String id,
@@ -19662,6 +20741,8 @@ class $AppDatabaseManager {
       $$AttendanceRecordsTableTableManager(_db, _db.attendanceRecords);
   $$AttendanceAuditEventsTableTableManager get attendanceAuditEvents =>
       $$AttendanceAuditEventsTableTableManager(_db, _db.attendanceAuditEvents);
+  $$LeaveRequestsTableTableManager get leaveRequests =>
+      $$LeaveRequestsTableTableManager(_db, _db.leaveRequests);
   $$SalaryAdvancesTableTableManager get salaryAdvances =>
       $$SalaryAdvancesTableTableManager(_db, _db.salaryAdvances);
   $$PayrollSettingsTableTableManager get payrollSettings =>

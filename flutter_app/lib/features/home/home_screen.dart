@@ -23,6 +23,7 @@ class HomeScreen extends ConsumerWidget {
               ? ref.watch(pendingSalaryRequestsProvider)
               : ref.watch(pendingAdvanceCountProvider).valueOrNull ?? 0)
         : 0;
+    final pendingLeave = owner ? ref.watch(pendingLeaveCountProvider) : 0;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final actions = <(String, String, IconData, String)>[
@@ -166,7 +167,11 @@ class HomeScreen extends ConsumerWidget {
                       key: ValueKey('home_link_${action.$1}'),
                       label: action.$2,
                       icon: action.$3,
-                      badge: action.$1 == 'advances' ? pending : 0,
+                      badge: switch (action.$1) {
+                        'advances' => pending,
+                        'attendance' => pendingLeave,
+                        _ => 0,
+                      },
                       onTap: () => context.push(action.$4),
                     ),
                   ),

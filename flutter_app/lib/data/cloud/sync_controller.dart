@@ -437,6 +437,7 @@ class CloudController extends StateNotifier<CloudState> {
     await _ref.read(attendanceProvider.notifier).load();
     await _ref.read(billingHistoryProvider.notifier).refresh();
     _ref.read(advancesRevisionProvider.notifier).state++;
+    _ref.read(leavesRevisionProvider.notifier).state++;
   }
 
   @override

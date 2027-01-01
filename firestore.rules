@@ -360,6 +360,45 @@ service cloud.firestore {
         allow update: if member() && request.resource.data.serial == resource.data.serial + 1
           && issued(request.resource.data);
       }
+      // Attendance: a team member can add only their own login for today,
+      // once. The owner marks or corrects everything else.
+      function dateKey(t) {
+        return string(t.year())+'-'+(t.month()<10?'0':'')+string(t.month())+'-'+(t.day()<10?'0':'')+string(t.day());
+      }
+      function onLeave(e,date) {
+        let path=recordPath('leave_'+date+'_'+e);
+        return exists(path) && get(path).data.status in ['APPROVED','CANCEL_PENDING'];
+      }
+      function loginToday(d) {
+        return d.status=='PRESENT' && d.date==dateKey(request.time+duration.value(330,'m'))
+          && d.keys().hasOnly(['kind','employeeId','date','status','markedBy','updated','checkInAt','receivedAt','payAt','payDate','payDay','payPeriod'])
+          && (!('checkInAt' in d) || (d.receivedAt==request.time && d.checkInAt is timestamp
+            && d.checkInAt<=request.time+duration.value(5,'m') && dateKey(d.checkInAt+duration.value(330,'m'))==d.date))
+          && !onLeave(d.employeeId,d.date);
+      }
+      // Leave: one document per person per date. Staff ask (today to 30
+      // days ahead) and ask to cancel; only the owner approves either.
+      function leaveDay(date) {
+        let p=date.split('-');
+        return int(timestamp.date(int(p[0]),int(p[1]),int(p[2])).toMillis() / 86400000);
+      }
+      function leaveShape(d,id) {
+        return d.kind=='leaves' && d.keys().hasOnly(['kind','id','employeeId','date','status','reason','requestedAt','requestedBy','cancelRequestedAt','decidedBy','decidedAt','updated'])
+          && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.id==d.date+'_'+d.employeeId && id=='leave_'+d.id
+          && d.status in ['PENDING','APPROVED','DECLINED','WITHDRAWN','CANCEL_PENDING','CANCELLED']
+          && (d.reason==null || (d.reason is string && d.reason.size()<=500))
+          && d.requestedAt is string && d.requestedBy is string;
+      }
+      function leaveAsk(d) {
+        return d.status in ['PENDING','WITHDRAWN'] && d.decidedBy==null && d.decidedAt==null && d.cancelRequestedAt==null
+          && leaveDay(d.date)>=salaryDay() && leaveDay(d.date)<=salaryDay()+30;
+      }
+      function leaveChange(d,old) {
+        return (old.status in ['PENDING','DECLINED','WITHDRAWN','CANCELLED'] && leaveAsk(d))
+          || (old.status=='APPROVED' && d.status=='CANCEL_PENDING' && d.cancelRequestedAt is string
+            && leaveDay(d.date)>=salaryDay()
+            && d.diff(old).affectedKeys().hasOnly(['status','cancelRequestedAt','updated']));
+      }
       match /records/{id} {
         function marked(d) {
           return d.kind == 'attendance' && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
@@ -392,7 +431,8 @@ service cloud.firestore {
         function change(d,old) {
           let keys = d.diff(old).affectedKeys();
           return d.employeeId == old.employeeId && d.kind == old.kind &&
-            (marked(d) ||
+            ((marked(d) && owner(s)) ||
+             (leaveShape(d,id) && (owner(s) || leaveChange(d,old))) ||
              (d.kind == 'advances' && owner(s) && advance(d) && d.amountMinor == old.amountMinor
               && old.status == 'PENDING' && d.status in ['APPROVED','DECLINED','REJECTED']) ||
              (d.kind == 'bills' && old.status == 'FINALIZED' &&
@@ -406,7 +446,9 @@ service cloud.firestore {
           get(/databases/$(database)/documents/accounts/$(request.auth.uid)).data.employeeId == resource.data.employeeId));
         allow list: if mine(s,resource.data.employeeId);
         allow create: if stamped() && mine(s,request.resource.data.employeeId)
-          && (marked(request.resource.data) || advance(request.resource.data)
+          && ((marked(request.resource.data) && (owner(s) || loginToday(request.resource.data)))
+            || (leaveShape(request.resource.data,id) && (owner(s) || leaveAsk(request.resource.data)))
+            || advance(request.resource.data)
             || (request.resource.data.kind == 'bills' && issuedBill(request.resource.data)));
         allow update: if stamped() && mine(s,resource.data.employeeId)
           && change(request.resource.data,resource.data);

@@ -124,10 +124,38 @@ class AttendanceRecords extends Table {
   DateTimeColumn get markedAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 
+  /// When the person marked themselves present, by the phone's clock.
+  /// Null when the owner filled the day in afterwards.
+  DateTimeColumn get checkInAt => dateTime().nullable()();
+
+  /// When the server received that login (synced studios only).
+  DateTimeColumn get receivedAt => dateTime().nullable()();
+
   @override
   List<Set<Column>> get uniqueKeys => [
         {employeeId, dateKey},
       ];
+}
+
+/// One person's leave for one date, from request to decision. The id is
+/// '<date>_<employee>', so a date can never be requested twice; a closed
+/// request is replaced by the next one.
+@DataClassName('LeaveRow')
+class LeaveRequests extends Table {
+  TextColumn get id => text()();
+  TextColumn get employeeId =>
+      text().references(Employees, #id, onDelete: KeyAction.restrict)();
+  TextColumn get dateKey => text()();
+  TextColumn get status => text()(); // LeaveStatus.code
+  TextColumn get reason => text().nullable()();
+  DateTimeColumn get requestedAt => dateTime()();
+  TextColumn get requestedBy => text()();
+  DateTimeColumn get cancelRequestedAt => dateTime().nullable()();
+  TextColumn get decidedBy => text().nullable()();
+  DateTimeColumn get decidedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }
 
 /// Append-only audit for attendance marking and corrections.
@@ -530,6 +558,7 @@ class SyncMetadata extends Table {
   BillingAuditEvents,
   AttendanceRecords,
   AttendanceAuditEvents,
+  LeaveRequests,
   SalaryAdvances,
   PayrollSettings,
   PayrollRuns,
@@ -558,7 +587,7 @@ class AppDatabase extends _$AppDatabase {
       AppDatabase(executor);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -596,6 +625,9 @@ class AppDatabase extends _$AppDatabase {
               case 7:
                 await _migrate7To8(m);
                 version = 8;
+              case 8:
+                await _migrate8To9(m);
+                version = 9;
               default:
                 throw StateError(
                   'No migration defined from schema v$version to v$to',
@@ -727,6 +759,16 @@ class AppDatabase extends _$AppDatabase {
   Future<void> _migrate7To8(Migrator m) async {
     await _addColumnIfMissing(m, draftLines, draftLines.customReason);
     await _addColumnIfMissing(m, billLines, billLines.customReason);
+  }
+
+  /// v8 -> v9: login times on attendance, and leave requests. Additive:
+  /// days marked before this simply have no login time.
+  Future<void> _migrate8To9(Migrator m) async {
+    await _addColumnIfMissing(
+        m, attendanceRecords, attendanceRecords.checkInAt);
+    await _addColumnIfMissing(
+        m, attendanceRecords, attendanceRecords.receivedAt);
+    await m.createTable(leaveRequests);
   }
 
   Future<void> _addColumnIfMissing(

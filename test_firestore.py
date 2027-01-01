@@ -1,5 +1,6 @@
 """Run only against an empty local Firestore emulator. No live credentials."""
 import base64
+import datetime
 import json
 import time
 from urllib.request import Request, urlopen
@@ -9,6 +10,7 @@ project = 'demo-studioflow'
 root = f'projects/{project}/databases/(default)/documents'
 url = 'http://127.0.0.1:8891/v1/' + root
 now = object()
+today = (datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(minutes=330)).strftime('%Y-%m-%d')
 
 
 def token(uid):
@@ -100,9 +102,9 @@ def main():
     commit('employee',write(s+'/services/item',id='item',updated=now),denied=True)
     commit('employee',write(emp+'e1',id='e1',salaryMinor=999,updated=now),denied=True)
     records = s+'/records/'
-    att = dict(kind='attendance',date='2026-12-25',status='PRESENT',markedBy='employee',updated=now)
-    commit('employee',write(records+'att_2026-12-25_e1',employeeId='e1',**att),marker)
-    commit('employee',write(records+'att_2026-12-25_e2',employeeId='e2',**att),denied=True)
+    att = dict(kind='attendance',date=today,status='PRESENT',markedBy='employee',updated=now)
+    commit('employee',write(records+'att_'+today+'_e1',employeeId='e1',**att),marker)
+    commit('employee',write(records+'att_'+today+'_e2',employeeId='e2',**att),denied=True)
     adv = dict(kind='advances',employeeId='e1',date='2026-12-25',amountMinor=100,
                recordedAt='2026-12-25',method='CASH',decidedAt=None,decidedBy=None,decisionNote=None,
                reversalOfId=None,source='STAFF',status='PENDING',id='req',updated=now)
@@ -135,14 +137,14 @@ def main():
 
 
     call('employee','/'+s+':runQuery',dict(structuredQuery=query))
-    commit('owner',write(records+'att_2026-12-25_e2',employeeId='e2',**att),marker)
+    commit('owner',write(records+'att_'+today+'_e2',employeeId='e2',**att),marker)
     def ids(rows):
         return {row['document']['name'].rsplit('/',1)[-1] for row in rows if 'document' in row}
 
 
-    mine = {'att_2026-12-25_e1','bill_b','adv_req'}
+    mine = {'att_'+today+'_e1','bill_b','adv_req'}
     assert ids(records_since('employee','e1')) == mine
-    assert ids(records_since('owner',None)) == mine | {'att_2026-12-25_e2'}
+    assert ids(records_since('owner',None)) == mine | {'att_'+today+'_e2'}
     records_since('employee','e2',denied=True)
     records_since('other','e1',denied=True)
     call('employee','/'+records.rstrip('/'),denied=True)

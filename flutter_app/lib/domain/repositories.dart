@@ -149,6 +149,15 @@ abstract interface class AttendanceRepository {
     required String actor,
   });
 
+  /// The person marks themselves present NOW, which records their login
+  /// time. Tapping twice keeps the first time. Throws when the owner has
+  /// already set the day, or the day is approved leave. A leave request
+  /// for today that is still undecided is withdrawn: they came to work.
+  Future<AttendanceRecord> checkIn({
+    required String employeeId,
+    required String actor,
+  });
+
   Future<MonthlyAttendanceSummary> monthlySummary(
     String employeeId,
     int year,
@@ -159,6 +168,32 @@ abstract interface class AttendanceRepository {
     String employeeId,
     String dateKey,
   );
+}
+
+abstract interface class LeaveRepository {
+  /// Leave days by date, optionally from a date on or for one person.
+  Future<List<LeaveDay>> list({String? fromKey, String? employeeId});
+
+  /// Asks for leave on each date (today to 30 days ahead). All or none.
+  /// [approved]: the owner gives the leave directly.
+  Future<void> apply({
+    required String employeeId,
+    required List<String> dateKeys,
+    required String actor,
+    String? reason,
+    bool approved = false,
+  });
+
+  /// The person takes back an undecided request, or asks the owner to
+  /// cancel approved leave (which stands until the owner agrees).
+  Future<void> cancel(LeaveDay leave);
+
+  /// The owner's answer to a leave request or a cancellation request.
+  Future<void> decide(
+    LeaveDay leave, {
+    required bool approve,
+    required String actor,
+  });
 }
 
 abstract interface class AdvanceRepository {

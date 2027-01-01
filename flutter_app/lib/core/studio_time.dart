@@ -30,6 +30,19 @@ class StudioTime {
   /// Today's studio-local date key.
   static String todayKey([DateTime? now]) => dateKeyOf(now ?? DateTime.now());
 
+  /// The date key [days] after (or before) [key].
+  static String addDays(String key, int days) {
+    final (y, m, d) = parseKey(key);
+    final at = DateTime.utc(y, m, d + days);
+    return '${at.year}-${_two(at.month)}-${_two(at.day)}';
+  }
+
+  /// A date key as a plain calendar date, for formatting.
+  static DateTime dateOf(String key) {
+    final (y, m, d) = parseKey(key);
+    return DateTime(y, m, d);
+  }
+
   /// 'yyyy-MM' prefix of a date key (or of any instant's month).
   static String monthKeyOf(DateTime instant) => dateKeyOf(instant).substring(0, 7);
 

@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studioflow/core/studio_time.dart';
 import 'package:studioflow/data/cloud/cloud_api.dart';
 import 'package:studioflow/data/cloud/cloud_store.dart';
 import 'package:studioflow/data/cloud/firestore_api.dart';
@@ -68,7 +69,7 @@ void main() {
           'salaryMinor': 2000000,
         });
       }
-      await owner.put('/attendance/2026-12-25/e2', {'status': 'PRESENT'});
+      await owner.put('/attendance/${StudioTime.todayKey()}/e2', {'status': 'PRESENT'});
       final invitation = await owner.post('/employees/e1/invite');
       final code = invitation['code'] as String;
       expect(code.replaceAll('-', '').length, 16);
@@ -92,7 +93,7 @@ void main() {
         ))['studio'],
         isNull,
       );
-      await staff.put('/attendance/2026-12-25/e1', {'status': 'PRESENT'});
+      await staff.put('/attendance/${StudioTime.todayKey()}/e1', {'status': 'PRESENT'});
       final bill = <String, dynamic>{
         'id': 'b1',
         'billingEmployeeId': 'e1',

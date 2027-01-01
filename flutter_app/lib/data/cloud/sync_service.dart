@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
 import '../../branding/studio_branding.dart';
+import '../../core/leave_rules.dart';
 import '../../core/studio_time.dart';
 import '../advance_service.dart';
 import '../database.dart';
@@ -135,13 +136,41 @@ class SyncService {
       final marks = await (_db.select(_db.attendanceRecords)
             ..where((t) => t.dateKey.isBiggerOrEqualValue(since)))
           .get();
+      final today = StudioTime.todayKey();
       for (final a in marks) {
-        final payload = {'status': attendanceStatusToServer(a.status)};
-        await pushIfChanged(
-            'att:${a.employeeId}:${a.dateKey}',
-            payload,
-            () => _api.put(
-                '/attendance/${a.dateKey}/${_seg(a.employeeId)}', payload));
+        // A team member's login that missed its own day is the owner's to
+        // add: the server would refuse it for good.
+        if (_api.supportsLeave && !owner && a.dateKey != today) continue;
+        final payload = attendancePayload(a);
+        try {
+          await pushIfChanged(
+              'att:${a.employeeId}:${a.dateKey}',
+              payload,
+              () => _api.put(
+                  '/attendance/${a.dateKey}/${_seg(a.employeeId)}', payload));
+        } on CloudApiException catch (e) {
+          if (e.status != 409) rethrow;
+          problems.add('Attendance ${a.dateKey}: ${e.message}');
+        }
+      }
+
+      // --- Push: leave requests and decisions ---
+      if (_api.supportsLeave) {
+        final leaves = await (_db.select(_db.leaveRequests)
+              ..where((t) => t.dateKey.isBiggerOrEqualValue(since)))
+            .get();
+        for (final l in leaves) {
+          if (!owner && l.dateKey.compareTo(today) < 0) continue;
+          final payload = leavePayload(l);
+          try {
+            await pushIfChanged('leave:${l.id}', payload,
+                () => _api.put('/leaves/${_seg(l.id)}', payload));
+          } on CloudApiException catch (e) {
+            // Settled differently on another phone: the pull below brings
+            // that answer and it wins.
+            if (e.status != 409) rethrow;
+          }
+        }
       }
     } finally {
       // Whatever got through stays recorded even if a later step failed.
@@ -365,6 +394,16 @@ class SyncService {
                   t.employeeId.equals(employeeId) & t.dateKey.equals(dateKey)))
             .getSingleOrNull();
         final now = DateTime.now();
+        final checkInAt = _instant(m['checkInAt']);
+        final receivedAt = _instant(m['receivedAt']);
+        if (owner && existing != null) {
+          // Corrected here while this sync was running: keep it, the next
+          // sync sends it.
+          final sent = hashes['att:$employeeId:$dateKey'];
+          if (sent != null && sent != hashOf(attendancePayload(existing))) {
+            continue;
+          }
+        }
         if (existing == null) {
           final employee = await (_db.select(_db.employees)
                 ..where((t) => t.id.equals(employeeId)))
@@ -378,20 +417,36 @@ class SyncService {
                   markedBy: m['markedBy'] as String? ?? 'Other device',
                   markedAt: now,
                   updatedAt: now,
+                  checkInAt: Value(checkInAt),
+                  receivedAt: Value(receivedAt),
                 ),
               );
-        } else if (existing.status != status) {
+        } else if (existing.status != status ||
+            existing.checkInAt != checkInAt ||
+            existing.receivedAt != receivedAt) {
           await (_db.update(_db.attendanceRecords)
                 ..where((t) => t.id.equals(existing.id)))
               .write(AttendanceRecordsCompanion(
             status: Value(status),
             markedBy: Value(m['markedBy'] as String? ?? existing.markedBy),
             updatedAt: Value(now),
+            checkInAt: _api.supportsLeave
+                ? Value(checkInAt)
+                : const Value.absent(),
+            receivedAt: Value(receivedAt),
           ));
         }
-        hashes['att:$employeeId:$dateKey'] =
-            hashOf({'status': attendanceStatusToServer(status)});
+        final saved = await (_db.select(_db.attendanceRecords)
+              ..where((t) =>
+                  t.employeeId.equals(employeeId) & t.dateKey.equals(dateKey)))
+            .getSingle();
+        hashes['att:$employeeId:$dateKey'] = hashOf(attendancePayload(saved));
         count++;
+      }
+      for (final l in (changes['leaves'] as List? ?? const [])) {
+        if (await _applyLeave((l as Map).cast<String, Object?>(), hashes)) {
+          count++;
+        }
       }
       for (final b in (changes['bills'] as List? ?? const [])) {
         await _applyBill((b as Map).cast<String, Object?>());
@@ -408,6 +463,56 @@ class SyncService {
       }
     });
     return count;
+  }
+
+  static DateTime? _instant(Object? iso) =>
+      iso is String ? DateTime.tryParse(iso)?.toLocal() : null;
+
+  /// Stores a leave day from the server. False when the person isn't on
+  /// this device yet, or this device has a newer change still to send.
+  Future<bool> _applyLeave(
+    Map<String, Object?> m,
+    Map<String, String> hashes,
+  ) async {
+    final id = m['id'] as String;
+    final employeeId = m['employeeId'] as String;
+    final local = await (_db.select(_db.leaveRequests)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (local != null && hashes['leave:$id'] != hashOf(leavePayload(local))) {
+      LeaveVersion version(Map<String, Object?> v) => (
+            status: LeaveStatus.parse(v['status'] as String),
+            requestedAt: DateTime.parse(v['requestedAt'] as String),
+            cancelRequestedAt: DateTime.tryParse('${v['cancelRequestedAt']}'),
+          );
+      final server = version(m), mine = version(leavePayload(local));
+      if (server.status != mine.status && leaveCanReplace(server, mine)) {
+        return false;
+      }
+    }
+    final employee = await (_db.select(_db.employees)
+          ..where((t) => t.id.equals(employeeId)))
+        .getSingleOrNull();
+    if (employee == null) return false;
+    await _db.into(_db.leaveRequests).insertOnConflictUpdate(
+          LeaveRequestsCompanion.insert(
+            id: id,
+            employeeId: employeeId,
+            dateKey: m['date'] as String,
+            status: m['status'] as String,
+            reason: Value(m['reason'] as String?),
+            requestedAt: _instant(m['requestedAt'])!,
+            requestedBy: m['requestedBy'] as String? ?? '',
+            cancelRequestedAt: Value(_instant(m['cancelRequestedAt'])),
+            decidedBy: Value(m['decidedBy'] as String?),
+            decidedAt: Value(_instant(m['decidedAt'])),
+          ),
+        );
+    final row = await (_db.select(_db.leaveRequests)
+          ..where((t) => t.id.equals(id)))
+        .getSingle();
+    hashes['leave:$id'] = hashOf(leavePayload(row));
+    return true;
   }
 
   /// Stores an advance from the server (another device's request, or
@@ -645,6 +750,26 @@ class SyncService {
         'decidedBy': a.decidedBy,
         'decidedAt': a.decidedAt?.toUtc().toIso8601String(),
         'decisionNote': a.decisionNote,
+      };
+
+  Map<String, Object?> attendancePayload(AttendanceRow a) => {
+        'status': attendanceStatusToServer(a.status),
+        // Left out when empty, so days sent by earlier versions are not
+        // uploaded again.
+        if (_api.supportsLeave && a.checkInAt != null)
+          'checkInAt': a.checkInAt!.toUtc().toIso8601String(),
+      };
+
+  static Map<String, Object?> leavePayload(LeaveRow l) => {
+        'employeeId': l.employeeId,
+        'date': l.dateKey,
+        'status': l.status,
+        'reason': l.reason,
+        'requestedAt': l.requestedAt.toUtc().toIso8601String(),
+        'requestedBy': l.requestedBy,
+        'cancelRequestedAt': l.cancelRequestedAt?.toUtc().toIso8601String(),
+        'decidedBy': l.decidedBy,
+        'decidedAt': l.decidedAt?.toUtc().toIso8601String(),
       };
 
   static String attendanceStatusToServer(String local) => switch (local) {

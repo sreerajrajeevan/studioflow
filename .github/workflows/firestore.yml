@@ -1,7 +1,7 @@
 name: Firestore access tests
 on:
   push:
-    paths: ['firestore.rules', 'test_firestore.py', 'test_salary_rules.py', 'test_daily_pay_rules.py', '.github/workflows/firestore.yml']
+    paths: ['firestore.rules', 'test_firestore.py', 'test_salary_rules.py', 'test_daily_pay_rules.py', 'test_attendance_rules.py', '.github/workflows/firestore.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,4 +22,4 @@ jobs:
           java -jar /tmp/firestore.jar --project_id demo-studioflow --host 127.0.0.1 --port 8891 --rules firestore.rules > /tmp/emulator.log 2>&1 &
           trap 'kill $! || true' EXIT
           for n in {1..40}; do curl -s http://127.0.0.1:8891/ && break || sleep 1; done
-          python3 test_firestore.py && python3 test_salary_rules.py && python3 test_daily_pay_rules.py || { tail -100 /tmp/emulator.log; exit 1; }
+          python3 test_firestore.py && python3 test_salary_rules.py && python3 test_daily_pay_rules.py && python3 test_attendance_rules.py || { tail -100 /tmp/emulator.log; exit 1; }

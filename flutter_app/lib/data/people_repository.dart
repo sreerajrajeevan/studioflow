@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../core/leave_rules.dart';
 import '../core/studio_time.dart';
 import '../domain/models.dart';
 import '../domain/repositories.dart';
@@ -19,6 +20,22 @@ AttendanceStatus _statusFrom(String raw) => switch (raw) {
       _ => AttendanceStatus.present,
     };
 
+/// Dates in a 'yyyy-MM' month on which the person has approved leave.
+Future<Set<String>> leaveKeysOf(
+  AppDatabase db,
+  String employeeId,
+  String monthKey,
+) async {
+  final rows = await (db.select(db.leaveRequests)
+        ..where((t) =>
+            t.employeeId.equals(employeeId) & t.dateKey.like('$monthKey-%')))
+      .get();
+  return {
+    for (final row in rows)
+      if (LeaveStatus.parse(row.status).isOff) row.dateKey,
+  };
+}
+
 /// Drift-backed attendance (Task 4). One record per employee per
 /// studio-local date; corrections update the record and append an
 /// audit entry in the same transaction.
@@ -34,7 +51,58 @@ class DriftAttendanceRepository implements AttendanceRepository {
         markedBy: row.markedBy,
         markedAt: row.markedAt,
         updatedAt: row.updatedAt,
+        checkInAt: row.checkInAt,
+        receivedAt: row.receivedAt,
       );
+
+  Future<LeaveRow?> _leave(String employeeId, String dateKey) =>
+      (_db.select(_db.leaveRequests)
+            ..where((t) =>
+                t.employeeId.equals(employeeId) & t.dateKey.equals(dateKey)))
+          .getSingleOrNull();
+
+  @override
+  Future<AttendanceRecord> checkIn({
+    required String employeeId,
+    required String actor,
+  }) =>
+      _db.transaction(() async {
+        final now = DateTime.now();
+        final today = StudioTime.todayKey(now);
+        final existing = (await recordsForDate(today))[employeeId];
+        if (existing != null) {
+          if (existing.worked) return existing;
+          throw StateError(
+            'The owner has already set today. Ask them to change it.',
+          );
+        }
+        final leave = await _leave(employeeId, today);
+        if (leave != null) {
+          final status = LeaveStatus.parse(leave.status);
+          if (status.isOff) {
+            throw StateError(
+              'Today is approved leave. Ask the owner to cancel it first.',
+            );
+          }
+          if (status == LeaveStatus.pending) {
+            await (_db.update(_db.leaveRequests)
+                  ..where((t) => t.id.equals(leave.id)))
+                .write(LeaveRequestsCompanion(
+                    status: Value(LeaveStatus.withdrawn.code)));
+          }
+        }
+        await mark(
+          employeeId: employeeId,
+          dateKey: today,
+          status: AttendanceStatus.present,
+          actor: actor,
+        );
+        await (_db.update(_db.attendanceRecords)
+              ..where((t) =>
+                  t.employeeId.equals(employeeId) & t.dateKey.equals(today)))
+            .write(AttendanceRecordsCompanion(checkInAt: Value(now)));
+        return (await recordsForDate(today))[employeeId]!;
+      });
 
   @override
   Future<Map<String, AttendanceRecord>> recordsForDate(
@@ -116,6 +184,24 @@ class DriftAttendanceRepository implements AttendanceRepository {
               createdAt: Value(now),
             ),
           );
+      // Someone who worked was not on leave: settle that day's leave too.
+      if (status == AttendanceStatus.present ||
+          status == AttendanceStatus.halfDay) {
+        final leave = await _leave(employeeId, dateKey);
+        final was = leave == null ? null : LeaveStatus.parse(leave.status);
+        if (was != null && !was.isClosed) {
+          await (_db.update(_db.leaveRequests)
+                ..where((t) => t.id.equals(leave!.id)))
+              .write(LeaveRequestsCompanion(
+            status: Value((was.isOff
+                    ? LeaveStatus.cancelled
+                    : LeaveStatus.declined)
+                .code),
+            decidedBy: Value(actor),
+            decidedAt: Value(now),
+          ));
+        }
+      }
       final row = await (_db.select(_db.attendanceRecords)
             ..where(
               (t) => t.employeeId.equals(employeeId) & t.dateKey.equals(dateKey),
@@ -134,7 +220,20 @@ class DriftAttendanceRepository implements AttendanceRepository {
     final records = await recordsForMonth(year, month, employeeId: employeeId);
     var present = 0, absent = 0, half = 0, leave = 0;
     final markedDays = <int>{};
+    // Approved leave counts unless they worked that day.
+    final worked = {for (final r in records) if (r.worked) r.dateKey};
+    final off = (await leaveKeysOf(
+      _db,
+      employeeId,
+      '$year-${month.toString().padLeft(2, '0')}',
+    ))
+        .difference(worked);
+    for (final key in off) {
+      leave++;
+      markedDays.add(StudioTime.parseKey(key).$3);
+    }
     for (final record in records) {
+      if (off.contains(record.dateKey)) continue;
       markedDays.add(StudioTime.parseKey(record.dateKey).$3);
       switch (record.status) {
         case AttendanceStatus.present:
